@@ -954,7 +954,7 @@
 			{
 				"field": "reach",
 				"decision": "reachable",
-				"reason": "The map's own set-up (renaming the file) is by hand, but a person meets the same 404 with two devices on one library. Run three times (phone twice, 1080p once): device A has the library open; device B deletes a card that has a photo from the card detail (CardDetail.tsx:95, DELETE /api/cards/:id 200; the server removes the photo, server library.ts:95-99); A's list is loaded once per page and never refreshed (web lib/library.ts:21), so when A taps the header toggle to photos (Header.tsx:113-125) its tile still asks for the photo (CardGrid.tsx:51): GET /scans/<id>.jpg 404, the tile falls back to the art (CardGrid.tsx:66-69) and the other photo stays. A test should reach the state this way, not by touching the scans directory."
+				"reason": "The map's own set-up (renaming the file) is by hand, but a person meets the same 404 with two devices on one library. Run three times (phone twice, 1080p once): device A has the library open; device B deletes a card that has a photo from the card detail (CardDetail.tsx:95, DELETE /api/cards/:id 200; the server removes the photo, server library.ts:91-95); A's list is loaded once per page and never refreshed (web lib/library.ts:21), so when A taps the header toggle to photos (Header.tsx:113-125) its tile still asks for the photo (CardGrid.tsx:51): GET /scans/<id>.jpg 404, the tile falls back to the art (CardGrid.tsx:66-69) and the other photo stays. A test should reach the state this way, not by touching the scans directory."
 			}
 		],
 		"test": {
@@ -5439,7 +5439,7 @@
 			{
 				"field": "stated",
 				"decision": "differently",
-				"reason": "Stated: the server answers any such path with the app (app/server/src/app.ts:304-305: \"Single-page app: every other GET renders the shell, except paths that look like files\"; docs/phase5-interface.md, REST API: \"GET /* ... SPA\"). Not stated: that the path stays in the address and that the view in the query applies there; url-state.ts:9 does it, and README's \"The whole view lives in the URL\" does not speak of paths. The map's 'unspecified' is right for the second half of what it observed and wrong for the first. Both verifiers put reach at never, so no test follows either way."
+				"reason": "Stated: the server answers any such path with the app (app/server/src/app.ts:301-302: \"Single-page app: every other GET renders the shell, except paths that look like files\"; docs/phase5-interface.md, REST API: \"GET /* ... SPA\"). Not stated: that the path stays in the address and that the view in the query applies there; url-state.ts:9 does it, and README's \"The whole view lives in the URL\" does not speak of paths. The map's 'unspecified' is right for the second half of what it observed and wrong for the first. Both verifiers put reach at never, so no test follows either way."
 			}
 		],
 		"test": {

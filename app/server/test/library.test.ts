@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -134,7 +135,7 @@ test('addScan removes the photo it wrote when the row cannot be added, and never
 		// The store refuses a count of 0, after the photo has been written.
 		await assert.rejects(s.library.addScan(bolt('bad', { count: 0 }), PHOTO_A), /count must be a positive/);
 		assert.equal(s.cards.get('bad'), null);
-		assert.equal(await s.images.exists('bad'), false);
+		assert.equal(existsSync(s.images.pathFor('bad')), false);
 		assert.equal(s.images.has('bad'), false);
 
 		// A scan that would fold into a card without a photo (an import) wrote it under that card's id.
@@ -144,7 +145,7 @@ test('addScan removes the photo it wrote when the row cannot be added, and never
 			/count must be a positive/,
 		);
 		assert.equal(s.cards.get('imported')?.count, 1, 'no copy was added');
-		assert.equal(await s.images.exists('imported'), false, 'the photo written for it is gone');
+		assert.equal(existsSync(s.images.pathFor('imported')), false, 'the photo written for it is gone');
 		assert.equal(s.images.has('imported'), false);
 
 		// A scan that would fold into a card with a photo wrote none; the card keeps its own.
@@ -154,7 +155,7 @@ test('addScan removes the photo it wrote when the row cannot be added, and never
 			/count must be a positive/,
 		);
 		assert.equal(s.cards.get('shown')?.count, 1, 'no copy was added');
-		assert.equal(await s.images.exists('shown'), true, 'its own photo kept');
+		assert.equal(existsSync(s.images.pathFor('shown')), true, 'its own photo kept');
 		assert.deepEqual(new Uint8Array(await readFile(s.images.pathFor('shown'))), PHOTO_B, 'unchanged');
 		assert.equal(s.images.has('shown'), true);
 
@@ -272,7 +273,7 @@ test('remove deletes the row with its photo', async () => {
 			assert.equal(await new Library(old, s.images).remove('p1'), true);
 			assert.equal(old.get('p1'), null);
 			assert.equal(s.images.has('p1'), false);
-			assert.equal(await s.images.exists('p1'), false, 'its photo is gone');
+			assert.equal(existsSync(s.images.pathFor('p1')), false, 'its photo is gone');
 		} finally {
 			old.close();
 		}

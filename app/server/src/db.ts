@@ -41,10 +41,7 @@ export type NewCard = Pick<
 	created_at?: string;
 };
 
-/** What the store can change on a row. `created_at` is for folds and imports, never from clients. */
-export type StorePatch = UpdateCardRequest & { created_at?: string };
-
-interface Row {
+type Row = {
 	card_id: string;
 	scryfall_id: string;
 	name: string;
@@ -54,7 +51,7 @@ interface Row {
 	count: number;
 	created_at: string;
 	updated_at: string;
-}
+};
 
 function rowToCard(row: Row): StoredCard {
 	return {
@@ -148,7 +145,7 @@ export class CardStore {
 	 */
 	upsert(card: NewCard, mode: 'add' | 'set' = 'add'): { card: StoredCard; merged: boolean } {
 		const statement = mode === 'set' ? SQL['upsert-set'] : SQL.upsert;
-		const row = this.#db.prepare(statement).get(newRowParams(card, now())) as unknown as Row;
+		const row = this.#db.prepare(statement).get(newRowParams(card, now())) as Row;
 		return { card: rowToCard(row), merged: row.card_id !== card.card_id };
 	}
 
@@ -159,7 +156,7 @@ export class CardStore {
 
 	/** Every card, newest first. */
 	list(): StoredCard[] {
-		const rows = this.#db.prepare(SQL.list).all() as unknown as Row[];
+		const rows = this.#db.prepare(SQL.list).all() as Row[];
 		return rows.map(rowToCard);
 	}
 
@@ -172,7 +169,7 @@ export class CardStore {
 	findDuplicates(scryfallId: string, foil: boolean): StoredCard[] {
 		const rows = this.#db
 			.prepare(SQL['find-duplicates'])
-			.all({ scryfall_id: scryfallId, foil: foil ? 1 : 0 }) as unknown as Row[];
+			.all({ scryfall_id: scryfallId, foil: foil ? 1 : 0 }) as Row[];
 		return rows.map(rowToCard);
 	}
 
@@ -181,16 +178,8 @@ export class CardStore {
 	 * update.sql). Returns the updated row; throws 400 if `count_change` would
 	 * take the count out of 1 to 9999, or 404 if the card does not exist.
 	 */
-	update(cardId: string, patch: StorePatch): StoredCard {
-		const fields = [
-			'scryfall_id',
-			'name',
-			'set_code',
-			'collector_number',
-			'foil',
-			'count_change',
-			'created_at',
-		] as const;
+	update(cardId: string, patch: UpdateCardRequest): StoredCard {
+		const fields = ['scryfall_id', 'name', 'set_code', 'collector_number', 'foil', 'count_change'] as const;
 		if (fields.every((f) => patch[f] === undefined)) return this.#mustGet(cardId);
 		const params: Record<string, string | number | null> = { card_id: cardId, updated_at: now() };
 		for (const f of fields) {

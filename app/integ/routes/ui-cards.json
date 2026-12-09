@@ -2211,7 +2211,7 @@
 			{
 				"field": "stated",
 				"decision": "yes",
-				"reason": "The 404 is stated, in a place neither verifier quotes: app/server/src/db.ts:179-183, the comment on the store's partial update: \"Returns the updated row, or throws 404 if the card does not exist.\" (errors.ts:1: \"An error that maps directly to an HTTP status + JSON error body.\"). That the app shows the text is docs/phase5-interface.md, section 3: \"The client (`web/src/lib/api.ts`) turns every failure into one error with a message a person can read: the server's own `error` text when there is one\". So B's ground (the REST table gives a 404 only for DELETE, the PUT 404 is only code) does not hold. The wording \"Card {id} not found\" is the code's (library.ts:83) and is stated nowhere, exactly as \"Card not found\" is for the DELETE twin that both verifiers answer yes: a test compares the toast with the reply's error text, not with that string. That the card stays on screen and in the grid after the 404 is unspecified, as both verifiers note."
+				"reason": "The 404 is stated, in a place neither verifier quotes: app/server/src/db.ts:176-180, the comment on the store's partial update: \"Returns the updated row, or throws 404 if the card does not exist.\" (errors.ts:1: \"An error that maps directly to an HTTP status + JSON error body.\"). That the app shows the text is docs/phase5-interface.md, section 3: \"The client (`web/src/lib/api.ts`) turns every failure into one error with a message a person can read: the server's own `error` text when there is one\". So B's ground (the REST table gives a 404 only for DELETE, the PUT 404 is only code) does not hold. The wording \"Card {id} not found\" is the code's (library.ts:79) and is stated nowhere, exactly as \"Card not found\" is for the DELETE twin that both verifiers answer yes: a test compares the toast with the reply's error text, not with that string. That the card stays on screen and in the grid after the 404 is unspecified, as both verifiers note."
 			}
 		],
 		"test": {
@@ -3234,7 +3234,7 @@
 			{
 				"field": "reach",
 				"decision": "never",
-				"reason": "The request is the app's (Scanner.tsx:85 api.identify with a JPEG the browser encoded itself, scan-pipeline.ts:29), but nothing a person does or meets makes the server answer it with 500. Identify reads and writes no file (scan.ts:36-48), so a full disk or a read-only folder does not touch it; whatever sharp cannot do is answered 400 (embedder.ts:40-43); what is left (embedder.ts:44-46 and :88-93, faiss.ts:56-58) needs a broken model or index, which start-up refuses (identify.ts:72-77), or a fault inside the ONNX runtime. Run on my server: scans folder read-only, three identifies, 200 each; SIGTERM during ten at once, four answered 200 and six got no reply (that is the \"Network error\" route), no 500 and no \"failed:\" line in the log. A names no circumstance (\"a server fault while identifying\"), and both verifiers put the same case at never for the card search (2b.cards.search.fail.500). Only the hand-made reply of page.route gets there."
+				"reason": "The request is the app's (Scanner.tsx:85 api.identify with a JPEG the browser encoded itself, scan-pipeline.ts:29), but nothing a person does or meets makes the server answer it with 500. Identify reads and writes no file (scan.ts:36-44), so a full disk or a read-only folder does not touch it; whatever sharp cannot do is answered 400 (embedder.ts:40-43); what is left (embedder.ts:44-46 and :88-93, faiss.ts:56-58) needs a broken model or index, which start-up refuses (identify.ts:72-77), or a fault inside the ONNX runtime. Run on my server: scans folder read-only, three identifies, 200 each; SIGTERM during ten at once, four answered 200 and six got no reply (that is the \"Network error\" route), no 500 and no \"failed:\" line in the log. A names no circumstance (\"a server fault while identifying\"), and both verifiers put the same case at never for the card search (2b.cards.search.fail.500). Only the hand-made reply of page.route gets there."
 			}
 		],
 		"test": {
@@ -4763,7 +4763,7 @@
 			{
 				"field": "repeats",
 				"decision": "not tried",
-				"reason": "Not run, as my brief orders. The map records no observation (\"not tried: the real server always returns five candidates\"), so there is nothing to repeat, and both verifiers put reach at never: identifyScan returns the index's five best hits (scan.ts:28, 36-47; faiss.ts:62), so an answer with no candidates is a hand-made reply. The verifiers do not differ on what happens, only on the label: each tried a hand-made reply and saw \"Not recognised\" with Discard and Search and no \"Show the closest guesses\" (ScanReview.tsx:152-162); A recorded that as no, B as not tried."
+				"reason": "Not run, as my brief orders. The map records no observation (\"not tried: the real server always returns five candidates\"), so there is nothing to repeat, and both verifiers put reach at never: identifyScan returns the index's five best hits (scan.ts:28, 36-43; faiss.ts:62), so an answer with no candidates is a hand-made reply. The verifiers do not differ on what happens, only on the label: each tried a hand-made reply and saw \"Not recognised\" with Discard and Search and no \"Show the closest guesses\" (ScanReview.tsx:152-162); A recorded that as no, B as not tried."
 			}
 		],
 		"test": {
@@ -5724,7 +5724,7 @@
 			{
 				"field": "stated",
 				"decision": "no",
-				"reason": "What is stated is the minimum, not that spaces do not count: docs/phase5-interface.md, decisions 1-17: \"search debounce 300 ms / min 2 chars\", and the REST table: \">= 2 chars; a name, or set code + collector number\". Three spaces are three characters, so the sentence as written does not give \"no request\"; the trim that gives it (CardSearch.tsx:44, and app.ts:232 on the server) has no comment and no document behind it, which B's own note concedes. The help text is stated nowhere either (CardSearch.tsx:86-91 is code). The statement covers the feature, the two-character minimum, and not the case in the route, a query of only spaces."
+				"reason": "What is stated is the minimum, not that spaces do not count: docs/phase5-interface.md, decisions 1-17: \"search debounce 300 ms / min 2 chars\", and the REST table: \">= 2 chars; a name, or set code + collector number\". Three spaces are three characters, so the sentence as written does not give \"no request\"; the trim that gives it (CardSearch.tsx:44, and app.ts:229 on the server) has no comment and no document behind it, which B's own note concedes. The help text is stated nowhere either (CardSearch.tsx:86-91 is code). The statement covers the feature, the two-character minimum, and not the case in the route, a query of only spaces."
 			}
 		],
 		"test": {
@@ -6606,7 +6606,7 @@
 		"action": "open the old Kor Outfitter, One more copy",
 		"inputClass": "valid",
 		"expected": "the count changes; the added date does not (only a gain of copies through an add or a fold moves it)",
-		"source": "app/shared/api.ts CardEntry and UpdateCardRequest; app/server/src/db.ts StorePatch comment (\"created_at is for folds and imports, never from clients\")",
+		"source": "app/shared/api.ts CardEntry and UpdateCardRequest; app/server/src/app.ts parseUpdateRequest (a client's update carries no created_at)",
 		"touches": [
 			"card row: count, updated_at"
 		],

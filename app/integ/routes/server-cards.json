@@ -105,7 +105,7 @@
 		"action": "PUT /api/cards/<older> {count_change: 1}, then GET /api/library",
 		"inputClass": "valid",
 		"expected": "its place in the list is unchanged: a client edit never sets created_at",
-		"source": "app/server/src/db.ts StorePatch comment: '`created_at` is for folds and imports, never from clients'; the action as plus sends it (docs/phase6-validator.md, Open decisions 12)",
+		"source": "app/server/src/app.ts parseUpdateRequest: a client's update carries no created_at, and app/server/src/sql/update.sql cannot set it; the action as plus sends it (docs/phase6-validator.md, Open decisions 12)",
 		"touches": [
 			"reads: card rows (created_at)"
 		],
@@ -193,7 +193,7 @@
 			{
 				"field": "reach",
 				"decision": "never",
-				"reason": "The server opens cards.db once (app/server/src/index.ts:51) and every transaction is synchronous (app/server/src/db.ts:230-241), so its own requests never hold the write lock against each other. Run on the real server: a second program that only reads, which is what a backup does (an open read transaction, VACUUM INTO), left the server's writes at 200; only a second program inside an open write transaction gave this state. That is a hand edit of the database with a SQLite tool. Nothing in the web client and none of the README's commands opens a second writer: they all start one server, on port 3000, on one data directory."
+				"reason": "The server opens cards.db once (app/server/src/index.ts:52) and every transaction is synchronous (app/server/src/db.ts:219-230), so its own requests never hold the write lock against each other. Run on the real server: a second program that only reads, which is what a backup does (an open read transaction, VACUUM INTO), left the server's writes at 200; only a second program inside an open write transaction gave this state. That is a hand edit of the database with a SQLite tool. Nothing in the web client and none of the README's commands opens a second writer: they all start one server, on port 3000, on one data directory."
 			}
 		],
 		"test": {
@@ -1150,7 +1150,7 @@
 		"action": "POST /api/cards?card_id=..&scryfall_id=<neo 172>&foil=0&count=5&name=X&created_at=2000-01-01",
 		"inputClass": "unknown query parameters",
 		"expected": "ignored: name, set and number from the index, count 1, added now",
-		"source": "app/shared/api.ts AddCardResponse and the POST /api/cards comment ('its name, set and number come from there'); app/server/src/db.ts 'created_at ... never from clients'",
+		"source": "app/shared/api.ts AddCardResponse and the POST /api/cards comment ('its name, set and number come from there'); app/server/src/app.ts POST /api/cards (it reads card_id, scryfall_id and foil from the query and nothing else)",
 		"touches": [
 			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
 			"photo file scans/<card_id>.jpg",
@@ -1170,7 +1170,7 @@
 		"judged": [],
 		"test": {
 			"plan": "left",
-			"why": "Not covered: no test sends an extra parameter, and a break that honours count and created_at from the query fails none of the 167 tests (checked), so the tests B names would not fail if this rule broke. Not worth a test either: the handler reads three named parameters (app.ts:195-198) and builds the row from the index (scan.ts:72-80), so the rule holds by the absence of code; only a change that adds a feature could break it, and a test would then be changed with the feature. No client sends such a request, and what an ordinary add stores (name, set and number from the index, one copy) is pinned by scan.test.ts 'addScannedCard writes the confirmed printing with its photo, from the index'."
+			"why": "Not covered: no test sends an extra parameter, and a break that honours count and created_at from the query fails none of the 167 tests (checked), so the tests B names would not fail if this rule broke. Not worth a test either: the handler reads three named parameters (app.ts:194-197) and builds the row from the index (scan.ts:65-73), so the rule holds by the absence of code; only a change that adds a feature could break it, and a test would then be changed with the feature. No client sends such a request, and what an ordinary add stores (name, set and number from the index, one copy) is pinned by scan.test.ts 'addScannedCard writes the confirmed printing with its photo, from the index'."
 		}
 	},
 	{
@@ -1292,7 +1292,7 @@
 		"judged": [],
 		"test": {
 			"plan": "left",
-			"why": "Right. Nothing states the 409 (scan.ts:68 has no comment and the REST table gives 201 and 400 only), and the app sends an id a second time only after the reply to the first add was lost, which is cut. A files it under \"no ruling\" and B under the cut; either way it is left."
+			"why": "Right. Nothing states the 409 (scan.ts:61 has no comment and the REST table gives 201 and 400 only), and the app sends an id a second time only after the reply to the first add was lost, which is cut. A files it under \"no ruling\" and B under the cut; either way it is left."
 		}
 	},
 	{
@@ -1538,7 +1538,7 @@
 			{
 				"field": "reach",
 				"decision": "reachable",
-				"reason": "The client can hold a printing the index no longer has. A review keeps the printing it was given in the page (ScanReview.tsx:49, 63-68) and Add sends it without asking again (ScanReview.tsx:77); the server checks it against the index it holds now (app/server/src/scan.ts:69-70). Run: a review left open while the server was stopped and started again was still open, and its Add sent the printing chosen before the restart. How a person gets there: a review, or a card search list, for a card they already own is open on a device; the index is replaced by one without that printing (an older bundle unpacked with make unbundle, or a full rebuild; the README's ordinary refresh only appends) and the server restarted; then Add. They see the notice \"Unknown printing <id>\" and nothing is stored. It is narrow, but no hand-made request is involved. Not run with a changed index."
+				"reason": "The client can hold a printing the index no longer has. A review keeps the printing it was given in the page (ScanReview.tsx:49, 63-68) and Add sends it without asking again (ScanReview.tsx:77); the server checks it against the index it holds now (app/server/src/scan.ts:62-63). Run: a review left open while the server was stopped and started again was still open, and its Add sent the printing chosen before the restart. How a person gets there: a review, or a card search list, for a card they already own is open on a device; the index is replaced by one without that printing (an older bundle unpacked with make unbundle, or a full rebuild; the README's ordinary refresh only appends) and the server restarted; then Add. They see the notice \"Unknown printing <id>\" and nothing is stored. It is narrow, but no hand-made request is involved. Not run with a changed index."
 			}
 		],
 		"test": {
@@ -1846,7 +1846,7 @@
 			{
 				"field": "reach",
 				"decision": "never",
-				"reason": "The state is a second connection inside a write transaction. The server has one connection (app/server/src/index.ts:51) and its transactions are synchronous (app/server/src/db.ts:230-241). Run: a second program that only reads, as a backup does, left the server's writes at 200; only a second program with an open write transaction made them fail. That is a hand edit of the database with a SQLite tool. A row write does fail for a person on a full disk, but that is another state and the add behaves differently there (the notes have what I saw), so it is not this route."
+				"reason": "The state is a second connection inside a write transaction. The server has one connection (app/server/src/index.ts:52) and its transactions are synchronous (app/server/src/db.ts:219-230). Run: a second program that only reads, as a backup does, left the server's writes at 200; only a second program with an open write transaction made them fail. That is a hand edit of the database with a SQLite tool. A row write does fail for a person on a full disk, but that is another state and the add behaves differently there (the notes have what I saw), so it is not this route."
 			}
 		],
 		"test": {
@@ -2373,7 +2373,7 @@
 			{
 				"field": "stated",
 				"decision": "differently",
-				"reason": "Stated: app/shared/api.ts UpdateCardRequest, \"set_code?: string | null; collector_number?: string | null\" under \"partial update; omitted fields are left unchanged\", and app/server/src/sql/update.sql, \"an omitted field is left alone and an explicit NULL still clears a nullable column\". Stated nowhere: that an empty string clears like null. That is only app/server/src/app.ts:85 (out[key] = v === '' ? null : v), which carries no comment; by the contract '' is a string like 'zzz'. The refusal of a number rests on the type and on the comment at app.ts:88, \"Validate a PUT /api/cards/:id body into a typed partial update\"; the status 400 is not stated. AGENTS.md also says \"set code and collector number are labels derived from it\" (the Scryfall id), which storing 'zzz' on a card of m11 146 does not fit. A test can assert that a string is stored, that null clears and that another type is refused; not what an empty string does."
+				"reason": "Stated: app/shared/api.ts UpdateCardRequest, \"set_code?: string | null; collector_number?: string | null\" under \"partial update; omitted fields are left unchanged\", and app/server/src/sql/update.sql, \"an omitted field is left alone and an explicit NULL still clears a nullable column\". Stated nowhere: that an empty string clears like null. That is only app/server/src/app.ts:84 (out[key] = v === '' ? null : v), which carries no comment; by the contract '' is a string like 'zzz'. The refusal of a number rests on the type and on the comment at app.ts:87, \"Validate a PUT /api/cards/:id body into a typed partial update\"; the status 400 is not stated. AGENTS.md also says \"set code and collector number are labels derived from it\" (the Scryfall id), which storing 'zzz' on a card of m11 146 does not fit. A test can assert that a string is stored, that null clears and that another type is refused; not what an empty string does."
 			}
 		],
 		"test": {
@@ -2574,7 +2574,7 @@
 		"action": "PUT {card_id: 'other-id', created_at: '2000-01-01...', updated_at: '2000-...', has_photo: false, rarity: 'common', artist: 'Somebody', extra: 1}",
 		"inputClass": "fields a client may not change",
 		"expected": "ignored: created_at never comes from a client, and printing attributes follow scryfall_id",
-		"source": "app/server/src/db.ts StorePatch comment ('created_at is for folds and imports, never from clients'); app/shared/api.ts UpdateCardRequest ('Printing attributes are never sent')",
+		"source": "app/server/src/app.ts parseUpdateRequest (it keeps only the fields of UpdateCardRequest; created_at is not one); app/shared/api.ts UpdateCardRequest ('Printing attributes are never sent')",
 		"touches": [
 			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)"
 		],
@@ -3084,7 +3084,7 @@
 			{
 				"field": "reach",
 				"decision": "never",
-				"reason": "The state is a second connection inside a write transaction. The server has one connection (app/server/src/index.ts:51) and its transactions are synchronous (app/server/src/db.ts:230-241). Run: with a second program reading, PUT {count} answered 200; with a second program inside BEGIN IMMEDIATE it answered 500 and the card was unchanged. Only a hand edit of the database with a SQLite tool does that. On a full disk the plus button (CardDetail.tsx:179) also answers 500 with the card unchanged, seen twice, but that is another state and not on the map."
+				"reason": "The state is a second connection inside a write transaction. The server has one connection (app/server/src/index.ts:52) and its transactions are synchronous (app/server/src/db.ts:219-230). Run: with a second program reading, PUT {count} answered 200; with a second program inside BEGIN IMMEDIATE it answered 500 and the card was unchanged. Only a hand edit of the database with a SQLite tool does that. On a full disk the plus button (CardDetail.tsx:179) also answers 500 with the card unchanged, seen twice, but that is another state and not on the map."
 			}
 		],
 		"test": {
@@ -3642,7 +3642,7 @@
 			{
 				"field": "reach",
 				"decision": "never",
-				"reason": "The state is a second connection inside a write transaction. The server has one connection (app/server/src/index.ts:51) and its transactions are synchronous (app/server/src/db.ts:230-241). Run: a second program that only reads, as a backup does, left the server's writes at 200; only one with an open write transaction made them fail. That is a hand edit of the database with a SQLite tool. On a full disk Delete (CardDetail.tsx:95) also answers 500 and removes nothing, seen twice, but that is another state and not on the map; the notes say what should be done with it."
+				"reason": "The state is a second connection inside a write transaction. The server has one connection (app/server/src/index.ts:52) and its transactions are synchronous (app/server/src/db.ts:219-230). Run: a second program that only reads, as a backup does, left the server's writes at 200; only one with an open write transaction made them fail. That is a hand edit of the database with a SQLite tool. On a full disk Delete (CardDetail.tsx:95) also answers 500 and removes nothing, seen twice, but that is another state and not on the map; the notes say what should be done with it."
 			}
 		],
 		"test": {

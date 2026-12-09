@@ -27,15 +27,11 @@ test('isCardId accepts 1 to 64 letters, digits, - and _, starting with a letter 
 	for (const id of invalid) assert.equal(isCardId(id), false, JSON.stringify(id));
 });
 
-test('assertCardId returns a valid id and throws a 400 that names the field', () => {
+test('assertCardId returns a valid id and throws a 400 "Invalid card_id"', () => {
 	assert.equal(assertCardId('ok'), 'ok');
 	assert.throws(
 		() => assertCardId('a.b'),
 		(e: unknown) => e instanceof HttpError && e.status === 400 && e.message === 'Invalid card_id',
-	);
-	assert.throws(
-		() => assertCardId('a.b', 'id'),
-		(e: unknown) => e instanceof HttpError && e.status === 400 && e.message === 'Invalid id',
 	);
 	assert.throws(
 		() => assertCardId(undefined),

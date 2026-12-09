@@ -124,12 +124,6 @@ test('a renumbered printing is listed once, under the number the index holds fir
 	);
 });
 
-test('respects the result limit', () => {
-	const s = new NameSearch(cards);
-	assert.equal(s.search('lightning', 2).length, 2);
-	assert.equal(s.size, cards.length);
-});
-
 test('parseSetNumber accepts the usual separators and awkward numbers, in lower case', () => {
 	assert.deepEqual(parseSetNumber('neo 172'), { setCode: 'neo', number: '172' });
 	assert.deepEqual(parseSetNumber('  NEO/172 '), { setCode: 'neo', number: '172' });

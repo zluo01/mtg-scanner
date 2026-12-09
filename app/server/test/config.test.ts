@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { test } from 'node:test';
-import { loadConfig, REQUIRED_FILES } from '../src/config.ts';
+import { loadConfig } from '../src/config.ts';
 
 // `loadConfig` only computes: it reads nothing, so no data directory is needed.
 
@@ -69,12 +69,4 @@ test('loadConfig: numbers that are missing, not numeric or not positive fall bac
 		assert.equal(config.port, 3000, `PORT=${JSON.stringify(value)}`);
 	}
 	assert.equal(loadConfig({ PORT: '8080' }).port, 8080);
-});
-
-test('REQUIRED_FILES are the four files the derived paths point at', () => {
-	const config = loadConfig({ DATA_DIR: '/srv/mtg' });
-	assert.deepEqual(
-		REQUIRED_FILES.map((file) => path.join(config.dataDir, file)),
-		[config.indexPath, config.metadataPath, config.embedModelPath, config.detectorModelPath],
-	);
 });

@@ -14,7 +14,7 @@
 import type { ScryfallCard } from '../../shared/api.ts';
 import { closest, nameWords } from '../../shared/fuzzy.ts';
 import { matchesSetNumber, parseSetNumber } from '../../shared/set-number.ts';
-import type { CardMetadata } from './metadata.ts';
+import { type CardMetadata, publicFields } from './metadata.ts';
 
 export const MAX_RESULTS = 50;
 export const MIN_QUERY_LENGTH = 2;
@@ -26,15 +26,6 @@ interface Name {
 }
 
 const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
-
-/** Only the public fields leave the server. */
-const toResult = (c: CardMetadata): ScryfallCard => ({
-	scryfall_id: c.scryfall_id,
-	name: c.name,
-	set_code: c.set_code,
-	collector_number: c.collector_number,
-	artist: c.artist,
-});
 
 const foreign = (c: CardMetadata) => Number(c.lang !== 'en' && c.lang !== null);
 
@@ -63,10 +54,6 @@ export class NameSearch {
 		this.#names = [...byName.values()];
 	}
 
-	get size(): number {
-		return this.#rows.length;
-	}
-
 	/**
 	 * A set + number query lists those printings first, the closest first:
 	 * the number exactly as typed, then the numbers that add the fewest
@@ -77,7 +64,7 @@ export class NameSearch {
 	 * closest of its names; ties break by name, set, collector number
 	 * (numeric-aware).
 	 */
-	search(query: string, limit = MAX_RESULTS): ScryfallCard[] {
+	search(query: string): ScryfallCard[] {
 		if (query.trim().length < MIN_QUERY_LENGTH) return [];
 		const byNumber = this.#byNumber(query);
 		const seen = new Set(byNumber.map((c) => c.scryfall_id));
@@ -96,7 +83,7 @@ export class NameSearch {
 				collator.compare(a.set_code, b.set_code) ||
 				collator.compare(a.collector_number, b.collector_number),
 		);
-		return [...byNumber, ...ranked.map(([card]) => card)].slice(0, limit).map(toResult);
+		return [...byNumber, ...ranked.map(([card]) => card)].slice(0, MAX_RESULTS).map(publicFields);
 	}
 
 	#byNumber(query: string): CardMetadata[] {

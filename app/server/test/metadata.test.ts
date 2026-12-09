@@ -49,7 +49,6 @@ test('a printing with no language counts as English', () => {
 
 test('findPrinting falls back to whatever printing is there when there is no English one', () => {
 	const catalog = new CardCatalog(printings);
-	assert.equal(catalog.size, 5);
 	// "Whatever is there" is the first row the index holds for that number: ja, not de.
 	assert.equal(catalog.findPrinting('neo', '1')?.scryfall_id, 'ja');
 	assert.equal(catalog.findPrinting('neo', '1', 'de')?.scryfall_id, 'de');

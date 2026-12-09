@@ -2656,7 +2656,7 @@
 			{
 				"field": "stated",
 				"decision": "unspecified",
-				"reason": "No sentence says whether characters that are not text (padding, line breaks, control characters) count toward the two-character minimum. The server strips some before it counts (app.ts:232 trims spaces and line breaks) and not a NUL, and both verifiers leave that stripping unspecified on 2a.search.q.padded-newlines and the two padded routes. What two NULs give, a search or a refusal, depends on exactly that, so the substring rule alone does not settle it."
+				"reason": "No sentence says whether characters that are not text (padding, line breaks, control characters) count toward the two-character minimum. The server strips some before it counts (app.ts:229 trims spaces and line breaks) and not a NUL, and both verifiers leave that stripping unspecified on 2a.search.q.padded-newlines and the two padded routes. What two NULs give, a search or a refusal, depends on exactly that, so the substring rule alone does not settle it."
 			}
 		],
 		"test": {
@@ -3283,7 +3283,7 @@
 			{
 				"field": "reach",
 				"decision": "never",
-				"reason": "Moxfield and this app write counts of 1 or more (app/shared/api.ts CardEntry.count \"always >= 1\"; db.ts:75-78), and a spreadsheet that re-saves such a file does not change them. A 0 in the Count column is typed by a person. Verifier A names no tool that writes one, and I know of none that writes Moxfield's columns with a count of 0."
+				"reason": "Moxfield and this app write counts of 1 or more (app/shared/api.ts CardEntry.count \"always >= 1\"; db.ts:72-75), and a spreadsheet that re-saves such a file does not change them. A 0 in the Count column is typed by a person. Verifier A names no tool that writes one, and I know of none that writes Moxfield's columns with a count of 0."
 			}
 		],
 		"test": {
@@ -3482,7 +3482,7 @@
 			{
 				"field": "reach",
 				"decision": "never",
-				"reason": "A file of exactly 8,388,608 bytes, or anywhere between 8,000,001 and 8,388,608, is a collection of about 70,000 rows (app.ts:59, \"A Moxfield export is ~120 bytes per row; this allows ~70K rows\"), against 1,613 rows in the owner's own export (Phase 5 Experiment 5) and 112,771 printings in the whole index. The route reaches the size by padding one row with blank lines. No real collection file sits on the cap."
+				"reason": "A file of exactly 8,388,608 bytes, or anywhere between 8,000,001 and 8,388,608, is a collection of about 70,000 rows (app.ts:58, \"A Moxfield export is ~120 bytes per row; this allows ~70K rows\"), against 1,613 rows in the owner's own export (Phase 5 Experiment 5) and 112,771 printings in the whole index. The route reaches the size by padding one row with blank lines. No real collection file sits on the cap."
 			}
 		],
 		"test": {
@@ -6559,7 +6559,7 @@
 			{
 				"field": "reach",
 				"decision": "never",
-				"reason": "No version of the app stored a printing without its set code and number: scan.ts:72-79 and moxfield.ts:131-139 copy them from the catalog, CardDetail.tsx:80-86 sends the picked printing's, the same holds at commits f30d763 and 2e3b23c (git show), and the index has no empty set code or number (0 of 114,818 rows). The null labels in test/helpers.ts oldDatabase are a shortcut of the helper, which writes \"Old card\", NULL, NULL for every row. Only a hand-made PUT {set_code:null} or a hand-made database gets there."
+				"reason": "No version of the app stored a printing without its set code and number: scan.ts:65-72 and moxfield.ts:131-139 copy them from the catalog, CardDetail.tsx:80-86 sends the picked printing's, the same holds at commits f30d763 and 2e3b23c (git show), and the index has no empty set code or number (0 of 114,818 rows). The null labels in test/helpers.ts oldDatabase are a shortcut of the helper, which writes \"Old card\", NULL, NULL for every row. Only a hand-made PUT {set_code:null} or a hand-made database gets there."
 			}
 		],
 		"test": {
@@ -7300,12 +7300,12 @@
 			{
 				"field": "stated",
 				"decision": "yes",
-				"reason": "app/server/src/app.ts:304-305: \"Single-page app: every other GET renders the shell, except paths that look like files (a missing hashed asset must be a 404, not HTML).\" /some%0Afake.png ends in an extension and names no file, so the sentence covers it as it covers /missing.png (2a.static.missing-file, which both verifiers hold stated by the same sentence): a 404, not the shell, and that is what comes back. The plain-text body and the missing log line, which come from Hono answering in place of the app, are fixed by no sentence for a path outside /api/."
+				"reason": "app/server/src/app.ts:301-302: \"Single-page app: every other GET renders the shell, except paths that look like files (a missing hashed asset must be a 404, not HTML).\" /some%0Afake.png ends in an extension and names no file, so the sentence covers it as it covers /missing.png (2a.static.missing-file, which both verifiers hold stated by the same sentence): a 404, not the shell, and that is what comes back. The plain-text body and the missing log line, which come from Hono answering in place of the app, are fixed by no sentence for a path outside /api/."
 			}
 		],
 		"test": {
 			"plan": "left",
-			"why": "What is stated (a 404, not the shell) holds even if Hono changed, since app.ts:310 would then answer 404 too, so there is nothing to guard."
+			"why": "What is stated (a 404, not the shell) holds even if Hono changed, since app.ts:307 would then answer 404 too, so there is nothing to guard."
 		}
 	},
 	{
@@ -8780,7 +8780,7 @@
 			{
 				"field": "stated",
 				"decision": "unspecified",
-				"reason": "README Configuration says \"it logs one line per API request\", and the import has that line (\"POST /api/import 200 ...\"). No document, comment or ruling says an import also writes a summary line, or that it must not: app.ts:265-267 carries no comment, and the unit test that pins the summary (http-log.test.ts, \"an import logs what it did, then its request line\") is not a statement. Whether \"one line\" leaves room for it is the owner's to say. The map's own note calls the README sentence \"related text, not a statement of this case\", and that is right."
+				"reason": "README Configuration says \"it logs one line per API request\", and the import has that line (\"POST /api/import 200 ...\"). No document, comment or ruling says an import also writes a summary line, or that it must not: app.ts:262-264 carries no comment, and the unit test that pins the summary (http-log.test.ts, \"an import logs what it did, then its request line\") is not a statement. Whether \"one line\" leaves room for it is the owner's to say. The map's own note calls the README sentence \"related text, not a statement of this case\", and that is right."
 			}
 		],
 		"test": {
@@ -8811,7 +8811,7 @@
 			{
 				"field": "stated",
 				"decision": "unspecified",
-				"reason": "README's sentence is about the request log, and the failed import has its one line there (\"POST /api/import 500 ...\", on stdout). The error and its stack are written by console.error at app.ts:170, on stderr, and nothing says what the server prints for an error it did not expect. Phase 6 Validation row 1 notes \"no stack trace in the log\" for a 400, which shows what a 500 leaves but does not say it must."
+				"reason": "README's sentence is about the request log, and the failed import has its one line there (\"POST /api/import 500 ...\", on stdout). The error and its stack are written by console.error at app.ts:169, on stderr, and nothing says what the server prints for an error it did not expect. Phase 6 Validation row 1 notes \"no stack trace in the log\" for a 400, which shows what a 500 leaves but does not say it must."
 			}
 		],
 		"test": {
@@ -8892,7 +8892,7 @@
 			{
 				"field": "stated",
 				"decision": "unspecified",
-				"reason": "The route is six kinds of message that never become a request to the app: two over-long URLs and three malformed requests that Node answers itself, and a path the router does not match. README's \"it logs one line per API request\" describes the app's request log (app.ts:152-159) and says nothing of messages turned away before it; three of the six are not API requests at all, and both verifiers hold the over-long searches themselves unspecified (2a.search.q.very-long-20000 and -70000). The line-feed path under /api/ has its own route, 2a.api.newline-in-path, where both verifiers hold README contradicted (D3); that stands and is not repeated here."
+				"reason": "The route is six kinds of message that never become a request to the app: two over-long URLs and three malformed requests that Node answers itself, and a path the router does not match. README's \"it logs one line per API request\" describes the app's request log (app.ts:151-158) and says nothing of messages turned away before it; three of the six are not API requests at all, and both verifiers hold the over-long searches themselves unspecified (2a.search.q.very-long-20000 and -70000). The line-feed path under /api/ has its own route, 2a.api.newline-in-path, where both verifiers hold README contradicted (D3); that stands and is not repeated here."
 			},
 			{
 				"field": "reach",

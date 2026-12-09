@@ -5,11 +5,11 @@
  * its photo, folding into the card that already holds that printing + foil
  * (see `library.ts`).
  */
-import type { AddCardResponse, Confidence, IdentifyResponse, ScanCandidate } from '../../shared/api.ts';
+import type { Confidence, IdentifyResponse, ScanCandidate } from '../../shared/api.ts';
 import { badRequest, conflict } from './errors.ts';
 import type { CardIdentifier } from './identify.ts';
-import type { Library } from './library.ts';
-import type { CardCatalog } from './metadata.ts';
+import type { Added, Library } from './library.ts';
+import { type CardCatalog, publicFields } from './metadata.ts';
 
 /** Cosine similarity at or above which the top hit is accepted outright. */
 export const CONFIDENT_THRESHOLD = 0.7;
@@ -36,15 +36,11 @@ export function classifyConfidence(similarity: number): Confidence {
 export async function identifyScan(identifier: CardIdentifier, image: Uint8Array): Promise<IdentifyResponse> {
 	const hits = await identifier.identify(image, TOP_K);
 	const candidates: ScanCandidate[] = hits.map((h) => ({
-		scryfall_id: h.card.scryfall_id,
-		name: h.card.name,
-		set_code: h.card.set_code,
-		collector_number: h.card.collector_number,
-		artist: h.card.artist,
+		...publicFields(h.card),
 		similarity: h.similarity,
 	}));
 	const similarity = candidates[0]?.similarity ?? 0;
-	return { confidence: candidates[0] ? classifyConfidence(similarity) : 'NO_MATCH', similarity, candidates };
+	return { confidence: classifyConfidence(similarity), similarity, candidates };
 }
 
 export interface AddScanDeps {
@@ -61,15 +57,12 @@ export interface AddScanInput {
 	image: Uint8Array;
 }
 
-export async function addScannedCard(
-	{ library, catalog }: AddScanDeps,
-	input: AddScanInput,
-): Promise<AddCardResponse> {
+export async function addScannedCard({ library, catalog }: AddScanDeps, input: AddScanInput): Promise<Added> {
 	if (library.get(input.cardId)) throw conflict(`Card ${input.cardId} already exists`);
 	const printing = catalog.get(input.scryfallId);
 	if (!printing) throw badRequest(`Unknown printing ${input.scryfallId}`);
 
-	const { card, merged } = await library.addScan(
+	return library.addScan(
 		{
 			card_id: input.cardId,
 			scryfall_id: printing.scryfall_id,
@@ -80,8 +73,4 @@ export async function addScannedCard(
 		},
 		input.image,
 	);
-	return {
-		card: { ...card, ...catalog.attributes(card.scryfall_id), has_photo: library.hasPhoto(card.card_id) },
-		merged,
-	};
 }

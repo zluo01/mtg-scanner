@@ -24,6 +24,15 @@ export interface CardMetadata extends ScryfallCard {
 	filename: string | null;
 }
 
+/** The fields of a printing that leave the server: a search result, a scan's candidate. */
+export const publicFields = (c: CardMetadata): ScryfallCard => ({
+	scryfall_id: c.scryfall_id,
+	name: c.name,
+	set_code: c.set_code,
+	collector_number: c.collector_number,
+	artist: c.artist,
+});
+
 /** The printing attributes a library card inherits from its `scryfall_id`. */
 export type PrintingAttributes = Pick<
 	CardEntry,
@@ -122,7 +131,6 @@ export async function loadCardMetadata(file: string): Promise<CardMetadata[]> {
  * distinct set + number a printing has had.
  */
 export class CardCatalog {
-	readonly rows: CardMetadata[];
 	readonly #byId = new Map<string, CardMetadata>();
 	/** `set|number` -> the printings with that number (one per language). */
 	readonly #byNumber = new Map<string, CardMetadata[]>();
@@ -130,7 +138,6 @@ export class CardCatalog {
 	readonly #faceNames = new Map<string, string[]>();
 
 	constructor(rows: CardMetadata[]) {
-		this.rows = rows;
 		for (const row of rows) {
 			if (!this.#byId.has(row.scryfall_id)) this.#byId.set(row.scryfall_id, row);
 			const key = numberKey(row.set_code, row.collector_number);
@@ -157,10 +164,6 @@ export class CardCatalog {
 	 */
 	fullName(scryfallId: string): string | undefined {
 		return this.#faceNames.get(scryfallId)?.join(' // ');
-	}
-
-	get size(): number {
-		return this.rows.length;
 	}
 
 	get(scryfallId: string): CardMetadata | undefined {

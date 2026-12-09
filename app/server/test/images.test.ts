@@ -25,16 +25,16 @@ test('a store opened on an existing directory knows the photos already there, an
 	}
 });
 
-test('remove reports whether a photo was removed', async () => {
+test('remove deletes the photo, and a missing photo is not an error', async () => {
 	const { dir, cleanup } = await tempDir();
 	try {
 		const images = new ImageStore(dir);
 		await images.write('a', PHOTO);
-		assert.equal(await images.remove('a'), true);
+		await images.remove('a');
 		assert.equal(images.has('a'), false);
 		assert.equal(existsSync(images.pathFor('a')), false);
-		assert.equal(await images.remove('a'), false, 'a missing file is not an error');
-		assert.equal(await images.remove('never-there'), false);
+		await images.remove('a');
+		await images.remove('never-there');
 	} finally {
 		await cleanup();
 	}

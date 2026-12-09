@@ -8,7 +8,7 @@ import type { Server } from 'node:http';
 import path from 'node:path';
 import { serve } from '@hono/node-server';
 import { createApp } from './app.ts';
-import { loadConfig, REQUIRED_FILES } from './config.ts';
+import { loadConfig } from './config.ts';
 import { CardStore } from './db.ts';
 import { OnnxCardIdentifier, SCAN_WORKERS, startScanWorkers } from './identify.ts';
 import { ImageStore } from './images.ts';
@@ -31,7 +31,8 @@ async function main(): Promise<void> {
 	const config = loadConfig();
 	log(`Data directory: ${config.dataDir}`);
 
-	const missing = REQUIRED_FILES.map((rel) => path.join(config.dataDir, rel)).filter((p) => !existsSync(p));
+	const { indexPath, metadataPath, embedModelPath, detectorModelPath } = config;
+	const missing = [indexPath, metadataPath, embedModelPath, detectorModelPath].filter((p) => !existsSync(p));
 	if (missing.length > 0) {
 		console.error('Missing required files:');
 		for (const p of missing) console.error(`  - ${p}`);

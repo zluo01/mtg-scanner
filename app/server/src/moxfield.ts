@@ -104,12 +104,12 @@ export interface ImportDeps {
 const latest = (a: string, b: string) => (a > b ? a : b);
 
 /** Sum a file's rows per card, so one upsert carries the file's total. */
-function collect(into: Map<string, NewCard>, key: string, card: NewCard): void {
+function collect(into: Map<string, Required<NewCard>>, key: string, card: Required<NewCard>): void {
 	const prior = into.get(key);
 	if (!prior) into.set(key, card);
 	else {
-		prior.count = (prior.count ?? 1) + (card.count ?? 1);
-		prior.created_at = latest(prior.created_at ?? '', card.created_at ?? '');
+		prior.count += card.count;
+		prior.created_at = latest(prior.created_at, card.created_at);
 	}
 }
 
@@ -119,7 +119,7 @@ export function importMoxfield(
 	mode: ImportMode,
 ): ImportResponse {
 	const now = new Date().toISOString();
-	const found = new Map<string, NewCard>();
+	const found = new Map<string, Required<NewCard>>();
 	const unmatched: string[] = [];
 
 	for (const row of rows) {

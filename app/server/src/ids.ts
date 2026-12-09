@@ -12,7 +12,7 @@ export function isCardId(value: unknown): value is string {
 }
 
 /** Returns the id unchanged or throws a 400. */
-export function assertCardId(value: unknown, field = 'card_id'): string {
-	if (!isCardId(value)) throw badRequest(`Invalid ${field}`);
+export function assertCardId(value: unknown): string {
+	if (!isCardId(value)) throw badRequest('Invalid card_id');
 	return value;
 }

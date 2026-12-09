@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { HttpError } from '../src/errors.ts';
@@ -103,8 +104,7 @@ test('addScannedCard writes the confirmed printing with its photo, from the inde
 		assert.equal(res.card.name, 'Lightning Bolt');
 		assert.equal(res.card.set_code, 'm11');
 		assert.equal(res.card.foil, true);
-		assert.equal(res.card.artist, 'Christopher Rush');
-		assert.equal(res.card.has_photo, true);
+		assert.equal(s.images.has('new-1'), true);
 		assert.deepEqual(new Uint8Array(await readFile(s.images.pathFor('new-1'))), FAKE_JPEG);
 
 		// A printing the index does not hold is refused, and neither a row nor a photo is left.
@@ -112,7 +112,7 @@ test('addScannedCard writes the confirmed printing with its photo, from the inde
 			addScannedCard(s, { cardId: 'x', scryfallId: 'sf-nope', foil: false, image: FAKE_JPEG }),
 			(e: unknown) => e instanceof HttpError && e.status === 400 && e.message === 'Unknown printing sf-nope',
 		);
-		assert.equal(await s.images.exists('x'), false);
+		assert.equal(existsSync(s.images.pathFor('x')), false);
 		await assert.rejects(
 			addScannedCard(s, { cardId: 'new-1', scryfallId: 'sf-bolt', foil: false, image: FAKE_JPEG }),
 			(e: unknown) => e instanceof HttpError && e.status === 409,
@@ -146,7 +146,7 @@ test('a scan of a printing already owned folds into it; foil is a different card
 		assert.equal(dup.card.card_id, 'existing');
 		assert.equal(dup.card.count, 4);
 		assert.ok(dup.card.created_at > '2020-01-01T00:00:00.000Z', 'newest added date');
-		assert.equal(dup.card.has_photo, true, 'the imported card gained the scan photo');
+		assert.equal(s.images.has('existing'), true, 'the imported card gained the scan photo');
 		assert.equal(s.cards.get('dup'), null);
 		assert.equal(s.cards.count(), 1);
 

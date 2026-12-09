@@ -37,12 +37,11 @@ export class ImageStore {
 		this.#known.add(cardId);
 	}
 
-	/** Returns `true` if a file was removed. Missing files are not an error. */
-	async remove(cardId: string): Promise<boolean> {
+	/** A missing file is not an error. */
+	async remove(cardId: string): Promise<void> {
 		this.#known.delete(cardId);
-		if (!(await this.exists(cardId))) return false;
+		if (!(await this.exists(cardId))) return;
 		await rm(this.pathFor(cardId), { force: true });
-		return true;
 	}
 
 	async copy(fromId: string, toId: string): Promise<void> {

@@ -33,10 +33,6 @@ export class Library {
 		return this.#cards.get(cardId);
 	}
 
-	hasPhoto(cardId: string): boolean {
-		return this.#images.has(cardId);
-	}
-
 	/** The card holding this printing + foil, other than `except`. */
 	find(scryfallId: string, foil: boolean, except?: string): StoredCard | undefined {
 		return this.#cards.findDuplicates(scryfallId, foil).find((c) => c.card_id !== except);

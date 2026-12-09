@@ -94,7 +94,7 @@ test('2a.cards.library.update-keeps-place: a copy more on the older of two cards
 
 	const reply = await request(server, '/api/library');
 
-	// db.ts, StorePatch: `created_at` is for folds and imports, never from clients.
+	// app.ts, parseUpdateRequest: a client's update carries no `created_at`; only folds and imports move it.
 	assert.equal(reply.status, 200);
 	assert.deepEqual(
 		reply.body.cards.map((c: { card_id: string; count: number; created_at: string }) => [

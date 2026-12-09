@@ -21,7 +21,6 @@ import type {
 	ErrorResponse,
 	HealthResponse,
 	IdentifyResponse,
-	ImportMode,
 	ImportResponse,
 	LibraryResponse,
 	SearchResponse,
@@ -76,8 +75,8 @@ async function readJson(c: { req: { json: () => Promise<unknown> } }): Promise<R
 
 function optionalNullableString(
 	body: Record<string, unknown>,
-	key: string,
-	out: Record<string, unknown>,
+	key: 'set_code' | 'collector_number',
+	out: UpdateCardRequest,
 ): void {
 	if (!(key in body)) return;
 	const v = body[key];
@@ -87,7 +86,7 @@ function optionalNullableString(
 
 /** Validate a `PUT /api/cards/:id` body into a typed partial update. */
 export function parseUpdateRequest(body: Record<string, unknown>): UpdateCardRequest {
-	const out: Record<string, unknown> = {};
+	const out: UpdateCardRequest = {};
 	if ('scryfall_id' in body) {
 		const id = body.scryfall_id;
 		if (typeof id !== 'string' || id === '') throw badRequest('scryfall_id must be a non-empty string');
@@ -109,7 +108,7 @@ export function parseUpdateRequest(body: Record<string, unknown>): UpdateCardReq
 		if (change !== 1 && change !== -1) throw badRequest('count_change must be 1 or -1');
 		out.count_change = change;
 	}
-	return out as UpdateCardRequest;
+	return out;
 }
 
 /** The raw image body of a scan request (JPEG or PNG, non-empty). */
@@ -199,10 +198,8 @@ export function createApp(deps: AppDeps): Hono {
 		}
 		const foil = foilParam === '1';
 		const image = await readImage(c);
-		const body: AddCardResponse = await addScannedCard(
-			{ library, catalog },
-			{ cardId, scryfallId, foil, image },
-		);
+		const { card, merged } = await addScannedCard({ library, catalog }, { cardId, scryfallId, foil, image });
+		const body: AddCardResponse = { card: enrich(card), merged };
 		return c.json(body, 201);
 	});
 
@@ -263,7 +260,7 @@ export function createApp(deps: AppDeps): Hono {
 		if (text.trim() === '') throw badRequest('Empty file');
 		const rows = parseMoxfieldCsv(text);
 		if (rows.length === 0) throw badRequest('No cards in the file');
-		const body: ImportResponse = importMoxfield({ cards, catalog }, rows, mode as ImportMode);
+		const body: ImportResponse = importMoxfield({ cards, catalog }, rows, mode);
 		log?.(
 			`import: ${body.rows} rows, ${body.added} added, ${body.updated} updated, ${body.unmatched} unmatched`,
 		);

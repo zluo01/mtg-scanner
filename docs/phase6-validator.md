@@ -1,7 +1,7 @@
 # Phase 6: Validator
 
 **Status**: All four categories are built. Categories 1 and 2: the unit
-suite went from 92 tests to 286, and the integration suite holds 2,257 tests
+suite went from 92 tests to 283, and the integration suite holds 2,257 tests
 for 691 routes, on the real server and in Chromium (`make integ`).
 Category 3: the performance check (`make perf`) is built, and so is the
 change it led to, a scan taken off the server's thread (decision 38);
@@ -145,6 +145,7 @@ session's running total when the reading was taken.
 | Category 4 finished: the whole suite passing; the four categories committed (read on 8 December at 18:37) | `claude-fable-5-2` | 6,714 | 20,063,249 | 1,474,684,951 | 3,462,445 | 754.50 |
 | The frontend cleaned and checked by the four categories (read on 8 December at 23:32) | `claude-fable-5-2` | 6,832 | 20,941,029 | 1,508,625,318 | 3,514,871 | 777.43 |
 | The frontend cleanup committed; the backend read (read on 9 December at 01:18) | `claude-fable-5-2` | 6,896 | 20,985,678 | 1,528,710,343 | 3,542,036 | 783.25 |
+| The backend cleanup applied, reviewed and committed (read on 9 December at 04:21) | `claude-fable-5-2` | 6,988 | 21,055,828 | 1,559,872,178 | 3,586,927 | 792.40 |
 
 Cost everywhere in this document is the list-price equivalent, not an
 invoice. Rates per million tokens for Fable 5.2: input $8, cache write
@@ -743,16 +744,25 @@ One row per agent, read from the session's records on 8 December at
 
 The backend (`app/server/src` and `app/shared`, 2,718 lines) was read
 the same way by two investigators, apart. Both found it tidy: eight and
-nine small claims, about 2.5% of its lines, and `app.ts` one thing.
-Nothing of it is applied.
+nine small claims, and `app.ts` one thing. Five were applied: the added
+card's answer built once, `created_at` out of the store's update, code
+nothing used, casts a type removes, two lists written once. Two
+reviewers, apart, found one of them changing what the server does in
+states made by hand (a photo removed without the check that it is
+there; the scans folder made in one place), and that part was put back.
+2,718 to 2,670 lines; `make check` (283 unit tests), `make ui` and the
+whole of `make integ` pass (2026-12-09).
 
 | Category | Stage | Agent | Model | Input tokens | Cache write tokens | Cache read tokens | Output tokens | Cost (USD) |
 |----------|-------|-------|-------|--------------|--------------------|-------------------|---------------|------------|
-| Backend, read only | Scan | The backend read whole; each claim tried in a scratch copy; investigator A | `claude-opus-5-5` | 276 | 404,687 | 39,358,199 | 106,535 | 12.03 |
-| Backend, read only | Scan | The backend read whole; each claim tried in a scratch copy; investigator B | `claude-opus-5-5` | 296 | 421,454 | 44,895,766 | 130,277 | 13.69 |
-| Backend, read only | All stages | The 2 agents above, together | 2 on `claude-opus-5-5` | 572 | 826,141 | 84,253,965 | 236,812 | 25.72 |
+| Backend cleanup | Scan | The backend read whole; each claim tried in a scratch copy; investigator A | `claude-opus-5-5` | 276 | 404,687 | 39,358,199 | 106,535 | 12.03 |
+| Backend cleanup | Scan | The backend read whole; each claim tried in a scratch copy; investigator B | `claude-opus-5-5` | 296 | 421,454 | 44,895,766 | 130,277 | 13.69 |
+| Backend cleanup | Fix | The five claims applied one at a time; documents and route maps | `claude-opus-5-5` | 232 | 359,029 | 25,798,284 | 107,786 | 9.11 |
+| Backend cleanup | Review, group A | Each claim: anything changed, and better than before | `claude-opus-5-5` | 124 | 239,330 | 10,662,288 | 68,371 | 4.70 |
+| Backend cleanup | Review, group B | Each claim: anything changed, and better than before | `claude-opus-5-5` | 134 | 205,887 | 9,782,777 | 64,334 | 4.27 |
+| Backend cleanup | All stages | The 5 agents above, together | 5 on `claude-opus-5-5` | 1,062 | 1,630,387 | 130,497,314 | 477,303 | 43.80 |
 
-Read on 9 December at 01:18.
+Read on 9 December at 04:21.
 
 ## Components
 

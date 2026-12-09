@@ -16,14 +16,6 @@ export interface Config {
 	port: number;
 }
 
-/** Files that must be provisioned under `dataDir` before the server starts. */
-export const REQUIRED_FILES = [
-	'index/card_index.faiss',
-	'index/card_metadata.parquet',
-	'models/siglip2-base.onnx',
-	'models/card-detector.onnx',
-] as const;
-
 function intEnv(value: string | undefined, fallback: number): number {
 	const n = Number.parseInt(value ?? '', 10);
 	return Number.isFinite(n) && n > 0 ? n : fallback;

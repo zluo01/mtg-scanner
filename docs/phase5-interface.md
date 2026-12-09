@@ -1009,7 +1009,7 @@ only then the connections, the database and the exit.
 9. **Moxfield round trip**: import the real collection export, re-import, export, compare (Experiment 5).
 10. **Folding**: on the review library (1,650 rows written before the rule) startup folded 31 rows into 1,619; a scan of an owned printing raised its count with the review reading "It's now ×7"; "Wrong card" moved that one copy to the other printing and left the review open with foil still editable; Discard took the copy back out, leaving every count as before. (This was the scan-first review, since superseded: a scan now stores nothing until Add, the review says how many copies are held and what Add makes it, and Discard has nothing to take back.)
 
-Automated: `make check` runs typecheck, Biome, 200 server tests (store,
+Automated: `make check` runs typecheck, Biome, 197 server tests (store,
 FAISS format, the one-row-per-printing library service, identify/add, the
 scans worked on two at a time in the order they arrive, the scan workers on
 a model and an index made by the test, catalog enrichment, both searches
@@ -1102,7 +1102,8 @@ Experiment 1.
 - [x] Moxfield import (`POST /api/import`, one transaction, `set`/`add` modes, language-aware printing lookup, renumbered printings) and export (`?format=moxfield`); `has_photo` from the image store -- verified on the real 1,613-row collection (Experiment 5)
 - [~] Unidentified cards: placeholder rows for NO_MATCH scans and for import rows the index does not know -- Removed in Phase 6 (decision 26 below)
 - [x] Every card has a printing: `POST /api/cards` refuses a missing `scryfall_id`, `PUT` refuses a cleared one, an import skips rows the index does not know, and two triggers in `schema.sql` refuse such a row in the database, new or old -- verified on the real server, on a copy of the 1,726-card library written before the rule, and in headless Chromium at 430x932 and 1280x900 in both themes
-- [x] 200 tests with `node --test` (65 at the end of this phase, the rest added in Phase 6); `check-parity.ts`
+- [x] 197 tests with `node --test` (65 at the end of this phase, the rest added in Phase 6); `check-parity.ts`
+- [x] Backend cleanup, nothing the server does changed: the added card's answer built once, code nothing used removed, casts replaced by types, a printing's public fields and the required files listed once -- verified by `make check` (283 tests) and `make integ` on everything (2,257 tests)
 
 ### Packaging
 - [x] `app/` as a pnpm workspace (web/ and server/ own their runtime deps; one hoisted node_modules, one lockfile, one tsconfig, Biome), Makefile (`install`, `dev`, `start`, `check`, `parity`, `docker-*`)

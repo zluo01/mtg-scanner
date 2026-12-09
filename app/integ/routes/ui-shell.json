@@ -4720,7 +4720,7 @@
 		"action": "open /unknown/path and /unknown.txt in a new tab",
 		"inputClass": "unknown path",
 		"expected": "On the localhost origin, with the service worker active and the shell in its cache, opening /unknown/path or /unknown.txt in a new tab shows the app.",
-		"source": "docs/phase6-validator.md, Open decisions, the stated part: app/web/public/sw.js:56; app.ts:306-307",
+		"source": "docs/phase6-validator.md, Open decisions, the stated part: app/web/public/sw.js:56; app.ts:303-304",
 		"touches": [
 			"cache mtg-scanner-app-v2"
 		],

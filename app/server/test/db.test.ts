@@ -275,7 +275,7 @@ test('list is newest first by added date, not by insertion order', () => {
 		['newer', 'middle', 'older'],
 	);
 	// A fold or an import that moves the added date moves the card in the list.
-	db.update('older', { created_at: '2030-01-01T00:00:00.000Z' });
+	db.upsert(newCard('again', { scryfall_id: 'sf-older', created_at: '2030-01-01T00:00:00.000Z' }));
 	assert.deepEqual(
 		db.list().map((c) => c.card_id),
 		['older', 'newer', 'middle'],
@@ -389,16 +389,6 @@ test('update moves the count one copy from what the row holds, and never below 1
 	}
 	assert.equal(db.get('one')?.count, 1);
 	assert.equal(db.get('most')?.count, 9999);
-	db.close();
-});
-
-test('update can move the added date, which folds and imports rely on', () => {
-	const db = CardStore.open(':memory:');
-	const before = db.insert(newCard('a', { created_at: '2020-01-01T00:00:00.000Z' }));
-	const after = db.update('a', { created_at: '2030-01-01T00:00:00.000Z' });
-	assert.equal(after.created_at, '2030-01-01T00:00:00.000Z');
-	assert.equal(db.get('a')?.created_at, '2030-01-01T00:00:00.000Z');
-	assert.equal(after.count, before.count);
 	db.close();
 });
 

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -166,7 +167,7 @@ test('identify and add validation', async () => {
 		const empty = await h.add('c1', false, 'sf-bolt', new Uint8Array(0));
 		assert.deepEqual(await empty.json(), { error: 'Empty image body', status: 400 });
 		assert.equal(h.cards.get('c1'), null, 'no card stored');
-		assert.equal(await h.images.exists('c1'), false, 'and no photo');
+		assert.equal(existsSync(h.images.pathFor('c1')), false, 'and no photo');
 		// The printing must be one the index holds, exactly: not a made-up id, nor a real one (sf-bolt)
 		// upper-cased or with a space in front.
 		for (const printing of ['sf-unknown', 'SF-BOLT', ' sf-bolt', '../../cards.db']) {
@@ -193,7 +194,7 @@ test('identify and add validation', async () => {
 			assert.deepEqual(await noPrinting.json(), { error: 'scryfall_id is required', status: 400 }, url);
 		}
 		assert.equal(h.cards.get('u1'), null);
-		assert.equal(await h.images.exists('u1'), false);
+		assert.equal(existsSync(h.images.pathFor('u1')), false);
 	} finally {
 		await h.cleanup();
 	}
@@ -279,7 +280,7 @@ test('a second scan of the same printing folds into the first; edits fold too', 
 		assert.equal(dup.card.card_id, 'old');
 		assert.equal(dup.card.count, 2);
 		assert.equal((await h.app.request('/api/cards/new')).status, 404);
-		assert.equal(await h.images.exists('new'), false);
+		assert.equal(existsSync(h.images.pathFor('new')), false);
 		assert.equal(((await (await h.app.request('/api/library')).json()) as LibraryResponse).cards.length, 1);
 
 		// A foil copy is its own card until it is flipped to non-foil, then it folds.
@@ -288,7 +289,11 @@ test('a second scan of the same printing folds into the first; edits fold too', 
 		assert.equal(folded.card.card_id, 'old');
 		assert.equal(folded.card.count, 3);
 		assert.equal((await h.app.request('/api/cards/shiny')).status, 404);
-		assert.equal(await h.images.exists('shiny'), false, 'the folded row’s photo is gone; old keeps its own');
+		assert.equal(
+			existsSync(h.images.pathFor('shiny')),
+			false,
+			'the folded row’s photo is gone; old keeps its own',
+		);
 	} finally {
 		await h.cleanup();
 	}

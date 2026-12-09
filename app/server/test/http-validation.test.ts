@@ -1,5 +1,6 @@
 /** What the API accepts and refuses: card ids, update bodies, image types, query parameters. */
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
 import { test } from 'node:test';
 import sharp from 'sharp';
@@ -88,7 +89,7 @@ test('a card id is taken as sent, up to 64 letters, digits, - and _ and matched 
 		assert.deepEqual(await asked.GET.json(), { error: 'Card not found', status: 404 }, `GET ${upper}`);
 		const kept = h.cards.get(longest);
 		assert.deepEqual([kept?.name, kept?.count], ['Lightning Bolt', 1], 'the card is unchanged');
-		assert.equal(await h.images.exists(longest), true, 'and keeps its photo');
+		assert.equal(existsSync(h.images.pathFor(longest)), true, 'and keeps its photo');
 
 		// An id in upper case is an id like any other: added, the card answers under the letters sent, and
 		// the same letters in lower case are another id.
@@ -569,7 +570,7 @@ test('POST /api/cards: foil is 1, 0 or left out; any other value is a 400 and no
 			);
 		}
 		assert.deepEqual(h.cards.list(), held);
-		assert.equal(await h.images.exists('r2'), false);
+		assert.equal(existsSync(h.images.pathFor('r2')), false);
 	} finally {
 		await h.cleanup();
 	}
