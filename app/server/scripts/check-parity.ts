@@ -18,7 +18,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { loadConfig } from '../src/config.ts';
-import { createEmbedder } from '../src/embedder.ts';
+import { createEmbedder, EMBED_THREADS } from '../src/embedder.ts';
 import { readFlatIndex } from '../src/faiss.ts';
 import { loadCardMetadata } from '../src/metadata.ts';
 
@@ -65,7 +65,7 @@ console.log(`Loading index + metadata from ${config.dataDir} ...`);
 const [index, metadata, embedder] = await Promise.all([
 	readFlatIndex(config.indexPath),
 	loadCardMetadata(config.metadataPath),
-	createEmbedder(config.embedModelPath, { threads: config.embedThreads }),
+	createEmbedder(config.embedModelPath),
 ]);
 if (index.ntotal !== metadata.length) throw new Error('index/metadata length mismatch');
 
@@ -112,7 +112,7 @@ console.log(`\nSamples:            ${rows.length}`);
 console.log(`Mean cosine:        ${(sumCos / rows.length).toFixed(5)}`);
 console.log(`Min cosine:         ${minCos.toFixed(5)}  ${worst.name}`);
 console.log(`Top-1 self-match:   ${top1}/${rows.length} (${((100 * top1) / rows.length).toFixed(1)}%)`);
-console.log(`Embed time/image:   ${perImage.toFixed(0)} ms (${config.embedThreads} threads)`);
+console.log(`Embed time/image:   ${perImage.toFixed(0)} ms (${EMBED_THREADS} threads)`);
 // Rank-1 misses between printings that share identical art are expected;
 // the cosine floor is the actual parity criterion.
 process.exit(minCos > 0.99 ? 0 : 1);

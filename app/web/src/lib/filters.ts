@@ -3,11 +3,14 @@
  *
  * Pure functions only (no DOM), so this is unit-tested under Node.
  * Semantics: within one facet the chosen options combine with OR, across
- * facets with AND, and the text search is one more AND on top. Attribute
- * facets (set, rarity, type, artist, colour, mana value) exclude
- * unidentified cards, which have no attributes.
+ * facets with AND, and the text search then keeps, of the cards the
+ * filters leave, those closest to what was typed (`searchCards`). A card
+ * whose printing the index no longer holds has no attributes, so the
+ * attribute facets (rarity, type, artist, colour, mana value) leave it out.
  */
 import type { CardEntry } from '@shared/api';
+import { closeness, closest, NONE, nameWords } from '../../../shared/fuzzy.ts';
+import { matchesSetNumber, parseSetNumber } from '../../../shared/set-number.ts';
 
 export type SortKey = 'date' | 'name' | 'set' | 'release' | 'mana' | 'rarity';
 export const SORT_OPTIONS: { value: SortKey; label: string }[] = [
@@ -30,7 +33,8 @@ export const COLORS = [
 ] as const;
 export type ColorKey = (typeof COLORS)[number]['value'];
 
-export const RARITIES = ['common', 'uncommon', 'rare', 'mythic'] as const;
+/** Every rarity Scryfall has, in its order, most common first. The chips and the Rarity sort both use this list. */
+export const RARITIES = ['common', 'uncommon', 'rare', 'special', 'mythic', 'bonus'] as const;
 export const TYPES = [
 	'creature',
 	'instant',
@@ -56,8 +60,6 @@ export interface Filters {
 	foil: FoilFilter;
 	/** Only cards with more than one copy. */
 	multiples: boolean;
-	/** Only unidentified cards. */
-	attention: boolean;
 }
 
 export const EMPTY_FILTERS: Filters = {
@@ -69,7 +71,6 @@ export const EMPTY_FILTERS: Filters = {
 	manaValues: [],
 	foil: 'any',
 	multiples: false,
-	attention: false,
 };
 
 export interface View {
@@ -93,17 +94,21 @@ const LIST_KEYS: [keyof Filters & string, string][] = [
 
 const isSortKey = (v: string | null): v is SortKey => SORT_OPTIONS.some((o) => o.value === v);
 
+// A list is written joined by commas, so a comma inside a value ("Edward P.
+// Beard, Jr.") is escaped, and so is the percent sign the escape uses.
+const escapeItem = (v: string) => v.replace(/[%,]/g, (c) => (c === ',' ? '%2C' : '%25'));
+const unescapeItem = (v: string) => v.replace(/%(2C|25)/g, (_, code) => (code === '2C' ? ',' : '%'));
+
 export function parseView(search: string): View {
 	const p = new URLSearchParams(search);
 	const filters: Filters = { ...EMPTY_FILTERS };
 	for (const [field, key] of LIST_KEYS) {
 		const raw = p.get(key);
-		(filters[field] as string[]) = raw ? raw.split(',').filter(Boolean) : [];
+		(filters[field] as string[]) = raw ? raw.split(',').filter(Boolean).map(unescapeItem) : [];
 	}
 	const foil = p.get('foil');
 	filters.foil = foil === 'foil' || foil === 'nonfoil' ? foil : 'any';
 	filters.multiples = p.get('copies') === 'multi';
-	filters.attention = p.get('attention') === '1';
 	const sort = p.get('sort');
 	return { query: p.get('q') ?? '', sort: isSortKey(sort) ? sort : 'date', filters };
 }
@@ -114,11 +119,10 @@ export function serializeView(view: View): string {
 	if (view.sort !== 'date') p.set('sort', view.sort);
 	for (const [field, key] of LIST_KEYS) {
 		const list = view.filters[field] as string[];
-		if (list.length > 0) p.set(key, list.join(','));
+		if (list.length > 0) p.set(key, list.map(escapeItem).join(','));
 	}
 	if (view.filters.foil !== 'any') p.set('foil', view.filters.foil);
 	if (view.filters.multiples) p.set('copies', 'multi');
-	if (view.filters.attention) p.set('attention', '1');
 	const s = p.toString();
 	return s ? `?${s}` : '';
 }
@@ -129,7 +133,6 @@ export function activeFilterCount(f: Filters): number {
 	for (const [field] of LIST_KEYS) if ((f[field] as string[]).length > 0) n++;
 	if (f.foil !== 'any') n++;
 	if (f.multiples) n++;
-	if (f.attention) n++;
 	return n;
 }
 
@@ -145,8 +148,6 @@ const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export function activeChips(f: Filters, setName: (code: string) => string): ActiveChip[] {
 	const chips: ActiveChip[] = [];
-	if (f.attention)
-		chips.push({ key: 'attention', label: 'Needs identifying', without: { ...f, attention: false } });
 	if (f.multiples)
 		chips.push({ key: 'multiples', label: 'More than one copy', without: { ...f, multiples: false } });
 	if (f.foil !== 'any')
@@ -196,7 +197,6 @@ function matchesType(typeLine: string | null, wanted: string[]): boolean {
 }
 
 export function matchesFilters(card: CardEntry, f: Filters): boolean {
-	if (f.attention && card.scryfall_id !== null) return false;
 	if (f.multiples && card.count < 2) return false;
 	if (f.foil === 'foil' && !card.foil) return false;
 	if (f.foil === 'nonfoil' && card.foil) return false;
@@ -214,7 +214,11 @@ export function matchesFilters(card: CardEntry, f: Filters): boolean {
 
 // ------------------------------------------------------------------ sort
 
-const RARITY_RANK: Record<string, number> = { mythic: 0, rare: 1, uncommon: 2, common: 3 };
+/** Rarest first; a card with no rarity goes last. */
+const rarityRank = (rarity: string | null): number => {
+	const i = (RARITIES as readonly string[]).indexOf(rarity ?? '');
+	return i < 0 ? RARITIES.length : RARITIES.length - 1 - i;
+};
 const byName = (a: CardEntry, b: CardEntry) => a.name.localeCompare(b.name);
 
 export function compareCards(sort: SortKey): (a: CardEntry, b: CardEntry) => number {
@@ -231,36 +235,46 @@ export function compareCards(sort: SortKey): (a: CardEntry, b: CardEntry) => num
 				(a.mana_value ?? Number.POSITIVE_INFINITY) - (b.mana_value ?? Number.POSITIVE_INFINITY) ||
 				byName(a, b);
 		case 'rarity':
-			return (a, b) =>
-				(RARITY_RANK[a.rarity ?? ''] ?? 9) - (RARITY_RANK[b.rarity ?? ''] ?? 9) || byName(a, b);
+			return (a, b) => rarityRank(a.rarity) - rarityRank(b.rarity) || byName(a, b);
 		default:
 			return (a, b) => b.created_at.localeCompare(a.created_at);
 	}
 }
 
-/** `zen 21`, `zen/21`, `zen#21`: a set code and (the start of) a collector number. */
-const SET_NUMBER = /^([a-z0-9]{2,6})[\s/#:]+(\S+)$/;
+/** The words of each card name and set name met, kept between keystrokes. */
+const known = new Map<string, string[]>();
+function wordsOf(text: string): string[] {
+	const words = known.get(text) ?? nameWords(text);
+	known.set(text, words);
+	return words;
+}
 
 /**
- * The text search: part of the card name, a set code (whole or its start,
- * since codes are three or four letters), part of the set name, or a set
- * code followed by a collector number. `q` is trimmed and lower-cased.
+ * The text search: the card's name, and for a two-faced card each face's name and both joined, as the
+ * card search reads a printing's names (`shared/fuzzy.ts`); or a set code (whole or its start), the set
+ * name by the same rule without typos, or a set code followed by a collector number
+ * (`shared/set-number.ts`), none of which needs a typo. Of the cards that match, those needing the
+ * fewest typos are kept, so a name typed right is never joined by the names a typo away from it. `q` is
+ * trimmed and lower-cased.
  */
-export function matchesQuery(card: CardEntry, q: string): boolean {
-	if (!q) return true;
-	if (card.name.toLowerCase().includes(q)) return true;
-	const code = card.set_code?.toLowerCase() ?? '';
-	if (code.startsWith(q)) return true;
-	if (card.set_name?.toLowerCase().includes(q)) return true;
-	const m = SET_NUMBER.exec(q);
-	return m !== null && code === m[1] && (card.collector_number?.toLowerCase().startsWith(m[2]!) ?? false);
+export function searchCards(cards: CardEntry[], q: string): CardEntry[] {
+	if (!q) return cards;
+	const wanted = parseSetNumber(q);
+	const typed = nameWords(q);
+	const found = closest(q, cards, (card, match) => {
+		if (card.set_code?.toLowerCase().startsWith(q) || (wanted && matchesSetNumber(card, wanted))) return 0;
+		if (card.set_name && closeness(typed, wordsOf(card.set_name), 0) < NONE) return 0;
+		const faces = card.face_names;
+		const names = faces ? [card.name, ...faces, faces.join(' // ')] : [card.name];
+		return Math.min(...names.map((name) => match(wordsOf(name))));
+	});
+	return found.map(([card]) => card);
 }
 
 /** Filters, then text search, then sort. Returns a new array. */
 export function applyView(cards: CardEntry[], view: View): CardEntry[] {
-	const q = view.query.trim().toLowerCase();
-	const out = cards.filter((c) => matchesFilters(c, view.filters) && matchesQuery(c, q));
-	return out.sort(compareCards(view.sort));
+	const scoped = cards.filter((card) => matchesFilters(card, view.filters));
+	return searchCards(scoped, view.query.trim().toLowerCase()).sort(compareCards(view.sort));
 }
 
 // ---------------------------------------------------------------- facets
@@ -271,28 +285,27 @@ export interface FacetOption {
 	count: number;
 }
 
-const countBy = (
-	cards: CardEntry[],
-	key: (c: CardEntry) => string | null,
-	label: (v: string, c: CardEntry) => string,
-) => {
+const countBy = (cards: CardEntry[], key: (c: CardEntry) => string | null, label: (v: string) => string) => {
 	const map = new Map<string, FacetOption>();
 	for (const c of cards) {
 		const v = key(c);
 		if (!v) continue;
 		const cur = map.get(v);
 		if (cur) cur.count++;
-		else map.set(v, { value: v, label: label(v, c), count: 1 });
+		else map.set(v, { value: v, label: label(v), count: 1 });
 	}
 	return [...map.values()];
 };
 
 /** Sets present in the library, by set name, with counts. */
 export function setOptions(cards: CardEntry[]): FacetOption[] {
+	// The name comes from any card of the set that has one; a printing the index no longer holds has none.
+	const names = new Map<string, string>();
+	for (const c of cards) if (c.set_code && c.set_name) names.set(c.set_code, c.set_name);
 	return countBy(
 		cards,
 		(c) => c.set_code,
-		(v, c) => c.set_name ?? v.toUpperCase(),
+		(v) => names.get(v) ?? v.toUpperCase(),
 	).sort((a, b) => a.label.localeCompare(b.label));
 }
 

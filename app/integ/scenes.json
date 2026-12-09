@@ -1,0 +1,6 @@
+{
+	"seed": 3,
+	"single": ["m11-146.jpg:8", "zen-21.jpg:-12", "neo-172.jpg:0"],
+	"binder": ["blb-280.jpg", "zen-21.jpg", "tsp-157.jpg", "10e-100.jpg"],
+	"empty": true
+}

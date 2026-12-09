@@ -27,8 +27,6 @@ export const ROTATION_RETRY_THRESHOLD = 0.9;
 /** Alternatives returned with every scan. */
 export const TOP_K = 5;
 
-export const PLACEHOLDER_NAME = 'Unknown';
-
 export function classifyConfidence(similarity: number): Confidence {
 	if (similarity >= CONFIDENT_THRESHOLD) return 'CONFIDENT';
 	if (similarity >= AMBIGUOUS_THRESHOLD) return 'AMBIGUOUS';
@@ -56,8 +54,8 @@ export interface AddScanDeps {
 
 export interface AddScanInput {
 	cardId: string;
-	/** `null` adds an unidentified placeholder. */
-	scryfallId: string | null;
+	/** The printing the user confirmed; it must be in the index. */
+	scryfallId: string;
 	foil: boolean;
 	/** JPEG or PNG bytes of the rectified card. */
 	image: Uint8Array;
@@ -68,16 +66,16 @@ export async function addScannedCard(
 	input: AddScanInput,
 ): Promise<AddCardResponse> {
 	if (library.get(input.cardId)) throw conflict(`Card ${input.cardId} already exists`);
-	const printing = input.scryfallId ? catalog.get(input.scryfallId) : undefined;
-	if (input.scryfallId && !printing) throw badRequest(`Unknown printing ${input.scryfallId}`);
+	const printing = catalog.get(input.scryfallId);
+	if (!printing) throw badRequest(`Unknown printing ${input.scryfallId}`);
 
 	const { card, merged } = await library.addScan(
 		{
 			card_id: input.cardId,
-			scryfall_id: printing?.scryfall_id ?? null,
-			name: printing?.name ?? PLACEHOLDER_NAME,
-			set_code: printing?.set_code ?? null,
-			collector_number: printing?.collector_number ?? null,
+			scryfall_id: printing.scryfall_id,
+			name: printing.name,
+			set_code: printing.set_code,
+			collector_number: printing.collector_number,
 			foil: input.foil,
 		},
 		input.image,

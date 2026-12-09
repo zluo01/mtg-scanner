@@ -18,12 +18,13 @@ Phone Camera Photo
         |       Finds the card rectangle in the photo
         |       Outputs an oriented box; normalised to portrait so the
         |       card's own frame gives the corner order
+        |       One photo is one card: a photo with more than one is not taken
         v
   [Stage 2] Perspective Rectification (pure-TS homography)          -- in the browser
         |       Warps detected card to a clean 488x680 front-facing image
         v
   [Stage 3] Visual Embedding Search (SigLIP2 Base p16-384 + flat IP index)   -- on the server
-        |       Produces 768-dim vector, searches ~108K playable card embeddings
+        |       Produces 768-dim vector, searches ~115K playable card embeddings
         |       Weak best hit -> retried with the image rotated 180 degrees
         |       Returns top-5 results with: name, set_code, number, artist, similarity
         v
@@ -57,8 +58,8 @@ Phone Camera Photo
 | 2     | [Card Detection + Rectification](phase2-card-detection.md) | **Complete**   |
 | 3     | [Hybrid Pipeline Integration](phase3-hybrid-pipeline.md) | **Complete**   |
 | 4     | [Refinements](phase4-refinements.md) (OCR fallback, model upgrades, ONNX quantization) | **Complete** |
-| 5     | [Application](phase5-interface.md) (SolidJS PWA + Hono/Node server with in-process SigLIP2 inference, single container) | **Complete**   |
-| 6     | Cloud deployment (managed container, managed database, object storage, CDN; the earlier Lambda-per-operation plan was dropped as obsolete) | **Not started** |
+| 5     | [Application](phase5-interface.md) (SolidJS PWA + Hono/Node server with SigLIP2 inference in worker threads, single container) | **Complete**   |
+| 6     | [Validator](phase6-validator.md) (unit tests; integration and performance checks against the real server, both directly and through headless Chromium; UI consistency checks) | **In progress** |
 
 ### Key Technical Decisions
 
@@ -68,10 +69,10 @@ Phone Camera Photo
 - **OCR removal**: OCR-based printing disambiguation (EasyOCR) was built in Phase 3-4 but removed after SigLIP2 achieved 99.3% accuracy. OCR crop regions assume pixel-perfect rectification that real YOLO detections don't provide, and only 9.2% resolution rate on real-world data. See Phase 4 closure.
 - **ONNX quantization**: INT8 dynamic quantization tested -- not effective for ViTs (self-attention cannot be quantized dynamically). See Phase 4 Experiment 6.
 - **SigLIP2 vs SigLIP1**: SigLIP2's improved training (captioning + self-supervised losses) closes the 1.5pp gap between SigLIP1 Base (97.8%) and SO400M (99.3%) at identical architecture/speed. See Phase 4 Experiment 7.
-- **Interface stack**: SolidJS single-page app built by Vite with Tailwind v4; native `<dialog>` for the four modals, signals for the scan-review state machine, search, sort and filters mirrored into the URL by a small hook (name / set code / set name / set+number search inside the filter scope; colour, mana value, rarity, type, printing, copies, set and artist facets). No meta-framework, router, query library, or component kit: the app is one screen plus modals and SSR/routing bought nothing. Runtime dependencies are `solid-js`, `lucide-solid`, and `onnxruntime-web`. Earlier iterations used SolidJS (dropped for ecosystem), then React with TanStack Start + Nitro + Radix (Phase 5 first cut); the meta-framework layer was removed in the Phase 5 finalisation (see phase5-interface.md, Conclusion). PWA: manifest + service worker (app shell stale-while-revalidate, detector model + wasm cache-first, `/api` and `/scans` network-only).
-- **Backend architecture**: One Node 24 process (`app/server`) running TypeScript natively (no build step): a ~150-line Hono app serves `/api/*`, `/scans/*`, `/models/*`, and the built SPA. Scan inference is in-process: sharp decodes and resizes to 384x384 (bicubic, matching PIL), onnxruntime-node runs the exported SigLIP2 graph, and a typed-array inner-product loop searches the 108K-vector `IndexFlatIP` file (parsed by its real FAISS header, not by trailing-bytes guesswork). Card metadata comes from the Python-written parquet via hyparquet; the library lives in `node:sqlite`. Preprocessing parity with the Python pipeline is verified by `server/scripts/check-parity.ts` (mean cosine 0.9995 against the stored vectors). Weak matches are retried with the image rotated 180 degrees (Phase 5 Experiment 2). The previous Rust axum backend duplicated the ML pipeline in a second language and had drifted from it (no placeholder filtering in its Scryfall refresh, a FAISS writer Python could not read, unverified preprocessing parity); it was replaced, not fixed. Index rebuilds happen only in the Python training pipeline; the server has no in-process refresh. A scan is identified first (`/api/identify`, nothing stored) and written with its photo only when the user confirms it (`POST /api/cards`), as an identified card or a placeholder with scryfall_id=null; a printing + foil already owned folds into that card on the server.
-- **Data model**: Lean 9-field record per card (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at). Printing attributes (artist, type line, rarity, set name, colours, mana value, release date) are not stored: the server attaches them from the in-memory index metadata by `scryfall_id` on every response, so the library never drifts from the reference data and the app filters on them client-side. A Moxfield collection export imports through the same identification (set code + collector number -> printing) and the library exports back in Moxfield's own CSV layout, so the two can be kept in step by file; `has_photo` tells the client which cards have a scan. `card_id` is a client-generated UUID and the sole primary key. No stored URLs: Scryfall art and the user photo are addressed by `scryfall_id` and `card_id`. Foil + non-foil are separate entries, and one row holds every copy of a printing + foil, enforced by a partial unique index in the database: adding is an upsert that adds counts and takes the newest added date, a foil flip or corrected printing that collides folds into the existing card, and an import adds to what is there, so there is no merge action anywhere. Foil is chosen in the scanner before capture and can be changed in the review before the card is added, or on the card afterwards. `PUT /api/cards/:id` is a partial update.
-- **Data storage**: Everything under one `DATA_DIR` (default: the repository's gitignored `data/`; mounted at `/data` in the container): `cards.db` (SQLite, WAL), `scans/{card_id}.jpg`, `index/card_index.faiss` + `index/card_metadata.parquet`, `models/siglip2-base.onnx` + `models/card-detector.onnx`. The four index/model files are provisioned by the training pipeline; the server fails fast if any is missing. Write ordering: DB insert before image save, row deleted if the save fails.
+- **Interface stack**: SolidJS single-page app built by Vite with Tailwind v4; native `<dialog>` for the five sheets, signals for the scan-review state machine, search, sort and filters mirrored into the URL by a small hook (name / set code / set name / set+number search inside the filter scope, names read by the same fuzzy rule as the card search; colour, mana value, rarity, type, printing, copies, set and artist facets). The library is loaded again whenever the app comes back into view, kept in a store by card id, so that a card that did not change keeps its tile and an open card detail keeps what it shows. No meta-framework, router, query library, or component kit: the app is one screen plus modals and SSR/routing bought nothing. Runtime dependencies are `solid-js`, `lucide-solid`, and `onnxruntime-web`. Earlier iterations used SolidJS (dropped for ecosystem), then React with TanStack Start + Nitro + Radix (Phase 5 first cut); the meta-framework layer was removed in the Phase 5 finalisation (see phase5-interface.md, Conclusion). PWA: manifest + service worker (app shell stale-while-revalidate, detector model + wasm cache-first, `/api` and `/scans` network-only); a browser registers it only at `localhost` or over https, so a phone on the LAN over plain http keeps no offline copy.
+- **Backend architecture**: One Node 24 process (`app/server`) running TypeScript natively (no build step): a ~320-line Hono app serves `/api/*`, `/scans/*`, `/models/*`, and the built SPA. Scan inference runs in scan workers, worker threads of the same process (`scan-worker.ts`, Phase 6, decision 38), so a scan never holds the thread that answers requests: there sharp decodes and resizes to 384x384 (bicubic, matching PIL), onnxruntime-node runs the exported SigLIP2 graph, and a typed-array inner-product loop searches the 115K-vector `IndexFlatIP` file (parsed by its real FAISS header, not by trailing-bytes guesswork); each of the two workers loads a model of its own, and the index is read once into memory they share. Card metadata comes from the Python-written parquet via hyparquet; the library lives in `node:sqlite`. Preprocessing parity with the Python pipeline is verified by `server/scripts/check-parity.ts` (mean cosine 0.9995 against the stored vectors). Weak matches are retried with the image rotated 180 degrees (Phase 5 Experiment 2). Two scans are worked on at once, one in each scan worker, as two devices may scan at the same moment, and a third waits its turn in the order they arrive; the number is a constant measured against one, not a setting (Phase 6, decisions 33 and 38; Phase 5 Experiment 6). The previous Rust axum backend duplicated the ML pipeline in a second language and had drifted from it (no placeholder filtering in its Scryfall refresh, a FAISS writer Python could not read, unverified preprocessing parity); it was replaced, not fixed. Index rebuilds happen only in the Python training pipeline; the server has no in-process refresh. A scan is identified first (`/api/identify`, nothing stored) and written with its photo only when the user confirms it (`POST /api/cards`), always with a printing from the index; a printing + foil already owned folds into that card on the server. The card search and the library search read names by one shared rule (`shared/fuzzy.ts`: case, accents and punctuation ignored, words in any order, small typos forgiven), and the card search lists each printing once.
+- **Data model**: Lean 9-field record per card (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at). Printing attributes (artist, type line, rarity, set name, colours, mana value, release date, and the face names of a two-faced printing, which the library search reads) are not stored: the server attaches them from the in-memory index metadata by `scryfall_id` on every response, so the library never drifts from the reference data and the app filters on them client-side. A Moxfield collection export imports through the same identification (set code + collector number -> printing) and the library exports back in Moxfield's own CSV layout, so the two can be kept in step by file; `has_photo` tells the client which cards have a scan. `card_id` is a client-generated UUID and the sole primary key. No stored URLs: Scryfall art and the user photo are addressed by `scryfall_id` and `card_id`. Foil + non-foil are separate entries, and one row holds every copy of a printing + foil, enforced by a partial unique index in the database: adding is an upsert that adds counts and takes the newest added date, a foil flip or corrected printing that collides folds into the existing card, and an import folds into what is there (taking the file's count, or adding its copies), so there is no merge action anywhere. Foil is chosen in the scanner before capture and can be changed in the review before the card is added, or on the card afterwards. `PUT /api/cards/:id` is a partial update, and copies change by one (`count_change`), never as a total, so one device cannot undo another's copies; a change that would take the count below 1 or above 9999 is refused.
+- **Data storage**: Everything under one `DATA_DIR` (default: the repository's gitignored `data/`; mounted at `/data` in the container): `cards.db` (SQLite, WAL), `scans/{card_id}.jpg`, `index/card_index.faiss` + `index/card_metadata.parquet`, `models/siglip2-base.onnx` + `models/card-detector.onnx`. The four index/model files are provisioned by the training pipeline; the server fails fast if any is missing. Write ordering: the scan photo is saved before the row is added, so a save that fails stores nothing; if the row then cannot be added, the photo is removed again. A card that already has a photo keeps it and only gains the copy.
 
 ## Project Structure
 
@@ -84,6 +85,7 @@ mtg-scanner/                             -- Monorepo root
     phase3-hybrid-pipeline.md            -- Phase 3 details
     phase4-refinements.md                -- Phase 4 details
     phase5-interface.md                  -- Phase 5 details
+    phase6-validator.md                  -- Phase 6 details
 
   README.md                              -- Quickstart (provision DATA_DIR, make start / docker)
 
@@ -146,8 +148,8 @@ mtg-scanner/                             -- Monorepo root
         cards.parquet                    -- Master card metadata (with image_status column)
       embeddings/
         siglip2-base-p16-384/            -- Recommended model index
-          card_index.faiss               -- FAISS vector index (331 MB, 768-dim, 107,782 vectors)
-          card_metadata.parquet          -- Snapshot of indexed cards (~11 MB)
+          card_index.faiss               -- FAISS vector index (353 MB, 768-dim, 114,818 vectors)
+          card_metadata.parquet          -- Snapshot of indexed cards (~12 MB)
       card_detection/
         backgrounds/                     -- Optional real background images
         dataset/                         -- Synthetic YOLO OBB training data
@@ -158,33 +160,44 @@ mtg-scanner/                             -- Monorepo root
         onnx_experiment/                 -- ONNX exports: siglip-base.onnx, siglip-so400m.onnx, INT8 variants
 
   app/                                   -- The application: pnpm workspace, ONE hoisted node_modules, one lockfile
-    package.json                         -- Scripts + tooling (typescript, biome); web/ and server/ own their runtime deps
+    package.json                         -- Scripts + tooling (typescript, biome, Playwright for the integration tests); web/ and server/ own their runtime deps
     tsconfig.json                        -- One TypeScript config for web/, server/, shared/
     biome.json                           -- Linter/formatter for everything under app/
     dist/                                -- Compiled frontend (pnpm build), served by the server; gitignored
     shared/
       api.ts                             -- HTTP API contract (types only), imported by web/ and server/
+      set-number.ts                      -- The one "set code + collector number" rule both searches use
+      fuzzy.ts                           -- The one name rule both searches use (case, accents, punctuation, word order, small typos)
+    baselines/                           -- Measured baselines the validator's checks compare against (Phase 6)
+      coverage.json                      -- Uncovered lines, branches and functions per source file on the last accepted run
+    integ/                               -- Integration tests against the real server process (Phase 6, category 2), run by make integ
+      routes/                            -- The route maps the tests are written from and checked against, one JSON file per map
+      perf/                              -- The performance check (Phase 6, category 3), make perf
+      ui/                                -- The screenshot check (Phase 6, category 4), make ui
+    scripts/
+      coverage.mjs                       -- Runs the unit tests under coverage and compares with baselines/coverage.json
+      screenshot.mjs                     -- Headless Chromium over the DevTools protocol, for looking at the app
 
     web/                                 -- Browser source (SolidJS + Vite + Tailwind v4)
     index.html                           -- App shell, PWA meta
     src/
       index.tsx                          -- Entry: render(App), service worker registration
       App.tsx                            -- Library grid, FAB, dialogs, providers
-      components/                        -- Navbar, CardGrid, CardDetail, Scanner, ScanReview,
-                                            BatchReview, CardSearch, SettingsSheet, FilterSheet, SortSheet, Toasts, ui/
+      components/                        -- Header, CardGrid, CardDetail, Scanner, ScanReview,
+                                            CardSearch, SettingsSheet, FilterSheet, SortSheet, Toasts, ui/
       lib/
         api.ts                           -- Typed fetch client
-        library.ts                       -- Reactive library resource + context
+        library.ts                       -- Reactive library resource + context, loaded again when the app comes back into view
         url-state.ts                     -- Search/sort <-> URL
         yolo.ts / yolo-decode.ts         -- Browser detection (onnxruntime-web) + pure decoding/NMS/orientation
         rectify.ts                       -- Homography rectification to 488x680
         scan-pipeline.ts                 -- Detect + rectify + JPEG encode
     public/                              -- manifest.webmanifest, sw.js, icons/
-    test/                                -- node --test unit tests for the pure detection/rectification math
+    test/                                -- node --test unit tests for the pure modules (detection/rectification math, filters, sheet fit, the library's reload, ...)
 
     server/                              -- Hono API + static server (Node 24, TypeScript run natively)
     src/
-      index.ts                           -- Startup: fail-fast data check, load index/model, serve
+      index.ts                           -- Startup: fail-fast data check, metadata and index once, a model in each scan worker, serve
       app.ts                             -- Routes: /api/*, /scans/*, /models/*, SPA
       config.ts                          -- DATA_DIR layout, env vars
       db.ts                              -- node:sqlite card store
@@ -192,16 +205,18 @@ mtg-scanner/                             -- Monorepo root
       faiss.ts                           -- IndexFlatIP reader + top-k inner-product search
       metadata.ts                        -- card_metadata.parquet loader (hyparquet)
       embedder.ts                        -- sharp preprocessing + onnxruntime-node SigLIP2
-      identify.ts                        -- Embed + search with concurrency gate and rotation retry
+      identify.ts                        -- Scans handed to the two scan workers, the rest waiting in order, with rotation retry
+      scan-worker.ts                     -- A scan worker: a worker thread with its own model and the shared index; a scan's preprocessing, passes and search run there
+      shutdown.ts                        -- The stop on SIGINT/SIGTERM: requests in flight, scan workers, connections, database, exit
       scan.ts                            -- Scan flow: thresholds, row + photo persistence
-      search.ts                          -- Ranked name search
-      csv.ts                             -- RFC 4180 export
+      search.ts                          -- Card search: set + number, then names by the shared rule, each printing once
+      csv.ts                             -- RFC 4180 parser (the import's) and the export writers
     scripts/check-parity.ts              -- Node embeddings vs Python-built index vectors
     test/                                -- node --test suites (db, faiss, scan, app, ...)
 
   data/                                  -- Example DATA_DIR (index/, models/); gitignored
   Dockerfile / docker-compose.yml        -- node:24-slim image, one process
-  Makefile                               -- make install | dev | start | check | parity | docker-*
+  Makefile                               -- make install | dev | start | check | integ | parity | docker-*
 ```
 
 ## Environment

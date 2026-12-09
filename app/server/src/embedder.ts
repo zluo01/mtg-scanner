@@ -7,8 +7,10 @@
  * which is the same as `pixel / 127.5 - 1`. The exported graph
  * (`training/scripts/export_siglip2_onnx.py`) L2-normalises its output.
  */
+import os from 'node:os';
 import { InferenceSession, Tensor } from 'onnxruntime-node';
 import sharp from 'sharp';
+import { badRequest } from './errors.ts';
 
 export const INPUT_SIZE = 384;
 export const EMBEDDING_DIM = 768;
@@ -34,7 +36,11 @@ export async function preprocess(image: Uint8Array, options: EmbedOptions = {}):
 		.removeAlpha()
 		.toColourspace('srgb')
 		.raw()
-		.toBuffer({ resolveWithObject: true });
+		.toBuffer({ resolveWithObject: true })
+		.catch(() => {
+			// Bytes sharp cannot decode are the sender's mistake, not a server fault.
+			throw badRequest('The image could not be read');
+		});
 	if (info.channels !== 3 || info.width !== INPUT_SIZE || info.height !== INPUT_SIZE) {
 		throw new Error(`Unexpected preprocessed shape ${info.width}x${info.height}x${info.channels}`);
 	}
@@ -59,14 +65,14 @@ export function l2Normalize(v: Float32Array): Float32Array {
 	return v;
 }
 
-export async function createEmbedder(
-	modelPath: string,
-	options: { threads?: number } = {},
-): Promise<Embedder> {
+/** Threads one pass through the model may use: the machine's cores, at least 1 and at most 8. */
+export const EMBED_THREADS = Math.max(1, Math.min(os.availableParallelism(), 8));
+
+export async function createEmbedder(modelPath: string): Promise<Embedder> {
 	const session = await InferenceSession.create(modelPath, {
 		executionProviders: ['cpu'],
 		graphOptimizationLevel: 'all',
-		intraOpNumThreads: options.threads,
+		intraOpNumThreads: EMBED_THREADS,
 	});
 	if (!session.inputNames.includes(INPUT_NAME) || !session.outputNames.includes(OUTPUT_NAME)) {
 		throw new Error(

@@ -1,4 +1,3 @@
-import os from 'node:os';
 import path from 'node:path';
 
 export interface Config {
@@ -15,10 +14,6 @@ export interface Config {
 	webDist: string | null;
 	host: string;
 	port: number;
-	/** Max concurrent SigLIP2 forward passes. */
-	scanConcurrency: number;
-	/** Intra-op threads for the ONNX session. */
-	embedThreads: number;
 }
 
 /** Files that must be provisioned under `dataDir` before the server starts. */
@@ -40,7 +35,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
 	const dataDir = path.resolve(env.DATA_DIR ?? path.join(import.meta.dirname, '../../../data'));
 	const defaultDist = path.resolve(import.meta.dirname, '../../dist');
 	const webDist = env.WEB_DIST === '' ? null : path.resolve(env.WEB_DIST ?? defaultDist);
-	const cpuCount = os.availableParallelism();
 
 	return {
 		dataDir,
@@ -54,7 +48,5 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
 		webDist,
 		host: env.HOST ?? '0.0.0.0',
 		port: intEnv(env.PORT, 3000),
-		scanConcurrency: intEnv(env.SCAN_CONCURRENCY, 2),
-		embedThreads: intEnv(env.EMBED_THREADS, Math.max(1, Math.min(cpuCount, 8))),
 	};
 }

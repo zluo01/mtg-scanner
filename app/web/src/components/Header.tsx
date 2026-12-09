@@ -22,6 +22,8 @@ export interface HeaderProps {
 	setName: (code: string) => string;
 	total: number;
 	visible: number;
+	/** The library is still being fetched. */
+	loading: boolean;
 }
 
 const IconButton = (p: { label: string; onClick: () => void; pressed?: boolean; children: JSX.Element }) => (
@@ -60,7 +62,7 @@ export function Header(props: HeaderProps) {
 	const sortLabel = () => SORT_OPTIONS.find((o) => o.value === props.view.sort)?.label ?? 'Sort';
 
 	const count = () => {
-		if (props.total === 0) return 'No cards yet';
+		if (props.total === 0) return props.loading ? '' : 'No cards yet';
 		const all = props.total === 1 ? '1 card' : `${props.total} cards`;
 		return props.visible === props.total ? all : `${props.visible} of ${props.total}`;
 	};

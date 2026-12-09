@@ -4,21 +4,19 @@
  * Each row names a printing by set code + collector number; that pair is
  * looked up in the index metadata (preferring the row's language) and the
  * library row takes the printing's canonical name, so imported cards look
- * exactly like scanned ones. Rows the index does not know are kept as
- * unidentified cards with the file's name, set and number, ready for the
- * "identify" flow, and reported back.
+ * exactly like scanned ones. Rows the index does not know are skipped and
+ * reported back by name; importing the file again after an index refresh
+ * picks them up.
  *
- * Identified rows go through the database's upsert, so folding into a
- * card already held is the database's job (`upsert.sql` adds copies,
+ * The rows go through the database's upsert, so folding into a card
+ * already held is the database's job (`upsert.sql` adds copies,
  * `upsert-set.sql` makes the count the file's). A file's rows for one
  * printing + foil are summed first, so "set" means the file's total.
- * Unidentified rows have no printing for the index to fold on; they are
- * matched here by name, set, number and foil.
  */
 import { randomUUID } from 'node:crypto';
 import type { ImportMode, ImportResponse } from '../../shared/api.ts';
 import { parseCsv } from './csv.ts';
-import type { CardStore, NewCard, StoredCard } from './db.ts';
+import type { CardStore, NewCard } from './db.ts';
 import { badRequest } from './errors.ts';
 import type { CardCatalog } from './metadata.ts';
 
@@ -105,10 +103,6 @@ export interface ImportDeps {
 
 const latest = (a: string, b: string) => (a > b ? a : b);
 
-/** Unidentified rows are matched by what the file gave us. */
-const placeholderKey = (c: Pick<StoredCard, 'name' | 'set_code' | 'collector_number' | 'foil'>) =>
-	`${c.name.toLowerCase()}|${c.set_code ?? ''}|${c.collector_number ?? ''}|${c.foil ? 1 : 0}`;
-
 /** Sum a file's rows per card, so one upsert carries the file's total. */
 function collect(into: Map<string, NewCard>, key: string, card: NewCard): void {
 	const prior = into.get(key);
@@ -125,65 +119,33 @@ export function importMoxfield(
 	mode: ImportMode,
 ): ImportResponse {
 	const now = new Date().toISOString();
-	const identified = new Map<string, NewCard>();
-	const placeholders = new Map<string, NewCard>();
+	const found = new Map<string, NewCard>();
 	const unmatched: string[] = [];
 
 	for (const row of rows) {
 		const printing = catalog.findPrinting(row.set_code, row.collector_number, row.lang);
-		const created_at = row.modified_at ?? now;
-		if (printing) {
-			collect(identified, `${printing.scryfall_id}|${row.foil ? 1 : 0}`, {
-				card_id: randomUUID(),
-				scryfall_id: printing.scryfall_id,
-				name: printing.name,
-				set_code: printing.set_code,
-				collector_number: printing.collector_number,
-				foil: row.foil,
-				count: row.count,
-				created_at,
-			});
-		} else {
+		if (!printing) {
 			unmatched.push(row.name);
-			const card: NewCard = {
-				card_id: randomUUID(),
-				scryfall_id: null,
-				name: row.name,
-				set_code: row.set_code || null,
-				collector_number: row.collector_number || null,
-				foil: row.foil,
-				count: row.count,
-				created_at,
-			};
-			collect(placeholders, placeholderKey(card), card);
+			continue;
 		}
+		collect(found, `${printing.scryfall_id}|${row.foil ? 1 : 0}`, {
+			card_id: randomUUID(),
+			scryfall_id: printing.scryfall_id,
+			name: printing.name,
+			set_code: printing.set_code,
+			collector_number: printing.collector_number,
+			foil: row.foil,
+			count: row.count,
+			created_at: row.modified_at ?? now,
+		});
 	}
 
 	let added = 0;
 	let updated = 0;
 	cards.transaction(() => {
-		for (const card of identified.values()) {
+		for (const card of found.values()) {
 			if (cards.upsert(card, mode).merged) updated++;
 			else added++;
-		}
-		const held = new Map(
-			cards
-				.list()
-				.filter((c) => !c.scryfall_id)
-				.map((c) => [placeholderKey(c), c]),
-		);
-		for (const [key, card] of placeholders) {
-			const prior = held.get(key);
-			if (!prior) {
-				cards.insert(card);
-				added++;
-				continue;
-			}
-			const count = mode === 'add' ? prior.count + (card.count ?? 1) : (card.count ?? 1);
-			if (count !== prior.count) {
-				cards.update(prior.card_id, { count, created_at: count > prior.count ? card.created_at : undefined });
-			}
-			updated++;
 		}
 	});
 

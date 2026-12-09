@@ -120,9 +120,6 @@ export function FilterSheet(props: FilterSheetProps) {
 					<Chip pressed={f().multiples} onClick={() => props.onChange({ ...f(), multiples: !f().multiples })}>
 						More than one copy
 					</Chip>
-					<Chip pressed={f().attention} onClick={() => props.onChange({ ...f(), attention: !f().attention })}>
-						Needs identifying
-					</Chip>
 				</Section>
 
 				<Show when={sets().length > 0}>

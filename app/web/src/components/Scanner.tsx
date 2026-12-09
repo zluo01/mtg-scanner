@@ -1,7 +1,8 @@
 /**
  * The scanner: pick a photo (the system picker offers the camera on
- * phones), detect and rectify the cards on-device, identify them on the
- * server. One card goes straight to review; several become a batch.
+ * phones), detect and rectify the card on-device, identify it on the
+ * server, then review it. One photo is one card: a photo in which more than
+ * one card is found is not taken (Phase 6, decision 30).
  *
  * Over plain http (the usual LAN setup) `crypto.randomUUID` does not exist,
  * hence `lib/ids.ts`. Browsers cannot decode HEIC; with HEIC absent from the
@@ -10,22 +11,21 @@
 import type { CardEntry, IdentifyResponse } from '@shared/api';
 import { Upload } from 'lucide-solid';
 import { createEffect, createSignal, Match, onCleanup, Show, Switch } from 'solid-js';
-import { BatchReview } from '~/components/BatchReview';
 import { ScanReview } from '~/components/ScanReview';
 import { Button } from '~/components/ui/Button';
 import { Dialog, SheetHeader } from '~/components/ui/Dialog';
 import { FoilToggle } from '~/components/ui/FoilToggle';
 import { Spinner } from '~/components/ui/Spinner';
 import { api, errorMessage } from '~/lib/api';
-import { type DetectedCard, detectAndRectify, fileToBitmap, releaseDetections } from '~/lib/scan-pipeline';
+import { markPainted } from '~/lib/marks';
+import { type DetectedCard, detectAndRectify, fileToBitmap, releaseDetection } from '~/lib/scan-pipeline';
 import { notify } from '~/lib/toast';
 import { loadDetector } from '~/lib/yolo';
 
 type Phase =
 	| { kind: 'pick' }
 	| { kind: 'processing'; message: string }
-	| { kind: 'single'; result: IdentifyResponse; detection: DetectedCard }
-	| { kind: 'batch'; detections: DetectedCard[] };
+	| { kind: 'review'; result: IdentifyResponse; detection: DetectedCard };
 
 /** Formats every browser can decode; deliberately not `image/*` (see header). */
 const ACCEPT = 'image/jpeg,image/png,image/webp';
@@ -35,13 +35,15 @@ const isTouch = () => typeof window !== 'undefined' && window.matchMedia('(point
 export function Scanner(props: { open: boolean; onClose: () => void }) {
 	const [foil, setFoil] = createSignal(false);
 	const [phase, setPhase] = createSignal<Phase>({ kind: 'pick' });
-	/** Message shown under the drop zone until dismissed (no card, or a failure). */
+	/** Message shown under the drop zone until dismissed (no card, more than one, or a failure). */
 	const [notice, setNotice] = createSignal<string | null>(null);
 	/** Object URL of the chosen photo, shown while it is processed. */
 	const [preview, setPreview] = createSignal<string | null>(null);
 	const [dragging, setDragging] = createSignal(false);
 
 	let fileInput: HTMLInputElement | undefined;
+	/** Moves on when the sheet closes, so the photo being worked on is abandoned. */
+	let closes = 0;
 	const processing = () => phase().kind === 'processing';
 
 	// Warm the detector as soon as the sheet opens.
@@ -58,6 +60,7 @@ export function Scanner(props: { open: boolean; onClose: () => void }) {
 	onCleanup(clearPreview);
 
 	const process = async (file: File) => {
+		performance.mark('scan:chosen');
 		if (isHeic(file)) {
 			setNotice(
 				'This browser cannot read HEIC photos. On iPhone, set Settings > Camera > Formats to Most Compatible, or share the photo as JPEG.',
@@ -68,28 +71,40 @@ export function Scanner(props: { open: boolean; onClose: () => void }) {
 		setPreview(URL.createObjectURL(file));
 		setNotice(null);
 		setPhase({ kind: 'processing', message: 'Finding cards' });
-		let detections: DetectedCard[] = [];
+		const at = closes;
+		const abandoned = () => closes !== at;
+		let card: DetectedCard | null = null;
 		try {
 			const bitmap = await fileToBitmap(file);
-			detections = await detectAndRectify(bitmap);
+			const detected = await detectAndRectify(bitmap);
+			card = detected.card;
 			bitmap.close();
-			if (detections.length === 0) {
-				setNotice('No card found. Fill the frame and keep the card flat.');
+			if (abandoned()) {
+				if (card) releaseDetection(card);
+				return;
+			}
+			if (!card) {
+				setNotice(
+					detected.found === 0
+						? 'No card found. Fill the frame and keep the card flat.'
+						: 'More than one card found. Scan one card per photo.',
+				);
 				setPhase({ kind: 'pick' });
 				return;
 			}
-			if (detections.length === 1) {
-				const only = detections[0]!;
-				setPhase({ kind: 'processing', message: 'Identifying' });
-				// Nothing is stored until the review's Add.
-				const result = await api.identify(only.jpeg);
-				setPhase({ kind: 'single', result, detection: only });
+			setPhase({ kind: 'processing', message: 'Identifying' });
+			// Nothing is stored until the review's Add.
+			const result = await api.identify(card.jpeg);
+			if (abandoned()) {
+				releaseDetection(card);
 				return;
 			}
-			setPhase({ kind: 'batch', detections });
+			setPhase({ kind: 'review', result, detection: card });
+			markPainted('scan:shown');
 		} catch (err) {
 			console.error('Scan failed:', err);
-			releaseDetections(detections);
+			if (card) releaseDetection(card);
+			if (abandoned()) return;
 			setNotice(`Scan failed: ${errorMessage(err)}`);
 			setPhase({ kind: 'pick' });
 		}
@@ -103,13 +118,13 @@ export function Scanner(props: { open: boolean; onClose: () => void }) {
 
 	const backToPick = () => {
 		const p = phase();
-		if (p.kind === 'single') releaseDetections([p.detection]);
-		if (p.kind === 'batch') releaseDetections(p.detections);
+		if (p.kind === 'review') releaseDetection(p.detection);
 		clearPreview();
 		setPhase({ kind: 'pick' });
 	};
 
 	const close = () => {
+		closes++;
 		backToPick();
 		setNotice(null);
 		props.onClose();
@@ -123,9 +138,9 @@ export function Scanner(props: { open: boolean; onClose: () => void }) {
 	return (
 		<Dialog open={props.open} onClose={close} label="Scan cards">
 			<Switch>
-				<Match when={phase().kind === 'single'}>
+				<Match when={phase().kind === 'review'}>
 					{(() => {
-						const p = phase() as Extract<Phase, { kind: 'single' }>;
+						const p = phase() as Extract<Phase, { kind: 'review' }>;
 						return (
 							<ScanReview
 								result={p.result}
@@ -141,15 +156,6 @@ export function Scanner(props: { open: boolean; onClose: () => void }) {
 					})()}
 				</Match>
 
-				<Match when={phase().kind === 'batch'}>
-					<BatchReview
-						detections={(phase() as Extract<Phase, { kind: 'batch' }>).detections}
-						foil={foil()}
-						onClose={close}
-						onFinished={backToPick}
-					/>
-				</Match>
-
 				<Match when={true}>
 					<SheetHeader
 						title="Scan"
@@ -162,8 +168,15 @@ export function Scanner(props: { open: boolean; onClose: () => void }) {
 							class={`relative flex min-h-[19rem] flex-col items-center justify-center gap-5 rounded-card border-2 border-dashed p-6 text-center transition-colors ${
 								dragging() ? 'border-accent bg-accent/5' : 'border-line'
 							}`}
+							// A photo is taken by a drop only when "Choose a photo" could be pressed: not while one
+							// is worked on (Phase 6, decision 31). The drag is still cancelled then, so that the
+							// browser does not open the file itself, but it is shown as not accepted.
 							onDragOver={(e) => {
 								e.preventDefault();
+								if (processing()) {
+									if (e.dataTransfer) e.dataTransfer.dropEffect = 'none';
+									return;
+								}
 								setDragging(true);
 							}}
 							onDragLeave={() => setDragging(false)}
@@ -171,7 +184,7 @@ export function Scanner(props: { open: boolean; onClose: () => void }) {
 								e.preventDefault();
 								setDragging(false);
 								const file = e.dataTransfer?.files?.[0];
-								if (file) void process(file);
+								if (file && !processing()) void process(file);
 							}}
 						>
 							<Show
@@ -188,7 +201,7 @@ export function Scanner(props: { open: boolean; onClose: () => void }) {
 							</Show>
 							<div>
 								<p class="text-[17px] font-semibold">
-									<Show when={preview()} fallback="One card, or a whole binder page">
+									<Show when={preview()} fallback="One card per photo">
 										{processing() ? 'Working on it' : 'Choose another photo?'}
 									</Show>
 								</p>

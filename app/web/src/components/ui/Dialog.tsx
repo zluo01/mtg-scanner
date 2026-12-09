@@ -11,7 +11,8 @@
  */
 import { X } from 'lucide-solid';
 import { createEffect, type JSX, onCleanup, onMount, Show } from 'solid-js';
-import { sheetFit } from '~/lib/sheet-fit';
+import { Toasts } from '~/components/Toasts';
+import { keyboardRose, modalFit, sheetFit } from '~/lib/sheet-fit';
 
 export interface DialogProps {
 	open: boolean;
@@ -76,19 +77,42 @@ export function Dialog(props: DialogProps) {
 		const vv = window.visualViewport;
 		if (!vv) return;
 		fit = () => {
-			if (!el.open || !isBottomSheet()) {
-				el.style.bottom = '';
-				el.style.removeProperty('--sheet-max');
+			el.style.top = '';
+			el.style.bottom = '';
+			el.style.removeProperty('--sheet-max');
+			el.style.removeProperty('--sheet-visible');
+			if (!el.open) return;
+			if (isBottomSheet()) {
+				const { bottom, maxHeight } = sheetFit(window.innerHeight, vv);
+				el.style.bottom = `${bottom}px`;
+				el.style.setProperty('--sheet-max', `${maxHeight}px`);
 				return;
 			}
-			const { bottom, maxHeight } = sheetFit(window.innerHeight, vv);
-			el.style.bottom = `${bottom}px`;
-			el.style.setProperty('--sheet-max', `${maxHeight}px`);
+			const placed = modalFit(window.innerHeight, vv);
+			if (!placed) return;
+			el.style.top = `${placed.top}px`;
+			el.style.bottom = `${placed.bottom}px`;
+			el.style.setProperty('--sheet-visible', `${placed.height}px`);
 		};
-		vv.addEventListener('resize', fit);
+		// When the keyboard comes up the sheet gets shorter, and the field just
+		// tapped can end up below what it still shows: bring it back into sight.
+		// Only a text field (in the sheets, all are search fields): a chip or a
+		// checkbox keeps the focus after a press, and the sheet must not jump to
+		// it when the window is resized or the device turned.
+		let shown = vv.height;
+		const onResize = () => {
+			const rose = keyboardRose(shown, vv);
+			shown = vv.height;
+			fit!();
+			const field = document.activeElement;
+			if (rose && field instanceof HTMLInputElement && field.type === 'search' && el.contains(field)) {
+				field.scrollIntoView({ block: 'nearest' });
+			}
+		};
+		vv.addEventListener('resize', onResize);
 		vv.addEventListener('scroll', fit);
 		onCleanup(() => {
-			vv.removeEventListener('resize', fit!);
+			vv.removeEventListener('resize', onResize);
 			vv.removeEventListener('scroll', fit!);
 		});
 	});
@@ -192,6 +216,9 @@ export function Dialog(props: DialogProps) {
 					<div class="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-line sm:hidden" aria-hidden="true" />
 					{props.children}
 				</div>
+				{/* An open sheet makes everything outside it inert, the page's notices included, and is
+				    drawn above them. Its own notices, shown after it opened, are on top and take the tap. */}
+				<Toasts />
 			</Show>
 		</dialog>
 	);

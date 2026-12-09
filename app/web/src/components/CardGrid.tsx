@@ -45,12 +45,10 @@ export function CardGrid(props: CardGridProps) {
 }
 
 function CardTile(props: { card: CardEntry; onClick: () => void }) {
-	const placeholder = () => props.card.scryfall_id === null;
-	/** The user's photo when asked for and present; otherwise the printing's art; otherwise nothing. */
-	const src = (): string | null => {
+	/** The user's photo when asked for and present; otherwise the printing's art. */
+	const src = (): string => {
 		const c = props.card;
-		if (c.has_photo && (showUserImages() || !c.scryfall_id)) return userImageUrl(c);
-		return c.scryfall_id ? scryfallImageUrl(c.scryfall_id) : null;
+		return c.has_photo && showUserImages() ? userImageUrl(c) : scryfallImageUrl(c.scryfall_id);
 	};
 
 	return (
@@ -67,8 +65,7 @@ function CardTile(props: { card: CardEntry; onClick: () => void }) {
 					class="transition-transform duration-150 group-active:scale-[0.98] group-focus-visible:ring-2 group-focus-visible:ring-accent"
 					onError={(e) => {
 						const img = e.currentTarget as HTMLImageElement;
-						if (props.card.scryfall_id && !img.src.includes('scryfall.io'))
-							img.src = scryfallImageUrl(props.card.scryfall_id);
+						if (!img.src.includes('scryfall.io')) img.src = scryfallImageUrl(props.card.scryfall_id);
 					}}
 				/>
 				<Show when={props.card.count > 1}>
@@ -81,17 +78,10 @@ function CardTile(props: { card: CardEntry; onClick: () => void }) {
 						Foil
 					</Badge>
 				</Show>
-				<Show when={placeholder()}>
-					<Badge variant="warn" class="absolute bottom-1.5 left-1.5">
-						Unidentified
-					</Badge>
-				</Show>
 			</div>
 			<p class="mt-2 truncate text-[13px] font-medium leading-tight text-ink">{props.card.name}</p>
 			<p class="truncate text-[12px] text-muted">
-				<Show when={props.card.set_code} fallback="Tap to identify">
-					{props.card.set_code?.toUpperCase()} {props.card.collector_number}
-				</Show>
+				{props.card.set_code?.toUpperCase()} {props.card.collector_number}
 			</p>
 		</button>
 	);
@@ -105,8 +95,8 @@ function EmptyLibrary(props: { onScan: () => void; onImport: () => void }) {
 			</div>
 			<h2 class="mt-7 text-[20px] font-semibold">Your collection starts here</h2>
 			<p class="mt-2 text-[15px] text-muted">
-				Point the camera at a card, or at a whole binder page, and it's identified and saved. Already keep a
-				collection on Moxfield? Bring it over.
+				Point the camera at a card and it's identified and saved. Already keep a collection on Moxfield? Bring
+				it over.
 			</p>
 			<Button variant="primary" size="lg" class="mt-7" onClick={props.onScan}>
 				<Camera class="h-5 w-5" />

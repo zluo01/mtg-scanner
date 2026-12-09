@@ -7,7 +7,7 @@
  * a copy (the server folds it), and the review says so beforehand.
  */
 import type { CardEntry, Confidence, IdentifyResponse, ScanCandidate, ScryfallCard } from '@shared/api';
-import { createMemo, createSignal, For, type JSX, Match, Show, Switch } from 'solid-js';
+import { createMemo, createSignal, For, Match, Show, Switch } from 'solid-js';
 import { CardSearch } from '~/components/CardSearch';
 import { Badge } from '~/components/ui/Badge';
 import { Button } from '~/components/ui/Button';
@@ -34,13 +34,11 @@ export interface ScanReviewProps {
 	/** The scan was dropped; nothing was stored. */
 	onDiscarded: () => void;
 	onClose: () => void;
-	/** Inside a batch: the parent owns the sheet header. */
-	embedded?: boolean;
 }
 
 type View = 'main' | 'candidates' | 'search';
 
-/** The printing the user has settled on; `null` = add as unidentified. */
+/** The printing the user has settled on; `null` until one is chosen for a scan that matched nothing. */
 type Draft = Pick<ScryfallCard, 'scryfall_id' | 'name' | 'set_code' | 'collector_number' | 'artist'> | null;
 
 export function ScanReview(props: ScanReviewProps) {
@@ -57,7 +55,10 @@ export function ScanReview(props: ScanReviewProps) {
 	const pct = () => Math.round(props.result.similarity * 100);
 	const alternatives = () => props.result.candidates.filter((c) => c.scryfall_id !== draft()?.scryfall_id);
 	/** The card this scan will join, if the printing + foil is already owned. */
-	const owned = createMemo(() => findOwned(library.cards(), draft()?.scryfall_id ?? null, foil()));
+	const owned = createMemo(() => {
+		const d = draft();
+		return d ? findOwned(library.cards(), d.scryfall_id, foil()) : null;
+	});
 
 	/** Pick a different printing; back to the main view so foil can still be set. */
 	const correct = (pick: ScryfallCard | ScanCandidate) => {
@@ -74,10 +75,13 @@ export function ScanReview(props: ScanReviewProps) {
 	};
 
 	const add = async () => {
+		const printing = draft();
+		if (!printing) return;
+		performance.mark('scan-add:pressed');
 		setBusy(true);
 		try {
 			const { card } = await api.addScan(props.cardId, props.image, {
-				scryfall_id: draft()?.scryfall_id ?? null,
+				scryfall_id: printing.scryfall_id,
 				foil: foil(),
 			});
 			library.upsert(card);
@@ -88,15 +92,6 @@ export function ScanReview(props: ScanReviewProps) {
 			setBusy(false);
 		}
 	};
-
-	const Title = (p: { title: string; trailing?: JSX.Element }) => (
-		<Show
-			when={!props.embedded}
-			fallback={<h3 class="shrink-0 px-5 pt-4 text-[17px] font-semibold">{p.title}</h3>}
-		>
-			<SheetHeader title={p.title} onClose={props.onClose} trailing={p.trailing} />
-		</Show>
-	);
 
 	const CandidateTile = (p: { candidate: ScanCandidate }) => (
 		<button
@@ -125,7 +120,7 @@ export function ScanReview(props: ScanReviewProps) {
 	return (
 		<Switch>
 			<Match when={view() === 'search'}>
-				<Title title="Find the card" />
+				<SheetHeader title="Find the card" onClose={props.onClose} />
 				<CardSearch initialQuery={draft()?.name ?? ''} onSelect={correct} />
 				<SheetFooter>
 					<Button onClick={() => setView('main')} disabled={busy()}>
@@ -135,7 +130,7 @@ export function ScanReview(props: ScanReviewProps) {
 			</Match>
 
 			<Match when={view() === 'candidates'}>
-				<Title title="Pick the printing" />
+				<SheetHeader title="Pick the printing" onClose={props.onClose} />
 				<div class="min-h-0 flex-1 overflow-y-auto px-5 py-4">
 					<p class="mb-4 text-[14px] text-muted">The closest printings in the index. Tap the right one.</p>
 					<div class="grid grid-cols-3 gap-3">
@@ -154,12 +149,12 @@ export function ScanReview(props: ScanReviewProps) {
 			</Match>
 
 			<Match when={confidence() === 'NO_MATCH'}>
-				<Title title="Not recognised" />
+				<SheetHeader title="Not recognised" onClose={props.onClose} />
 				<div class="flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-5 py-4 text-center">
 					<CardImage src={props.previewUrl} class="w-36" />
 					<p class="mt-5 max-w-xs text-[15px] text-muted">
-						No printing in the index looks like this photo. Search for it now, or add it as unidentified and
-						fix it later from your library.
+						No printing in the index looks like this photo. Search for the card to add it, or discard the
+						photo.
 					</p>
 					<Show when={alternatives().length > 0}>
 						<Button
@@ -178,9 +173,6 @@ export function ScanReview(props: ScanReviewProps) {
 						Discard
 					</Button>
 					<div class="flex-1" />
-					<Button onClick={add} disabled={busy()}>
-						{busy() ? 'Adding' : 'Add as unidentified'}
-					</Button>
 					<Button variant="primary" onClick={() => setView('search')} disabled={busy()}>
 						Search
 					</Button>
@@ -188,7 +180,7 @@ export function ScanReview(props: ScanReviewProps) {
 			</Match>
 
 			<Match when={true}>
-				<Title title={mainTitle()} />
+				<SheetHeader title={mainTitle()} onClose={props.onClose} />
 				<div class="min-h-0 flex-1 overflow-y-auto px-5 py-4">
 					<div class="grid grid-cols-2 gap-4">
 						<figure>
@@ -209,7 +201,7 @@ export function ScanReview(props: ScanReviewProps) {
 						</Show>
 					</div>
 
-					<h3 class="mt-5 text-[20px] font-semibold leading-tight">{draft()?.name ?? 'Unknown'}</h3>
+					<h3 class="mt-5 text-[20px] font-semibold leading-tight">{draft()?.name}</h3>
 					<p class="mt-0.5 text-[14px] text-muted">
 						{draft()?.set_code.toUpperCase()} {draft()?.collector_number}
 					</p>

@@ -149,7 +149,10 @@ export function parseFlatIndexHeader(header: Buffer): { dim: number; ntotal: num
 	return { dim, ntotal, dataOffset: HEADER_BYTES };
 }
 
-/** Load an `IndexFlatIP` file into memory. */
+/**
+ * Load an `IndexFlatIP` file into memory, shared memory, so that the scan workers can each search the one
+ * copy (`identify.ts`).
+ */
 export async function readFlatIndex(file: string): Promise<FlatIndex> {
 	const fh = await open(file, 'r');
 	try {
@@ -165,7 +168,7 @@ export async function readFlatIndex(file: string): Promise<FlatIndex> {
 
 		// Read straight into an aligned buffer so we can view it as float32
 		// without a second copy.
-		const bytes = new Uint8Array(byteLength);
+		const bytes = new Uint8Array(new SharedArrayBuffer(byteLength));
 		let filled = 0;
 		while (filled < byteLength) {
 			const { bytesRead: n } = await fh.read(bytes, filled, byteLength - filled, dataOffset + filled);

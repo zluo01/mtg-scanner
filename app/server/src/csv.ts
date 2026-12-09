@@ -1,6 +1,5 @@
 /** CSV in and out: the app's own export, Moxfield's layout, and an RFC 4180 parser. */
 import type { CardEntry } from '../../shared/api.ts';
-import { PLACEHOLDER_NAME } from './scan.ts';
 
 const COLUMNS = [
 	'name',
@@ -101,9 +100,7 @@ export function moxfieldTimestamp(iso: string): string {
 
 /**
  * Render the library in Moxfield's own export layout so it imports back
- * without mapping. Unidentified cards with no name are left out; those
- * that came from Moxfield keep their name, set and number and round-trip.
- * The caller supplies the whole card name (`Front // Back` for double-faced
+ * without mapping. The caller supplies the whole card name (`Front // Back` for double-faced
  * cards, which Moxfield expects; library rows hold the front face).
  * Condition, language and tradelist count are not tracked here, so they
  * are written as Near Mint, English, and the full count.
@@ -111,7 +108,6 @@ export function moxfieldTimestamp(iso: string): string {
 export function libraryToMoxfieldCsv(cards: CardEntry[]): string {
 	const lines = [MOXFIELD_COLUMNS.map(quoted).join(',')];
 	for (const c of cards) {
-		if (c.scryfall_id === null && c.name === PLACEHOLDER_NAME) continue;
 		lines.push(
 			[
 				c.count,

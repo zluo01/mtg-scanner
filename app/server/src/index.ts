@@ -1,22 +1,22 @@
 /**
- * Entry point. Validates the data directory, loads the models and index
- * into memory once, then serves the API and the built frontend from a
- * single Node process.
+ * Entry point. Validates the data directory, loads the metadata and the
+ * index once, starts the scan workers with a model each, then serves the API
+ * and the built frontend from a single Node process.
  */
 import { existsSync, mkdirSync } from 'node:fs';
+import type { Server } from 'node:http';
 import path from 'node:path';
 import { serve } from '@hono/node-server';
 import { createApp } from './app.ts';
 import { loadConfig, REQUIRED_FILES } from './config.ts';
 import { CardStore } from './db.ts';
-import { createEmbedder } from './embedder.ts';
-import { readFlatIndex } from './faiss.ts';
-import { OnnxCardIdentifier } from './identify.ts';
+import { OnnxCardIdentifier, SCAN_WORKERS, startScanWorkers } from './identify.ts';
 import { ImageStore } from './images.ts';
 import { Library } from './library.ts';
 import { CardCatalog, loadCardMetadata } from './metadata.ts';
 import { ROTATION_RETRY_THRESHOLD } from './scan.ts';
 import { NameSearch } from './search.ts';
+import { shutDown } from './shutdown.ts';
 
 const log = (msg: string): void => console.log(`[${new Date().toISOString()}] ${msg}`);
 
@@ -58,19 +58,32 @@ async function main(): Promise<void> {
 		log(`Folded ${folded} duplicate rows and enforced one row per printing + foil`);
 	}
 
-	const [index, metadata, embedder] = await Promise.all([
-		timed('Loaded visual index', () => readFlatIndex(config.indexPath)),
-		timed('Loaded card metadata', () => loadCardMetadata(config.metadataPath)),
-		timed('Loaded SigLIP2 model', () =>
-			createEmbedder(config.embedModelPath, { threads: config.embedThreads }),
+	const starting = timed(`Loaded visual index, and SigLIP2 model in ${SCAN_WORKERS} scan workers`, () =>
+		startScanWorkers(
+			{
+				indexPath: config.indexPath,
+				modelPath: config.embedModelPath,
+				rotateRetryBelow: ROTATION_RETRY_THRESHOLD,
+			},
+			// The server cannot work as it should without one: it stops, as it would not have started (exit 1).
+			{ stopped: (why) => shutdown(why.message, 1) },
 		),
-	]);
-	const identifier = new OnnxCardIdentifier(embedder, index, metadata, {
-		concurrency: config.scanConcurrency,
-		rotateRetryBelow: ROTATION_RETRY_THRESHOLD,
+	);
+	const [metadata, workers] = await Promise.all([
+		timed('Loaded card metadata', () => loadCardMetadata(config.metadataPath)),
+		starting,
+	]).catch(async (err) => {
+		// A start that fails ends the scan workers before the process exits, once their models have loaded: the
+		// process ending while a model loads takes it down (see shutdown.ts).
+		await starting.then(
+			(started) => started.close(),
+			() => {},
+		);
+		throw err;
 	});
+	const identifier = new OnnxCardIdentifier(workers.scanners, workers.ntotal, metadata);
 	const catalog = new CardCatalog(metadata);
-	const search = new NameSearch(metadata, catalog);
+	const search = new NameSearch(metadata);
 	log(`Ready: ${identifier.indexed} printings indexed, ${cards.count()} cards in library`);
 
 	const app = createApp({
@@ -86,16 +99,14 @@ async function main(): Promise<void> {
 		log(`Listening on http://${info.address}:${info.port}${config.webDist ? '' : ' (API only)'}`);
 	});
 
-	const shutdown = (signal: string) => {
-		log(`${signal} received, shutting down`);
-		server.close(() => {
-			cards.close();
-			process.exit(0);
-		});
-		setTimeout(() => process.exit(0), 3000).unref();
-	};
-	process.once('SIGINT', () => shutdown('SIGINT'));
-	process.once('SIGTERM', () => shutdown('SIGTERM'));
+	// The whole order of the stop is shutdown.ts's. `serve` makes a node:http server unless it is given another
+	// kind; it is given none.
+	function shutdown(reason: string, code: number): void {
+		log(`${reason}, shutting down`);
+		void shutDown({ server: server as Server, workers, cards }, code);
+	}
+	process.once('SIGINT', () => shutdown('SIGINT received', 0));
+	process.once('SIGTERM', () => shutdown('SIGTERM received', 0));
 }
 
 main().catch((err) => {

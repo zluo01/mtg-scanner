@@ -1,0 +1,3368 @@
+[
+	{
+		"id": "2a.process.start.fresh",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR holds the four required files (index/ and models/ linked to the real ones); no cards.db, no scans/",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated; DATA_DIR=/tmp/mtg-cat2/data-server-process PORT=3203 HOST=0.0.0.0",
+		"inputClass": "valid; first run",
+		"expected": "keeps running; cards.db (SQLite, WAL) and scans/ are created; the index, metadata and model are loaded; GET /api/health answers {ok: true, cards_indexed, library_size: 0}",
+		"source": "README.md 'Provision the data directory' (four files required, the server creates the rest; cards.db created on first run) and 'Keeping it running' (Health); docs/phase5-interface.md 'Data directory' and 'Startup fails fast … loads the index + metadata + model in parallel'; app/shared/api.ts HealthResponse",
+		"touches": [
+			"cards.db (created, schema, unique index, triggers)",
+			"cards.db-wal / -shm",
+			"scans/ (created)"
+		],
+		"failures": [
+			"data directory cannot be written",
+			"database file unreadable or not a database",
+			"listening fails"
+		],
+		"viewports": null,
+		"observed": "keeps running; 'Listening' 1.5 s after 'Data directory' (process up 1.8 s; the README's 'startup under a second' was not met on this machine, which ran five other servers); log lines: 'Data directory: /tmp/mtg-cat2/data-server-process', 'Loaded SigLIP2 model (0.9s)', 'Loaded visual index (1.2s)', 'Loaded card metadata (1.3s)', 'Ready: 114818 printings indexed, 0 cards in library', 'Listening on http://0.0.0.0:3203'; health {\"ok\":true,\"cards_indexed\":114818,\"library_size\":0}; afterwards cards.db (4 KB) + -wal + -shm, empty scans/; schema: table cards, idx_cards_scryfall_id, uq_cards_printing, triggers cards_printing_on_insert and cards_printing_on_update; journal_mode wal; VmRSS 1.23 GB (/tmp/mtg-cat2/server-process/logs/complete-fresh.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.process.start.missing-index",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR holds the four required files (index/ and models/ linked to the real ones), except index/card_index.faiss",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated",
+		"inputClass": "required file missing",
+		"expected": "refuses to start with 'Missing required files' and a list naming the missing file; exit code not stated",
+		"source": "README.md 'Configuration' (refuses to start, with a list of what is missing) and 'Troubleshooting' (exits with \"Missing required files\"); docs/phase5-interface.md Validation 8 (exits with a clear message); docs/phase6-validator.md section 2 (a missing index or model file: the server does not start)",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "exit 2 after 0.2-0.3 s; log: 'Data directory: …', then on stderr 'Missing required files:', '  - <DATA_DIR>/index/card_index.faiss', 'Provision them from the training pipeline (see docs/phase5-interface.md), then start the server again.'; nothing created (no cards.db, no scans/) (/tmp/mtg-cat2/server-process/logs/files-miss-index.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.process.start.missing-metadata",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR holds the four required files (index/ and models/ linked to the real ones), except index/card_metadata.parquet",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated",
+		"inputClass": "required file missing",
+		"expected": "refuses to start with 'Missing required files' and a list naming the missing file; exit code not stated",
+		"source": "README.md 'Configuration' (refuses to start, with a list of what is missing) and 'Troubleshooting' (exits with \"Missing required files\"); docs/phase5-interface.md Validation 8 (exits with a clear message); docs/phase6-validator.md section 2 (a missing index or model file: the server does not start)",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "exit 2 after 0.2-0.3 s; log: 'Data directory: …', then on stderr 'Missing required files:', '  - <DATA_DIR>/index/card_metadata.parquet', 'Provision them from the training pipeline (see docs/phase5-interface.md), then start the server again.'; nothing created (no cards.db, no scans/) (/tmp/mtg-cat2/server-process/logs/files-miss-meta.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.process.start.missing-encoder",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR holds the four required files (index/ and models/ linked to the real ones), except models/siglip2-base.onnx",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated",
+		"inputClass": "required file missing",
+		"expected": "refuses to start with 'Missing required files' and a list naming the missing file; exit code not stated",
+		"source": "README.md 'Configuration' (refuses to start, with a list of what is missing) and 'Troubleshooting' (exits with \"Missing required files\"); docs/phase5-interface.md Validation 8 (exits with a clear message); docs/phase6-validator.md section 2 (a missing index or model file: the server does not start)",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "exit 2 after 0.2-0.3 s; log: 'Data directory: …', then on stderr 'Missing required files:', '  - <DATA_DIR>/models/siglip2-base.onnx', 'Provision them from the training pipeline (see docs/phase5-interface.md), then start the server again.'; nothing created (no cards.db, no scans/) (/tmp/mtg-cat2/server-process/logs/files-miss-siglip.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.process.start.missing-detector",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR holds the four required files (index/ and models/ linked to the real ones), except models/card-detector.onnx",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated",
+		"inputClass": "required file missing",
+		"expected": "refuses to start with 'Missing required files' and a list naming the missing file; exit code not stated",
+		"source": "README.md 'Configuration' (refuses to start, with a list of what is missing) and 'Troubleshooting' (exits with \"Missing required files\"); docs/phase5-interface.md Validation 8 (exits with a clear message); docs/phase6-validator.md section 2 (a missing index or model file: the server does not start)",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "exit 2 after 0.2-0.3 s; log: 'Data directory: …', then on stderr 'Missing required files:', '  - <DATA_DIR>/models/card-detector.onnx', 'Provision them from the training pipeline (see docs/phase5-interface.md), then start the server again.'; nothing created (no cards.db, no scans/) (/tmp/mtg-cat2/server-process/logs/files-miss-detector.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.process.start.missing-all",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR has empty index/ and models/ directories",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated",
+		"inputClass": "all four required files missing",
+		"expected": "refuses to start with 'Missing required files' and a list naming all four",
+		"source": "README.md 'Configuration' (refuses to start, with a list of what is missing) and 'Troubleshooting' (exits with \"Missing required files\"); docs/phase5-interface.md Validation 8 (exits with a clear message); docs/phase6-validator.md section 2 (a missing index or model file: the server does not start)",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "exit 2 after 0.2 s; the list names the four paths in the order index/card_index.faiss, index/card_metadata.parquet, models/siglip2-base.onnx, models/card-detector.onnx; nothing created (/tmp/mtg-cat2/server-process/logs/files-miss-all.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.process.start.missing-dirs",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR exists but has no index/ and no models/",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated",
+		"inputClass": "all four required files missing, directories too",
+		"expected": "refuses to start with 'Missing required files' and a list naming all four",
+		"source": "README.md 'Configuration' (refuses to start, with a list of what is missing) and 'Troubleshooting' (exits with \"Missing required files\"); docs/phase5-interface.md Validation 8 (exits with a clear message); docs/phase6-validator.md section 2 (a missing index or model file: the server does not start)",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "exit 2 after 0.3 s; same four-line list; DATA_DIR left empty (/tmp/mtg-cat2/server-process/logs/files-miss-dirs.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.process.start.dangling-link",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR holds the four required files (index/ and models/ linked to the real ones), but index/card_index.faiss is a symbolic link to a path that does not exist",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated",
+		"inputClass": "required file missing (broken link)",
+		"expected": "refuses to start with 'Missing required files' and a list naming that file",
+		"source": "README.md 'Configuration' (refuses to start, with a list of what is missing) and 'Troubleshooting' (exits with \"Missing required files\"); docs/phase5-interface.md Validation 8 (exits with a clear message); docs/phase6-validator.md section 2 (a missing index or model file: the server does not start)",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "exit 2 after 0.2-0.3 s; log: 'Data directory: …', then on stderr 'Missing required files:', '  - <DATA_DIR>/index/card_index.faiss', 'Provision them from the training pipeline (see docs/phase5-interface.md), then start the server again.'; nothing created (no cards.db, no scans/) (/tmp/mtg-cat2/server-process/logs/files-dangling-index.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "2a.process.start.missing-index"
+		}
+	},
+	{
+		"id": "2a.process.start.index-empty",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR holds the four required files (index/ and models/ linked to the real ones), but index/card_index.faiss is an empty file",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated",
+		"inputClass": "required file present but empty",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"cards.db (created, schema, unique index, triggers)",
+			"cards.db-wal / -shm",
+			"scans/ (created)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "exit 1 after 1.2 s; log: 'Data directory', 'Loaded SigLIP2 model (0.8s)', 'Fatal: Error: FAISS file too small to contain a header' with a stack trace; cards.db, cards.db-wal, cards.db-shm and scans/ were already created (the database is opened before the index, metadata and model are loaded, and is not closed on the way out) (/tmp/mtg-cat2/server-process/logs/files-empty-index.log)",
+		"notes": "The README calls the four files required and checks only that they exist; what a present but unusable file must do is not written down.",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "A required file that is empty."
+		}
+	},
+	{
+		"id": "2a.process.start.index-garbage",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR holds the four required files (index/ and models/ linked to the real ones), but index/card_index.faiss is 4 KB of random bytes",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated",
+		"inputClass": "required file present, wrong content",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"cards.db (created, schema, unique index, triggers)",
+			"cards.db-wal / -shm",
+			"scans/ (created)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "exit 1 after 1.5 s; 'Fatal: Error: Unsupported FAISS index type \"…\" (expected IndexFlatIP \"IxFI\")' with a stack trace; cards.db, cards.db-wal, cards.db-shm and scans/ were already created (the database is opened before the index, metadata and model are loaded, and is not closed on the way out) (/tmp/mtg-cat2/server-process/logs/files-garbage-index.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2a.process.start.index-truncated",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR holds the four required files (index/ and models/ linked to the real ones), but index/card_index.faiss is the first 1 MiB of the real file (valid header)",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated",
+		"inputClass": "required file present, truncated",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"cards.db (created, schema, unique index, triggers)",
+			"cards.db-wal / -shm",
+			"scans/ (created)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "exit 1 after 1.2 s; 'Fatal: Error: FAISS file truncated: expected 352720941 bytes, got 1048576'; cards.db, cards.db-wal, cards.db-shm and scans/ were already created (the database is opened before the index, metadata and model are loaded, and is not closed on the way out) (/tmp/mtg-cat2/server-process/logs/files-truncated-index.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "A required file cut short."
+		}
+	},
+	{
+		"id": "2a.process.start.index-directory",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR holds the four required files (index/ and models/ linked to the real ones), but index/card_index.faiss is a directory",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated",
+		"inputClass": "required path present, not a file",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"cards.db (created, schema, unique index, triggers)",
+			"cards.db-wal / -shm",
+			"scans/ (created)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "exit 1 after 1.4 s; 'Fatal: Error: EISDIR: illegal operation on a directory, read' with errno details; cards.db, cards.db-wal, cards.db-shm and scans/ were already created (the database is opened before the index, metadata and model are loaded, and is not closed on the way out) (/tmp/mtg-cat2/server-process/logs/files-index-dir.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2a.process.start.metadata-empty",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR holds the four required files (index/ and models/ linked to the real ones), but index/card_metadata.parquet is an empty file",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated",
+		"inputClass": "required file present but empty",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"cards.db (created, schema, unique index, triggers)",
+			"cards.db-wal / -shm",
+			"scans/ (created)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "exit 1 after 0.2 s; 'Fatal: RangeError: Offset is outside the bounds of the DataView' from hyparquet's parquetMetadataAsync (the message does not name the file); cards.db, cards.db-wal, cards.db-shm and scans/ were already created (the database is opened before the index, metadata and model are loaded, and is not closed on the way out) (/tmp/mtg-cat2/server-process/logs/files-empty-meta.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "A required file that is empty."
+		}
+	},
+	{
+		"id": "2a.process.start.metadata-garbage",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR holds the four required files (index/ and models/ linked to the real ones), but index/card_metadata.parquet is 4 KB of random bytes",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated",
+		"inputClass": "required file present, not parquet",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"cards.db (created, schema, unique index, triggers)",
+			"cards.db-wal / -shm",
+			"scans/ (created)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "exit 1 after 1.5 s; 'Fatal: Error: parquet file invalid (footer != PAR1)'; cards.db, cards.db-wal, cards.db-shm and scans/ were already created (the database is opened before the index, metadata and model are loaded, and is not closed on the way out) (/tmp/mtg-cat2/server-process/logs/files-garbage-meta.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2a.process.start.encoder-empty",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR holds the four required files (index/ and models/ linked to the real ones), but models/siglip2-base.onnx is an empty file",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated",
+		"inputClass": "required file present but empty",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"cards.db (created, schema, unique index, triggers)",
+			"cards.db-wal / -shm",
+			"scans/ (created)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "exit 1 after 0.4 s; 'Fatal: Error: Load model from <path> failed:… onnxruntime::Model::Model …'; cards.db, cards.db-wal, cards.db-shm and scans/ were already created (the database is opened before the index, metadata and model are loaded, and is not closed on the way out) (/tmp/mtg-cat2/server-process/logs/files-empty-siglip.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "A required file that is empty."
+		}
+	},
+	{
+		"id": "2a.process.start.encoder-garbage",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR holds the four required files (index/ and models/ linked to the real ones), but models/siglip2-base.onnx is 4 KB of random bytes",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated",
+		"inputClass": "required file present, not a model",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"cards.db (created, schema, unique index, triggers)",
+			"cards.db-wal / -shm",
+			"scans/ (created)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "exit 1 after 0.2 s; 'Fatal: Error: Load model from <path> failed:Protobuf parsing failed.'; cards.db, cards.db-wal, cards.db-shm and scans/ were already created (the database is opened before the index, metadata and model are loaded, and is not closed on the way out) (/tmp/mtg-cat2/server-process/logs/files-garbage-siglip.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2a.process.start.encoder-wrong-model",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR holds the four required files (index/ and models/ linked to the real ones), but models/siglip2-base.onnx is the detector model",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated",
+		"inputClass": "required file present, a valid model of the wrong kind",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"cards.db (created, schema, unique index, triggers)",
+			"cards.db-wal / -shm",
+			"scans/ (created)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "exit 1 after 0.3 s; 'Fatal: Error: Unexpected ONNX graph: inputs=images outputs=output0'; cards.db, cards.db-wal, cards.db-shm and scans/ were already created (the database is opened before the index, metadata and model are loaded, and is not closed on the way out) (/tmp/mtg-cat2/server-process/logs/files-wrong-siglip.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2a.process.start.detector-empty",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR holds the four required files (index/ and models/ linked to the real ones), but models/card-detector.onnx is an empty file",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated; then GET /models/card-detector.onnx and POST /api/identify",
+		"inputClass": "required file present but empty",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"cards.db (created, schema, unique index, triggers)",
+			"cards.db-wal / -shm",
+			"scans/ (created)"
+		],
+		"failures": [
+			"data directory cannot be written",
+			"database file unreadable or not a database",
+			"listening fails"
+		],
+		"viewports": null,
+		"observed": "keeps running (the server never opens the detector); health ok; GET /models/card-detector.onnx 200 with 0 bytes, application/octet-stream; identify works (Inferno Titan 0.871) (/tmp/mtg-cat2/server-process/logs/files-empty-detector.log)",
+		"notes": "The browser would get an empty model and could not detect anything; nothing documents whether the server should check the detector it serves.",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Right. A required file that is empty is a file \"missing or cut short\" when the server is started, which is cut."
+		}
+	},
+	{
+		"id": "2a.process.start.detector-garbage",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR holds the four required files (index/ and models/ linked to the real ones), but models/card-detector.onnx is 4 KB of random bytes",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated; then GET /models/card-detector.onnx",
+		"inputClass": "required file present, not a model",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"cards.db (created, schema, unique index, triggers)",
+			"cards.db-wal / -shm",
+			"scans/ (created)"
+		],
+		"failures": [
+			"data directory cannot be written",
+			"database file unreadable or not a database",
+			"listening fails"
+		],
+		"viewports": null,
+		"observed": "keeps running; GET /models/card-detector.onnx 200 with the 4096 random bytes (/tmp/mtg-cat2/server-process/logs/files-garbage-detector.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2a.process.start.detector-directory",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR holds the four required files (index/ and models/ linked to the real ones), but models/card-detector.onnx is a directory",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated; then GET /models/card-detector.onnx",
+		"inputClass": "required path present, not a file",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"cards.db (created, schema, unique index, triggers)",
+			"cards.db-wal / -shm",
+			"scans/ (created)"
+		],
+		"failures": [
+			"data directory cannot be written",
+			"database file unreadable or not a database",
+			"listening fails"
+		],
+		"viewports": null,
+		"observed": "keeps running (existsSync accepts a directory); GET /models/card-detector.onnx 404 {\"error\":\"No such model\",\"status\":404} (/tmp/mtg-cat2/server-process/logs/files-detector-dir.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2a.process.start.scans-absent",
+		"layer": "2a",
+		"area": "process",
+		"state": "a library made through the server (Inferno Titan m11 146 scanned, with a photo; Kor Outfitter zen 21 foil imported, without), the server stopped, then scans/ deleted",
+		"action": "start on it; GET /api/library; POST /api/cards for a new printing (neo 172) with a photo",
+		"inputClass": "valid; photos lost",
+		"expected": "starts and creates scans/; the cards are served with has_photo false; adding works",
+		"source": "README.md 'Provision the data directory' (scans/ created as you scan; the server creates the rest); app/shared/api.ts CardEntry.has_photo (whether a scan photo exists)",
+		"touches": [
+			"scans/ (created)",
+			"card rows (read)"
+		],
+		"failures": [
+			"data directory cannot be written",
+			"database file unreadable or not a database",
+			"listening fails"
+		],
+		"viewports": null,
+		"observed": "keeps running; scans/ created empty; both cards has_photo false and /scans/<id>.jpg 404; a count change 200 and a new scan 201 with its photo written (/tmp/mtg-cat2/server-process/logs/no-scans-with-db.log, /tmp/mtg-cat2/server-process/logs/no-scans2.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.process.start.scans-is-file",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR holds the four required files (index/ and models/ linked to the real ones); DATA_DIR/scans is a regular file; no database",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated",
+		"inputClass": "invalid data directory",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "exit 1 after 0.3 s; 'Fatal: Error: EEXIST: file already exists, mkdir '<DATA_DIR>/scans'' with a stack trace; no cards.db created (mkdir comes first) (/tmp/mtg-cat2/server-process/logs/db-scans-is-file-after1.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2a.process.start.scans-orphans",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR holds the four required files (index/ and models/ linked to the real ones); no database; scans/ holds orphan-1.jpg (a photo), note.png, and a directory named folder.jpg",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated; then GET /scans/orphan-1.jpg, /scans/note.png, /scans/folder.jpg",
+		"inputClass": "photos without cards",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"cards.db (created, schema, unique index, triggers)",
+			"cards.db-wal / -shm",
+			"scans/ (created)"
+		],
+		"failures": [
+			"data directory cannot be written",
+			"database file unreadable or not a database",
+			"listening fails"
+		],
+		"viewports": null,
+		"observed": "keeps running with an empty library; GET /scans/orphan-1.jpg 200 (256487 bytes), /scans/note.png 200, /scans/folder.jpg 404; nothing removed (/tmp/mtg-cat2/server-process/logs/db-scans-orphans-after1.log, /tmp/mtg-cat2/server-process/logs/orphans2.log)",
+		"notes": "The image store records orphan-1 and folder as having photos (it lists names ending in .jpg, files or not).",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "No ruling settles photos in scans/ that belong to no card."
+		}
+	},
+	{
+		"id": "2a.process.cards.add-over-orphan-photo",
+		"layer": "2a",
+		"area": "process",
+		"state": "a data directory with no database and scans/orphan-1.jpg holding the first half of the photo about to be sent (what a full disk leaves when an Add's photo is cut short and its row never added), the server started on it",
+		"action": "POST /api/cards?card_id=orphan-1&scryfall_id=<Kor Outfitter, zen 21>&foil=0, body single-zen-21.jpg whole (the review's Add sent again)",
+		"inputClass": "valid; a stale photo file already has this card id",
+		"expected": "201; the photo sent is saved as the card photo before the row is added (a card that already has a photo keeps it, but this card did not exist)",
+		"source": "docs/overview.md 'Data storage' (the scan photo is saved before the row is added); app/server/src/library.ts addScan comment (store its photo, then add the row; a card that already has a photo keeps it)",
+		"touches": [
+			"card row (new)",
+			"photo file scans/orphan-1.jpg"
+		],
+		"failures": [
+			"photo cannot be written",
+			"row cannot be added"
+		],
+		"viewports": null,
+		"observed": "201, card orphan-1 Kor Outfitter has_photo true, but /scans/orphan-1.jpg still serves the old Inferno Titan photo (md5 8cfc1bc5f3e3, 256487 bytes), not the photo sent (md5 e28c2e7a819a); the same for card id 'folder' (has_photo true, /scans/folder.jpg 404) (/tmp/mtg-cat2/server-process/logs/orphans2.log)",
+		"notes": "Reachable when a photo outlives its row: a process killed between the photo write and the row (then the client resends the same card_id on retry, which scan-pipeline.ts allows since the id is made once per detected card), a stray file left by an interrupted fold, or an older cards.db restored beside a newer scans/.",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [
+			{
+				"field": "reach",
+				"decision": "reachable",
+				"reason": "A full disk, a restart, and Add tapped again on the same review. ScanReview.tsx:84 sends every Add of one review with the same props.cardId and the same photo. When the photo folder is full the first Add answers 500 and images.ts:36 (writeFile) leaves a cut-short file under that id with no card; library.ts:59-61 writes a photo only when the image store does not already know the id, and images.ts:21-23 learns ids from the folder at start. Ran it on a 600 KB photo folder: on the same running server the second Add wrote the whole photo (201, 231,833 bytes served, the md5 sent); with the server restarted in between it answered 201 has_photo true and /scans/full-5.jpg kept the 147,456-byte cut-short file, not the 256,487 bytes sent. A is right only about content: what is adopted is that same scan's photo, cut short; a different card's photo under the id needs a hand-placed file."
+			}
+		],
+		"test": {
+			"plan": "left",
+			"why": "Reached only through storage that cannot be written: a full disk cuts a scan's photo short, then the server is restarted while the review stays open, and Add is pressed again. The owner left storage that cannot be written as not real use."
+		}
+	},
+	{
+		"id": "2a.process.start.db-garbage",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR holds the four required files (index/ and models/ linked to the real ones); cards.db is 8 KB of random bytes",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated",
+		"inputClass": "database file not a database",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "exit 1 after 0.3 s; 'Fatal: Error: file is not a database' (ERR_SQLITE_ERROR, errcode 26) with a stack trace; the file is left untouched; scans/ created (/tmp/mtg-cat2/server-process/logs/db-db-garbage-after1.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2a.process.start.db-empty-file",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR holds the four required files (index/ and models/ linked to the real ones); cards.db is an empty file",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated",
+		"inputClass": "database file of 0 bytes",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"cards.db (created, schema, unique index, triggers)",
+			"cards.db-wal / -shm",
+			"scans/ (created)"
+		],
+		"failures": [
+			"data directory cannot be written",
+			"database file unreadable or not a database",
+			"listening fails"
+		],
+		"viewports": null,
+		"observed": "keeps running; the empty file becomes the database with the full schema (table, both indexes, both triggers); library empty (/tmp/mtg-cat2/server-process/logs/db-db-empty-file-after1.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [
+			{
+				"field": "reach",
+				"decision": "reachable",
+				"reason": "A first start on a full disk leaves exactly this file. index.ts:50-51 makes scans/ and opens the database; SQLite creates cards.db (db.ts:110) and its first write (the WAL pragma, db.ts:111) fails. Ran it on a full tmpfs data directory with 0 and with 1 free page: exit 1, 'Fatal: Error: database or disk is full', cards.db 0 bytes and scans/ left behind; the next start with the space freed met the route (Ready, table, both indexes, both triggers, an Add 201). With 2 or more free pages the leftover is a 4,096-byte database instead. B's 'only an empty cards.db made by hand' is refuted; its stop.during-start is a different interruption, later in the same start. Tried on tmpfs only."
+			}
+		],
+		"test": {
+			"plan": "left",
+			"why": "The judge found this file is what a first start on a full disk leaves."
+		}
+	},
+	{
+		"id": "2a.process.start.db-directory",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR holds the four required files (index/ and models/ linked to the real ones); cards.db is a directory",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated",
+		"inputClass": "database path not a file",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "exit 1 after 0.3 s; 'Fatal: Error: unable to open database file' (errcode 14); scans/ created (/tmp/mtg-cat2/server-process/logs/db-db-is-dir-after1.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2a.process.start.db-read-only",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR holds the four required files (index/ and models/ linked to the real ones); a current cards.db (2 cards, cleanly closed) with file mode 0444; directory writable",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated; then GET /api/library",
+		"inputClass": "database cannot be written",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"cards.db (opened read-only by SQLite)",
+			"cards.db-wal / -shm (created, mode 0444)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "keeps running and logs 'Ready: … 2 cards in library'; reads work (library 200 with both cards); every write fails (next route); after SIGTERM cards.db-wal (0 bytes) and cards.db-shm stay behind (/tmp/mtg-cat2/server-process/logs/db-readonly-file.log)",
+		"notes": "The process reports itself ready although it can store nothing.",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [
+			{
+				"field": "reach",
+				"decision": "reachable",
+				"reason": "No mode has to be changed by hand: the README's commands produce it when the server is run once as another user and later by the owner. `sudo make start` (a port below 1024 needs root) makes cards.db root-owned 0644 inside data/, which stays the owner's and writable (index.ts:50-51, db.ts:110); started by the owner afterwards, SQLite can only open it read-only. Emulated without root (the library files a server had made were handed to a subordinate uid inside a user namespace, modes untouched: cards.db 0644, scans/ 0755): the owner's start logged 'Ready: 114818 printings indexed, 1 cards in library', library 200, every write 500; the same whether the first server was stopped cleanly or killed with -wal/-shm left. A accepts this cause for start.dir-read-only-db ('a library first served under sudo'); with the default, owner-owned data/ it lands on this route."
+			}
+		],
+		"test": {
+			"plan": "left",
+			"why": "A database the server cannot write (the judge's cause: a start under sudo, a start mistake)."
+		}
+	},
+	{
+		"id": "2a.process.cards.write-db-read-only",
+		"layer": "2a",
+		"area": "process",
+		"state": "a library made through the server and closed cleanly (cur-titan: Inferno Titan scanned, with a photo; Kor Outfitter x2 imported), then cards.db made mode 0444 with its folder writable (what a library first served by another user, under sudo, is to its owner); the server started on it",
+		"action": "PUT /api/cards/cur-titan {\"count_change\":1}; POST /api/cards?card_id=new-wings&scryfall_id=<Wings of Aesthir, me2 199>&foil=0 with a JPEG",
+		"inputClass": "valid writes; the database refuses them",
+		"expected": "an error answer in the JSON error shape; for the scan, nothing is stored: the photo just written is removed again when the row cannot be added",
+		"source": "README.md 'API' (errors are JSON { error, status }); docs/overview.md 'Data storage' (if the row then cannot be added, the photo is removed again); app/server/src/library.ts addScan comment",
+		"touches": [
+			"card row",
+			"photo file"
+		],
+		"failures": [
+			"row cannot be written"
+		],
+		"viewports": null,
+		"observed": "PUT 500 {\"error\":\"Internal server error\",\"status\":500}, POST 500 the same; log 'PUT /api/cards/cur-titan failed: Error: attempt to write a readonly database' and 'POST /api/cards failed: …' with stack traces; no scans/new-wings.jpg afterwards; rows unchanged (/tmp/mtg-cat2/server-process/logs/db-readonly-file.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [
+			{
+				"field": "reach",
+				"decision": "reachable",
+				"reason": "It runs on the state of start.db-read-only, which a person reaches (a library first written by a server run as another user, e.g. under sudo, then started by the owner). CardDetail.tsx:64 sends the PUT (copies, foil, Wrong card?) and ScanReview.tsx:84 the POST. In the emulation PUT, DELETE and import answered 500 {\"error\":\"Internal server error\",\"status\":500} with 'attempt to write a readonly database' logged and the card unchanged; POST answered the same 500 with nothing stored: refused at the photo write (EACCES) when scans/ is the other user's too, as it is after a root run, and at the row, with the photo removed again as the map has it, when only cards.db is."
+			}
+		],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.process.start.dir-read-only-fresh",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR mode 0555 holding only the index/ and models/ links; no database, no scans/",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated",
+		"inputClass": "data directory cannot be written",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "exit 1 after 0.3 s; 'Fatal: Error: EACCES: permission denied, mkdir '<DATA_DIR>/scans'' with a stack trace; nothing created (/tmp/mtg-cat2/server-process/logs/db-dir-readonly-fresh-after1.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "A data directory that cannot be written."
+		}
+	},
+	{
+		"id": "2a.process.start.dir-read-only-scans",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR mode 0555 with index/, models/ and an empty scans/; no database",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated",
+		"inputClass": "data directory cannot be written",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "exit 1 after 0.3 s; 'Fatal: Error: unable to open database file' (errcode 14) (/tmp/mtg-cat2/server-process/logs/db-dir-readonly-with-scans-after1.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "never",
+		"judged": [
+			{
+				"field": "reach",
+				"decision": "never",
+				"reason": "The state is an unwritable data directory that holds scans/ but no cards.db. index.ts:50-51 makes scans/ and cards.db one after the other in the same start; a start that cannot write the directory makes neither (start.dir-read-only-fresh), one run by another user makes both (start.dir-read-only-db), and one on a full disk leaves an empty cards.db beside scans/ (seen). `make unbundle` unpacks only the four required files (Makefile:26, 94, 100). So scans/ without a database is there only after the database was removed, or scans/ made, by hand. B's cause (files owned by another user than the one starting the server) is real, but it lands on the two neighbouring routes, which both verifiers already hold reachable, not on this one."
+			}
+		],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2a.process.start.dir-read-only-db",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR mode 0555 with a current, cleanly closed cards.db (no -wal/-shm), scans/ with one photo",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated",
+		"inputClass": "data directory cannot be written",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "exit 1 after 0.2 s; 'Fatal: Error: attempt to write a readonly database' (errcode 1544) from the WAL pragma in CardStore.open; database and photo unchanged (snapshot identical) (/tmp/mtg-cat2/server-process/logs/dir-readonly-with-db.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "A data directory that cannot be written."
+		}
+	},
+	{
+		"id": "2a.process.start.scans-read-only",
+		"layer": "2a",
+		"area": "process",
+		"state": "a library made through the server (Inferno Titan scanned, card id titan, with its photo), the server stopped, then scans/ made mode 0555",
+		"action": "start on it; PUT /api/cards/titan {\"count_change\":1}; POST /api/cards for a new printing (zen 21) with a photo",
+		"inputClass": "photos cannot be written",
+		"expected": "starts; a count change works; a scan answers 500 and leaves no row (the photo is saved first, and a save that fails stores nothing)",
+		"source": "docs/phase6-validator.md Validation row 6 (with the scans folder read-only … a scan of a new card leaves no row); docs/overview.md 'Data storage'",
+		"touches": [
+			"cards.db (created, schema, unique index, triggers)",
+			"cards.db-wal / -shm",
+			"scans/ (created)",
+			"card row",
+			"photo file"
+		],
+		"failures": [
+			"photo cannot be written"
+		],
+		"viewports": null,
+		"observed": "keeps running; PUT count 200; POST /api/cards 500 {\"error\":\"Internal server error\"} with 'EACCES: permission denied, open …/scans/new-wings.jpg' logged; no new row (/tmp/mtg-cat2/server-process/logs/scans-readonly.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.process.upgrade.dups-no-photos",
+		"layer": "2a",
+		"area": "process",
+		"state": "a database from before one row per printing (the table of test/helpers.ts oldDatabase, no index, no trigger): Inferno Titan non-foil in three rows (titan-old 2020-01-01 ×1, titan-mid 2021-06-01 ×2, titan-new 2022-03-01 ×1), Inferno Titan foil in two rows (titan-foil 2021-01-01 ×1, titan-foil-new 2022-06-01 ×2), Kor Outfitter in two rows (kor-old 2019 ×3, kor-new 2023-07-07 ×1), Wings of Aesthir ×1; no scans/",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated",
+		"inputClass": "database written by an older version: duplicates",
+		"expected": "folded once at start and logged: each printing + foil keeps its oldest row, with the counts added and the newest added date; then the unique index is in place",
+		"source": "README.md 'Keeping it running', Updates (folded once on the next start, logged, then locked by the index; later starts do nothing); app/server/src/library.ts dedupeAll comment (the oldest row survives with the newest added date); app/server/src/db.ts merge comment (counts add); docs/phase5-interface.md 'One row per printing + foil' (survivor keeps its id, takes the newest added date, inherits the folded row's photo if it had none)",
+		"touches": [
+			"card rows (deleted, count, created_at, updated_at)",
+			"unique index and triggers (created)"
+		],
+		"failures": [
+			"a fold step fails",
+			"the process ends during the fold"
+		],
+		"viewports": null,
+		"observed": "log 'Folded 3 duplicate rows and enforced one row per printing + foil' right after 'Data directory' (before the model loads); 4 rows: titan-old count 4 created 2022-03-01, kor-old count 4 created 2023-07-07, titan-foil and wings unchanged; updated_at of the two survivors set to the time of the start; schema gains idx_cards_scryfall_id, uq_cards_printing and both triggers (/tmp/mtg-cat2/server-process/logs/db-old-dups-after1.log, /tmp/mtg-cat2/server-process/logs/db-old-dups-after1.txt)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.process.upgrade.dups-photos",
+		"layer": "2a",
+		"area": "process",
+		"state": "the same duplicate database, with photos: kor-old (survivor) and kor-new each have one, titan-old (survivor) has none, titan-mid and titan-new each have one, titan-foil (survivor) has one and titan-foil-new none",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated",
+		"inputClass": "database written by an older version: duplicates with photos",
+		"expected": "folded once and logged; a survivor that has a photo keeps it, a survivor without one inherits a folded row's photo; the folded rows' photos are removed",
+		"source": "README.md 'Keeping it running', Updates (folded once on the next start, logged, then locked by the index; later starts do nothing); app/server/src/library.ts dedupeAll comment (the oldest row survives with the newest added date); app/server/src/db.ts merge comment (counts add); docs/phase5-interface.md 'One row per printing + foil' (survivor keeps its id, takes the newest added date, inherits the folded row's photo if it had none)",
+		"touches": [
+			"card rows",
+			"photo files (copied, removed)",
+			"unique index and triggers"
+		],
+		"failures": [
+			"a photo cannot be copied or removed",
+			"the process ends during the fold"
+		],
+		"viewports": null,
+		"observed": "log 'Folded 3 duplicate rows …'; kor-old keeps its own photo (md5 e28c2e7a819a), kor-new.jpg removed; titan-old.jpg created; titan-mid.jpg and titan-new.jpg removed; titan-foil.jpg untouched; library has_photo true for kor-old, titan-old, titan-foil (/tmp/mtg-cat2/server-process/logs/db-old-dups-photos-after1.txt)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.process.upgrade.dups-several-photos",
+		"layer": "2a",
+		"area": "process",
+		"state": "as above: the Inferno Titan survivor has no photo and two folded rows (titan-mid, titan-new) each have a different one",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated",
+		"inputClass": "several photos compete for one survivor",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"photo files"
+		],
+		"failures": [
+			"a photo cannot be copied or removed"
+		],
+		"viewports": null,
+		"observed": "titan-old.jpg is titan-new's photo (md5 53df5caf46f6, the newest folded row's, which is folded first); titan-mid's photo (md5 8cfc1bc5f3e3) is deleted (/tmp/mtg-cat2/server-process/logs/db-old-dups-photos-before.txt vs after1.txt)",
+		"notes": "Which photo the survivor inherits when several folded rows have one is not written anywhere.",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "No ruling settles which photo survives the one-time fold of a library written before the rule."
+		}
+	},
+	{
+		"id": "2a.process.upgrade.rule-no-dups",
+		"layer": "2a",
+		"area": "process",
+		"state": "a database from before one row per printing that already holds every printing + foil once (titan ×3, titan foil, kor)",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated",
+		"inputClass": "database written by an older version: no duplicates",
+		"expected": "the unique index (and the printing triggers) are put in place; rows unchanged",
+		"source": "app/server/src/db.ts CardStore.open comment (the printing rule is put in place unless the data already breaks it); app/server/src/sql/schema.sql comment (a database from before the rule gets the triggers the next time it is opened)",
+		"touches": [
+			"unique index and triggers (created)"
+		],
+		"failures": [
+			"database cannot be written"
+		],
+		"viewports": null,
+		"observed": "no 'Folded' line (nothing is logged about the index); uq_cards_printing, idx_cards_scryfall_id and both triggers created; rows and dates unchanged (/tmp/mtg-cat2/server-process/logs/db-old-rule-no-dups-after1.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.process.upgrade.no-printing",
+		"layer": "2a",
+		"area": "process",
+		"state": "a database from between the two rules: unique index present, no triggers; rows titan ×3, titan foil, kor, and two rows without a printing (unknown-1, unknown-2, name Unknown, both non-foil)",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated; then GET /api/library",
+		"inputClass": "database written by an older version: rows without a printing",
+		"expected": "the two triggers are added; the rows without a printing are kept (not removed, not folded together) and served with null printing attributes",
+		"source": "docs/phase5-interface.md 'Scan decision' (two triggers … a database from before the rule gets them the next time it is opened; rows without a printing … are not removed); docs/phase6-validator.md Open decision 11; app/shared/api.ts CardEntry (attributes null when the index does not hold the printing)",
+		"touches": [
+			"triggers (created)",
+			"card rows (read)"
+		],
+		"failures": [
+			"database cannot be written"
+		],
+		"viewports": null,
+		"observed": "starts, no 'Folded' line; both triggers created; 5 cards served, unknown-1 and unknown-2 with scryfall_id null and every attribute null (/tmp/mtg-cat2/server-process/logs/db-old-no-printing-after1.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/db.test.ts",
+			"title": "a database file written before every card needed a printing gets that rule when opened, and the one-row-per-printing index too: rows without a printing are not duplicates"
+		}
+	},
+	{
+		"id": "2a.process.upgrade.both-rules",
+		"layer": "2a",
+		"area": "process",
+		"state": "a database from before both rules: the duplicate rows with photos plus the two rows without a printing",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated",
+		"inputClass": "database written by an older version: duplicates and rows without a printing",
+		"expected": "the duplicates are folded as above; the rows without a printing are left as they are (nobody's duplicate)",
+		"source": "README.md 'Keeping it running', Updates (folded once on the next start, logged, then locked by the index; later starts do nothing); app/server/src/library.ts dedupeAll comment (the oldest row survives with the newest added date); app/server/src/db.ts merge comment (counts add); docs/phase5-interface.md 'One row per printing + foil' (survivor keeps its id, takes the newest added date, inherits the folded row's photo if it had none); app/server/src/library.ts dedupeAll comment (a row without a printing … is nobody's duplicate); docs/phase6-validator.md Open decision 11 (never folded together)",
+		"touches": [
+			"card rows",
+			"photo files",
+			"unique index and triggers"
+		],
+		"failures": [
+			"a fold step fails",
+			"the process ends during the fold"
+		],
+		"viewports": null,
+		"observed": "'Folded 3 duplicate rows …'; 6 cards: the folded survivors as in the photo case, unknown-1 (count 1) and unknown-2 (count 2) unchanged (/tmp/mtg-cat2/server-process/logs/db-old-both-after1.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/library.test.ts",
+			"title": "dedupeAll never folds rows without a printing, which a database older than that rule may hold"
+		}
+	},
+	{
+		"id": "2a.process.upgrade.artist-column",
+		"layer": "2a",
+		"area": "process",
+		"state": "the duplicate database in a table that still has a nullable artist column (the column Phase 5 says was dropped by hand; its exact definition is not in git)",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated; then POST /api/cards for a new printing, PUT {\"foil\":true} on titan-old",
+		"inputClass": "database written by an older version: an extra column",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"card rows",
+			"unique index and triggers"
+		],
+		"failures": [
+			"database cannot be written"
+		],
+		"viewports": null,
+		"observed": "folded as usual ('Folded 3 duplicate rows …'); the artist column stays; a new scan 201 (artist NULL in the row), the foil change folds titan-old into titan-foil (count 5) (/tmp/mtg-cat2/server-process/logs/db-old-artist-col-after1.log, /tmp/mtg-cat2/server-process/logs/artist-col-3.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "never",
+		"judged": [
+			{
+				"field": "reach",
+				"decision": "never",
+				"reason": "No version of the app in the repository's history writes this column. The first committed server (f30d763, app/server/src/db.ts) already creates the nine columns of today's schema.sql, and Phase 5 records what happened to the databases of that time: \"The former `artist` column was dropped by mutating existing databases directly (`ALTER TABLE cards DROP COLUMN artist`)\". An update from any committed version (README, Updates) cannot bring such a database; only a file set aside before the first commit and put back by hand could, which is B's own description ('only a backup from before the artist column was dropped by hand')."
+			}
+		],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2a.process.upgrade.second-start",
+		"layer": "2a",
+		"area": "process",
+		"state": "each of the six older databases above after its first start (folded, indexed, triggers in place), stopped with SIGTERM",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated a second time",
+		"inputClass": "repeat start",
+		"expected": "nothing is done again: no fold, no log line about it, no change to the database or the photos",
+		"source": "README.md 'Keeping it running', Updates (later starts do nothing)",
+		"touches": [
+			"cards.db (read)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "for dups, dups-photos, rule-no-dups, no-printing, both and artist-col: no 'Folded' line; schema, every row (counts, created_at, updated_at) and every photo checksum identical to after the first start (diff of /tmp/mtg-cat2/server-process/logs/db-<case>-after1.txt and -after2.txt empty)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.process.upgrade.broken-metadata",
+		"layer": "2a",
+		"area": "process",
+		"state": "the duplicate database with photos; index/card_metadata.parquet has one row fewer than the index",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated",
+		"inputClass": "first start after an older version, with a metadata file that does not match",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"card rows",
+			"photo files",
+			"unique index and triggers"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "'Folded 3 duplicate rows and enforced one row per printing + foil', then 'Fatal: Error: Index has 114818 vectors but metadata has 114817 rows', exit 1; the fold is committed (rows, photos and schema as in the dups-photos route) (/tmp/mtg-cat2/server-process/logs/old-dups-badmeta.log)",
+		"notes": "The database is opened and folded before the index, metadata and model are checked.",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "A metadata file that does not match the index, at the one-time fold of an old library."
+		}
+	},
+	{
+		"id": "2a.process.upgrade.after-broken-metadata",
+		"layer": "2a",
+		"area": "process",
+		"state": "the database folded by the previous route; the real metadata file put back",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated",
+		"inputClass": "start after a failed first start",
+		"expected": "nothing is folded again; the stored state is unchanged",
+		"source": "README.md 'Keeping it running', Updates (later starts do nothing)",
+		"touches": [
+			"cards.db (read)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "starts, no 'Folded' line, 4 cards; snapshot before and after identical (/tmp/mtg-cat2/server-process/logs/old-dups-badmeta-2.log, /tmp/mtg-cat2/server-process/logs/badmeta-mid.txt vs badmeta-end.txt)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.process.upgrade.fold-photo-not-writable",
+		"layer": "2a",
+		"area": "process",
+		"state": "the duplicate database with photos (as in upgrade.dups-photos); scans/ mode 0555",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated",
+		"inputClass": "one-time fold whose photo moves fail",
+		"expected": "folded once, the survivors keeping or inheriting photos and the folded rows' photos removed; after every route, a photo file for each card that claims one and no others",
+		"source": "README.md 'Keeping it running', Updates (folded once on the next start, logged, then locked by the index; later starts do nothing); app/server/src/library.ts dedupeAll comment (the oldest row survives with the newest added date); app/server/src/db.ts merge comment (counts add); docs/phase5-interface.md 'One row per printing + foil' (survivor keeps its id, takes the newest added date, inherits the folded row's photo if it had none); docs/phase6-validator.md section 2 (database compared with the scans directory)",
+		"touches": [
+			"card rows",
+			"photo files",
+			"unique index and triggers"
+		],
+		"failures": [
+			"a photo cannot be copied or removed"
+		],
+		"viewports": null,
+		"observed": "exit 1 after 0.4 s: 'Fatal: [Error: EACCES: permission denied, unlink '…/scans/kor-new.jpg']' (no stack trace); the Kor fold is committed (kor-old count 4, kor-new row gone, kor-new.jpg still there), the Titan rows not yet folded, no unique index (triggers added) (/tmp/mtg-cat2/server-process/logs/fold-ro.log, /tmp/mtg-cat2/server-process/logs/fold-ro-before.txt vs fold-ro-after1.txt)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "The owner cut a photo folder that cannot be written as not a use of the app: the one-time fold then stops part-way and leaves a photo that is no card's."
+		}
+	},
+	{
+		"id": "2a.process.upgrade.after-fold-photo-failure",
+		"layer": "2a",
+		"area": "process",
+		"state": "the partly folded database of the previous route, scans/ writable again",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated",
+		"inputClass": "start after a failed fold",
+		"expected": "the rest is folded once and logged; a photo file for each card that claims one and no others",
+		"source": "README.md 'Keeping it running', Updates (folded once on the next start, logged, then locked by the index; later starts do nothing); app/server/src/library.ts dedupeAll comment (the oldest row survives with the newest added date); app/server/src/db.ts merge comment (counts add); docs/phase5-interface.md 'One row per printing + foil' (survivor keeps its id, takes the newest added date, inherits the folded row's photo if it had none); docs/phase6-validator.md section 2",
+		"touches": [
+			"card rows",
+			"photo files",
+			"unique index and triggers"
+		],
+		"failures": [
+			"a photo cannot be copied or removed"
+		],
+		"viewports": null,
+		"observed": "'Folded 2 duplicate rows …'; 4 cards as after a clean fold (titan-old inherits titan-new's photo); kor-new.jpg (md5 1e28352eacd1) stays in scans/ with no card, for good (/tmp/mtg-cat2/server-process/logs/fold-ro-2.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "The start after a fold that a photo folder which cannot be written stopped part-way: the owner cut that as not a use of the app."
+		}
+	},
+	{
+		"id": "2a.process.upgrade.fold-interrupted",
+		"layer": "2a",
+		"area": "process",
+		"state": "a database from before the rule with 5,000 printings each in two rows (older row without photo, newer with one): the fold takes about 2.2 s",
+		"action": "start, then SIGTERM 0.4 to 1.7 s after launch (during the fold, before the signal handlers are installed)",
+		"inputClass": "process ends during the one-time fold",
+		"expected": "a photo file for each card that claims one and no others, as after every route (what an interrupted fold leaves is otherwise not stated)",
+		"source": "docs/phase6-validator.md section 2 (after every route the database is compared with the scans directory: a photo file for each card that claims one and no others)",
+		"touches": [
+			"card rows",
+			"photo files",
+			"unique index (not yet created)"
+		],
+		"failures": [
+			"the process ends between a fold and its photo move"
+		],
+		"viewports": null,
+		"observed": "exit 143 every time, no log line after 'Data directory'; each group folded or not (copies always 10,000 in total, no index yet); in 6 of 7 runs one photo file was left for a row that had been folded away (e.g. g02983-new.jpg) while its survivor had already received the copy; never a folded survivor without a photo (/tmp/mtg-cat2/server-process/logs/bigfold-*.log; scripts/bigfold-loop.sh)",
+		"notes": "",
+		"repeats": "no",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [
+			{
+				"field": "repeats",
+				"decision": "no",
+				"reason": "80 kills (SIGTERM at a random moment in the fold of 5,000 groups, 76 of them inside it; 1,050-byte photos as the map's and 120,000-byte ones). As the map says: killed by SIGTERM every time, no line after 'Data directory', 10,000 copies, no index. Not as the map says: what is left. Nothing out of step in 27; one photo of a folded-away row beside a survivor that has its copy in 41; a folded survivor with NO photo while the folded row's photo stays in 7; a survivor whose copy is a 0-byte file in 1. The map's 'never a folded survivor without a photo' does not hold (A's finding), and '6 of 7' is not a rate. It depends on which step of one group the kill lands in: after the merge commits (library.ts:121) and before the copy ends (:132), the survivor is bare or has a cut-short copy; after the copy and before the remove ends (:133), the stray photo is left; anywhere else, nothing. The next start folds the rest and repairs neither (has_photo false for good, or has_photo true with an empty file)."
+			}
+		],
+		"test": {
+			"plan": "left",
+			"why": "The owner cut the one-time fold of an old library killed part-way as not a use of the app: it leaves a photo that is no card's."
+		}
+	},
+	{
+		"id": "2a.process.upgrade.after-interrupted-fold",
+		"layer": "2a",
+		"area": "process",
+		"state": "the partly folded database left by the previous route (2,983 groups still duplicated, one stray photo g02983-new.jpg)",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated",
+		"inputClass": "start after an interrupted fold",
+		"expected": "the rest is folded once and logged, then the index is in place; a photo file for each card that claims one and no others",
+		"source": "README.md 'Keeping it running', Updates (folded once on the next start, logged, then locked by the index; later starts do nothing); app/server/src/library.ts dedupeAll comment (the oldest row survives with the newest added date); app/server/src/db.ts merge comment (counts add); docs/phase5-interface.md 'One row per printing + foil' (survivor keeps its id, takes the newest added date, inherits the folded row's photo if it had none); docs/phase6-validator.md section 2 (database compared with the scans directory)",
+		"touches": [
+			"card rows",
+			"photo files",
+			"unique index and triggers"
+		],
+		"failures": [
+			"a fold step fails"
+		],
+		"viewports": null,
+		"observed": "'Folded 2983 duplicate rows …'; 5,000 rows, 10,000 copies, index in place; 5,001 photo files: g02983-new.jpg stays, a photo with no card, for good (/tmp/mtg-cat2/server-process/logs/bigfold-after.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "The start after a one-time fold that was killed part-way: the owner cut that as not a use of the app."
+		}
+	},
+	{
+		"id": "2a.process.metadata.real",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR holds the four required files (index/ and models/ linked to the real ones); the real card_metadata.parquet rewritten unchanged by pyarrow",
+		"action": "start, then GET /api/search?q=Inferno%20Titan, GET /api/search?q=neo%20172, POST /api/import (Inferno Titan m11 146, Kor Outfitter zen 21), GET /api/library",
+		"inputClass": "valid; current column names",
+		"expected": "loads; every printing attribute is attached to library cards from the metadata",
+		"source": "docs/phase5-interface.md 'Server' (CardCatalog supplies the printing attributes) and 'Printing attributes are never stored twice'; app/shared/api.ts CardEntry",
+		"touches": [
+			"metadata (read)",
+			"card rows (import)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "starts; search artist 'Kev Walker'; library: Inferno Titan artist Kev Walker, type_line 'Creature — Giant', rarity mythic, set_name 'Magic 2011', colors R, mana_value 6, released_at 2010-07-16; Kor Outfitter W, 2, common, Zendikar (/tmp/mtg-cat2/server-process/logs/meta-real-copy.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "2a.cards.library.mixed"
+		}
+	},
+	{
+		"id": "2a.process.metadata.old-names",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR/index holds a generated card_metadata.parquet (114,818 rows, derived from the real file with pyarrow) beside a link to the real card_index.faiss; models/ linked; empty library: scryfall_id renamed id, set_code renamed set, mana_value renamed cmc",
+		"action": "start, then GET /api/search?q=Inferno%20Titan, GET /api/search?q=neo%20172, POST /api/import (Inferno Titan m11 146, Kor Outfitter zen 21), GET /api/library",
+		"inputClass": "valid; older column names",
+		"expected": "loads, and gives the same results as the current names",
+		"source": "app/server/src/metadata.ts header comment (column names from an older Rust-written variant, id and set, are also accepted); docs/phase5-interface.md 'Server' table (accepts scryfall_id/id, set_code/set, mana_value/cmc)",
+		"touches": [
+			"metadata (read)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "starts; search, import and library identical to the real file (mana_value 6 from cmc) (/tmp/mtg-cat2/server-process/logs/meta-old-names.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.process.metadata.cmc",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR/index holds a generated card_metadata.parquet (114,818 rows, derived from the real file with pyarrow) beside a link to the real card_index.faiss; models/ linked; empty library: only mana_value renamed cmc",
+		"action": "start, then GET /api/search?q=Inferno%20Titan, GET /api/search?q=neo%20172, POST /api/import (Inferno Titan m11 146, Kor Outfitter zen 21), GET /api/library",
+		"inputClass": "valid; older mana value column",
+		"expected": "loads; mana_value comes from cmc",
+		"source": "docs/phase5-interface.md 'Server' table (mana_value/cmc)",
+		"touches": [
+			"metadata (read)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "starts; Inferno Titan mana_value 6, Kor Outfitter 2 (/tmp/mtg-cat2/server-process/logs/meta-cmc.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.process.metadata.both-names",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR/index holds a generated card_metadata.parquet (114,818 rows, derived from the real file with pyarrow) beside a link to the real card_index.faiss; models/ linked; empty library: id, set and cmc added beside scryfall_id, set_code and mana_value, holding other values (upper-cased ids and codes, cmc + 100)",
+		"action": "start, then GET /api/search?q=Inferno%20Titan, GET /api/search?q=neo%20172, POST /api/import (Inferno Titan m11 146, Kor Outfitter zen 21), GET /api/library",
+		"inputClass": "both naming conventions at once",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"metadata (read)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "starts; the current names win: lower-case ids and set codes, mana_value 6 (not 106) (/tmp/mtg-cat2/server-process/logs/meta-both-names.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2a.process.metadata.no-artist",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR/index holds a generated card_metadata.parquet (114,818 rows, derived from the real file with pyarrow) beside a link to the real card_index.faiss; models/ linked; empty library: the artist column dropped",
+		"action": "start, then GET /api/search?q=Inferno%20Titan, GET /api/search?q=neo%20172, POST /api/import (Inferno Titan m11 146, Kor Outfitter zen 21), GET /api/library",
+		"inputClass": "valid; an optional column missing",
+		"expected": "loads; artist comes back as null",
+		"source": "app/server/src/metadata.ts header comment (the attribute columns are optional so older files still load; their attributes come back as null) and CardMetadata comments; docs/phase5-interface.md 'Server' table, metadata.ts row",
+		"touches": [
+			"metadata (read)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "starts (1.4-1.9 s); artist null in search results and in the library; the other attributes present (/tmp/mtg-cat2/server-process/logs/meta-no-artist.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.process.metadata.no-type-line",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR/index holds a generated card_metadata.parquet (114,818 rows, derived from the real file with pyarrow) beside a link to the real card_index.faiss; models/ linked; empty library: the type_line column dropped",
+		"action": "start, then GET /api/search?q=Inferno%20Titan, GET /api/search?q=neo%20172, POST /api/import (Inferno Titan m11 146, Kor Outfitter zen 21), GET /api/library",
+		"inputClass": "valid; an optional column missing",
+		"expected": "loads; type_line comes back as null",
+		"source": "app/server/src/metadata.ts header comment (the attribute columns are optional so older files still load; their attributes come back as null) and CardMetadata comments; docs/phase5-interface.md 'Server' table, metadata.ts row",
+		"touches": [
+			"metadata (read)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "starts (1.4-1.9 s); type_line null in the library, the rest present (/tmp/mtg-cat2/server-process/logs/meta-no-type_line.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.process.metadata.no-rarity",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR/index holds a generated card_metadata.parquet (114,818 rows, derived from the real file with pyarrow) beside a link to the real card_index.faiss; models/ linked; empty library: the rarity column dropped",
+		"action": "start, then GET /api/search?q=Inferno%20Titan, GET /api/search?q=neo%20172, POST /api/import (Inferno Titan m11 146, Kor Outfitter zen 21), GET /api/library",
+		"inputClass": "valid; an optional column missing",
+		"expected": "loads; rarity comes back as null",
+		"source": "app/server/src/metadata.ts header comment (the attribute columns are optional so older files still load; their attributes come back as null) and CardMetadata comments; docs/phase5-interface.md 'Server' table, metadata.ts row",
+		"touches": [
+			"metadata (read)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "starts (1.4-1.9 s); rarity null (/tmp/mtg-cat2/server-process/logs/meta-no-rarity.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.process.metadata.no-set-name",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR/index holds a generated card_metadata.parquet (114,818 rows, derived from the real file with pyarrow) beside a link to the real card_index.faiss; models/ linked; empty library: the set_name column dropped",
+		"action": "start, then GET /api/search?q=Inferno%20Titan, GET /api/search?q=neo%20172, POST /api/import (Inferno Titan m11 146, Kor Outfitter zen 21), GET /api/library",
+		"inputClass": "valid; an optional column missing",
+		"expected": "loads; set_name comes back as null",
+		"source": "app/server/src/metadata.ts header comment (the attribute columns are optional so older files still load; their attributes come back as null) and CardMetadata comments; docs/phase5-interface.md 'Server' table, metadata.ts row",
+		"touches": [
+			"metadata (read)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "starts (1.4-1.9 s); set_name null (/tmp/mtg-cat2/server-process/logs/meta-no-set_name.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.process.metadata.no-colors",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR/index holds a generated card_metadata.parquet (114,818 rows, derived from the real file with pyarrow) beside a link to the real card_index.faiss; models/ linked; empty library: the colors column dropped",
+		"action": "start, then GET /api/search?q=Inferno%20Titan, GET /api/search?q=neo%20172, POST /api/import (Inferno Titan m11 146, Kor Outfitter zen 21), GET /api/library",
+		"inputClass": "valid; an optional column missing",
+		"expected": "loads; colors comes back as null",
+		"source": "app/server/src/metadata.ts header comment (the attribute columns are optional so older files still load; their attributes come back as null) and CardMetadata comments; docs/phase5-interface.md 'Server' table, metadata.ts row",
+		"touches": [
+			"metadata (read)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "starts (1.4-1.9 s); colors null (/tmp/mtg-cat2/server-process/logs/meta-no-colors.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.process.metadata.no-mana-value",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR/index holds a generated card_metadata.parquet (114,818 rows, derived from the real file with pyarrow) beside a link to the real card_index.faiss; models/ linked; empty library: the mana_value column dropped",
+		"action": "start, then GET /api/search?q=Inferno%20Titan, GET /api/search?q=neo%20172, POST /api/import (Inferno Titan m11 146, Kor Outfitter zen 21), GET /api/library",
+		"inputClass": "valid; an optional column missing",
+		"expected": "loads; mana_value comes back as null",
+		"source": "app/server/src/metadata.ts header comment (the attribute columns are optional so older files still load; their attributes come back as null) and CardMetadata comments; docs/phase5-interface.md 'Server' table, metadata.ts row",
+		"touches": [
+			"metadata (read)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "starts (1.4-1.9 s); mana_value null (no cmc either) (/tmp/mtg-cat2/server-process/logs/meta-no-mana_value.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.process.metadata.no-released-at",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR/index holds a generated card_metadata.parquet (114,818 rows, derived from the real file with pyarrow) beside a link to the real card_index.faiss; models/ linked; empty library: the released_at column dropped",
+		"action": "start, then GET /api/search?q=Inferno%20Titan, GET /api/search?q=neo%20172, POST /api/import (Inferno Titan m11 146, Kor Outfitter zen 21), GET /api/library",
+		"inputClass": "valid; an optional column missing",
+		"expected": "loads; released_at comes back as null",
+		"source": "app/server/src/metadata.ts header comment (the attribute columns are optional so older files still load; their attributes come back as null) and CardMetadata comments; docs/phase5-interface.md 'Server' table, metadata.ts row",
+		"touches": [
+			"metadata (read)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "starts (1.4-1.9 s); released_at null (/tmp/mtg-cat2/server-process/logs/meta-no-released_at.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.process.metadata.no-lang",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR/index holds a generated card_metadata.parquet (114,818 rows, derived from the real file with pyarrow) beside a link to the real card_index.faiss; models/ linked; empty library: the lang column dropped",
+		"action": "start, then GET /api/search?q=Inferno%20Titan, GET /api/search?q=neo%20172, POST /api/import (Inferno Titan m11 146, Kor Outfitter zen 21), GET /api/library",
+		"inputClass": "valid; an optional column missing",
+		"expected": "loads; the searches, the import and the library answer as with the full file (the language is never sent)",
+		"source": "app/server/src/metadata.ts header comment (the attribute columns are optional so older files still load; their attributes come back as null) and CardMetadata comments; docs/phase5-interface.md 'Server' table, metadata.ts row",
+		"touches": [
+			"metadata (read)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "starts (1.4-1.9 s); no visible difference: in the real index no set + number is held in two languages (the 2,067 non-English rows are in sets with no English row of the same number), so neither the search order nor the import language choice can show it (/tmp/mtg-cat2/server-process/logs/meta-no-lang.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.process.metadata.no-filename",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR/index holds a generated card_metadata.parquet (114,818 rows, derived from the real file with pyarrow) beside a link to the real card_index.faiss; models/ linked; empty library: the filename column dropped",
+		"action": "start, then GET /api/search?q=Inferno%20Titan, GET /api/search?q=neo%20172, POST /api/import (Inferno Titan m11 146, Kor Outfitter zen 21), GET /api/library",
+		"inputClass": "valid; an optional column missing",
+		"expected": "loads; the searches, the import and the library answer as with the full file (the file name is never sent)",
+		"source": "app/server/src/metadata.ts header comment (the attribute columns are optional so older files still load; their attributes come back as null) and CardMetadata comments; docs/phase5-interface.md 'Server' table, metadata.ts row",
+		"touches": [
+			"metadata (read)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "starts (1.4-1.9 s); no visible difference (filename is never returned) (/tmp/mtg-cat2/server-process/logs/meta-no-filename.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.process.metadata.no-optional",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR/index holds a generated card_metadata.parquet (114,818 rows, derived from the real file with pyarrow) beside a link to the real card_index.faiss; models/ linked; empty library: all nine optional columns dropped (artist, type_line, rarity, set_name, colors, mana_value, released_at, lang, filename)",
+		"action": "start, then GET /api/search?q=Inferno%20Titan, GET /api/search?q=neo%20172, POST /api/import (Inferno Titan m11 146, Kor Outfitter zen 21), GET /api/library",
+		"inputClass": "valid; only the four required columns",
+		"expected": "loads; every attribute is null",
+		"source": "app/server/src/metadata.ts header comment (the attribute columns are optional so older files still load; their attributes come back as null) and CardMetadata comments; docs/phase5-interface.md 'Server' table, metadata.ts row",
+		"touches": [
+			"metadata (read)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "starts; search artist null; both library cards with all seven attributes null; import matched both rows (/tmp/mtg-cat2/server-process/logs/meta-no-optional.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.process.metadata.mana-value-text",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR/index holds a generated card_metadata.parquet (114,818 rows, derived from the real file with pyarrow) beside a link to the real card_index.faiss; models/ linked; empty library: mana_value stored as text ('6.0')",
+		"action": "start, then GET /api/search?q=Inferno%20Titan, GET /api/search?q=neo%20172, POST /api/import (Inferno Titan m11 146, Kor Outfitter zen 21), GET /api/library",
+		"inputClass": "a column of another type",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"metadata (read)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "starts; mana_value served as the number 6 (/tmp/mtg-cat2/server-process/logs/meta-mana-string.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2a.process.metadata.missing-scryfall-id",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR/index holds a generated card_metadata.parquet (114,818 rows, derived from the real file with pyarrow) beside a link to the real card_index.faiss; models/ linked; empty library: the scryfall_id column dropped (no id column either)",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated",
+		"inputClass": "a required column missing",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"cards.db (created, schema, unique index, triggers)",
+			"cards.db-wal / -shm",
+			"scans/ (created)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "exit 1 after 1.4-1.5 s; log: 'Data directory', 'Loaded SigLIP2 model', then 'Fatal: Error: card_metadata.parquet is missing a required column (tried scryfall_id, id)' with a stack trace; cards.db, cards.db-wal, cards.db-shm and scans/ were already created (the database is opened before the index, metadata and model are loaded, and is not closed on the way out) (/tmp/mtg-cat2/server-process/logs/meta-no-scryfall_id.log)",
+		"notes": "docs/phase6-validator.md lists this case for layer 2a but states no outcome.",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2a.process.metadata.missing-set-code",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR/index holds a generated card_metadata.parquet (114,818 rows, derived from the real file with pyarrow) beside a link to the real card_index.faiss; models/ linked; empty library: the set_code column dropped (no set column either)",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated",
+		"inputClass": "a required column missing",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"cards.db (created, schema, unique index, triggers)",
+			"cards.db-wal / -shm",
+			"scans/ (created)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "exit 1 after 1.4-1.5 s; log: 'Data directory', 'Loaded SigLIP2 model', then 'Fatal: Error: card_metadata.parquet is missing a required column (tried set_code, set)' with a stack trace; cards.db, cards.db-wal, cards.db-shm and scans/ were already created (the database is opened before the index, metadata and model are loaded, and is not closed on the way out) (/tmp/mtg-cat2/server-process/logs/meta-no-set_code.log)",
+		"notes": "docs/phase6-validator.md lists this case for layer 2a but states no outcome.",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2a.process.metadata.missing-name",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR/index holds a generated card_metadata.parquet (114,818 rows, derived from the real file with pyarrow) beside a link to the real card_index.faiss; models/ linked; empty library: the name column dropped",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated",
+		"inputClass": "a required column missing",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"cards.db (created, schema, unique index, triggers)",
+			"cards.db-wal / -shm",
+			"scans/ (created)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "exit 1 after 1.4-1.5 s; log: 'Data directory', 'Loaded SigLIP2 model', then 'Fatal: Error: card_metadata.parquet is missing a required column (tried name)' with a stack trace; cards.db, cards.db-wal, cards.db-shm and scans/ were already created (the database is opened before the index, metadata and model are loaded, and is not closed on the way out) (/tmp/mtg-cat2/server-process/logs/meta-no-name.log)",
+		"notes": "docs/phase6-validator.md lists this case for layer 2a but states no outcome.",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2a.process.metadata.missing-collector-number",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR/index holds a generated card_metadata.parquet (114,818 rows, derived from the real file with pyarrow) beside a link to the real card_index.faiss; models/ linked; empty library: the collector_number column dropped",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated",
+		"inputClass": "a required column missing",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"cards.db (created, schema, unique index, triggers)",
+			"cards.db-wal / -shm",
+			"scans/ (created)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "exit 1 after 1.4-1.5 s; log: 'Data directory', 'Loaded SigLIP2 model', then 'Fatal: Error: card_metadata.parquet is missing a required column (tried collector_number)' with a stack trace; cards.db, cards.db-wal, cards.db-shm and scans/ were already created (the database is opened before the index, metadata and model are loaded, and is not closed on the way out) (/tmp/mtg-cat2/server-process/logs/meta-no-collector_number.log)",
+		"notes": "docs/phase6-validator.md lists this case for layer 2a but states no outcome.",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2a.process.metadata.fewer-rows",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR/index holds a generated card_metadata.parquet (114,817 rows, derived from the real file with pyarrow) beside a link to the real card_index.faiss; models/ linked; empty library: the last row dropped",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated",
+		"inputClass": "metadata does not match the index",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"cards.db (created, schema, unique index, triggers)",
+			"cards.db-wal / -shm",
+			"scans/ (created)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "exit 1 after 1.7 s; all three 'Loaded …' lines, then 'Fatal: Error: Index has 114818 vectors but metadata has 114817 rows' (from the OnnxCardIdentifier constructor); cards.db, cards.db-wal, cards.db-shm and scans/ were already created (the database is opened before the index, metadata and model are loaded, and is not closed on the way out) (/tmp/mtg-cat2/server-process/logs/meta-fewer.log)",
+		"notes": "metadata.ts says row i describes vector i, which makes a mismatch invalid, but not what the server must do about it.",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "A metadata file that does not match the index."
+		}
+	},
+	{
+		"id": "2a.process.metadata.more-rows",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR/index holds a generated card_metadata.parquet (114,819 rows, derived from the real file with pyarrow) beside a link to the real card_index.faiss; models/ linked; empty library: the last row repeated",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated",
+		"inputClass": "metadata does not match the index",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"cards.db (created, schema, unique index, triggers)",
+			"cards.db-wal / -shm",
+			"scans/ (created)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "exit 1 after 1.8 s; 'Fatal: Error: Index has 114818 vectors but metadata has 114819 rows'; cards.db, cards.db-wal, cards.db-shm and scans/ were already created (the database is opened before the index, metadata and model are loaded, and is not closed on the way out) (/tmp/mtg-cat2/server-process/logs/meta-more.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "A metadata file that does not match the index."
+		}
+	},
+	{
+		"id": "2a.process.metadata.no-rows",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR/index holds a generated card_metadata.parquet (no rows, derived from the real file with pyarrow) beside a link to the real card_index.faiss; models/ linked; empty library: the schema only",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated",
+		"inputClass": "metadata does not match the index",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"cards.db (created, schema, unique index, triggers)",
+			"cards.db-wal / -shm",
+			"scans/ (created)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "exit 1 after 1.2 s; 'Fatal: Error: Index has 114818 vectors but metadata has 0 rows'; cards.db, cards.db-wal, cards.db-shm and scans/ were already created (the database is opened before the index, metadata and model are loaded, and is not closed on the way out) (/tmp/mtg-cat2/server-process/logs/meta-empty.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2a.process.env.data-dir-unset",
+		"layer": "2a",
+		"area": "process",
+		"state": "a copy of app/server/src, app/shared and the package files in /tmp/mtg-cat2/server-process/copy/app (node_modules and dist linked), with copy/data holding the index and model links",
+		"action": "node <copy>/app/server/src/index.ts with DATA_DIR, WEB_DIST and HOST unset, PORT=3213",
+		"inputClass": "default",
+		"expected": "the data directory is the checkout's data/; the frontend is the checkout's app/dist; binds 0.0.0.0",
+		"source": "README.md 'Configuration' (DATA_DIR default data/ in the repository, WEB_DIST default app/dist, HOST 0.0.0.0); app/server/src/config.ts comment",
+		"touches": [
+			"cards.db (created, schema, unique index, triggers)",
+			"cards.db-wal / -shm",
+			"scans/ (created)"
+		],
+		"failures": [
+			"data directory cannot be written",
+			"database file unreadable or not a database",
+			"listening fails"
+		],
+		"viewports": null,
+		"observed": "'Data directory: /tmp/mtg-cat2/server-process/copy/data'; cards.db and scans/ created there; 'Listening on http://0.0.0.0:3213'; GET / 200 text/html (/tmp/mtg-cat2/server-process/logs/env-datadir-unset.log)",
+		"notes": "Run on a copy of the source so that the default does not open the repository's own data/cards.db, which the brief forbids; the copy is byte-identical (diff -r).",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/config.test.ts",
+			"title": "loadConfig defaults: the repository data directory, app/dist, 0.0.0.0:3000"
+		}
+	},
+	{
+		"id": "2a.process.env.data-dir-empty",
+		"layer": "2a",
+		"area": "process",
+		"state": "started from app/",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated with DATA_DIR= (empty)",
+		"inputClass": "empty",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "'Data directory: <repository>/app' (the working directory), then the four-file 'Missing required files' list, exit 2; nothing written in app/ (the file check comes before any write) (/tmp/mtg-cat2/server-process/logs/env-datadir-empty.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "An environment variable set wrong."
+		}
+	},
+	{
+		"id": "2a.process.env.data-dir-relative",
+		"layer": "2a",
+		"area": "process",
+		"state": "started from app/",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated with DATA_DIR=../../../../../../tmp/mtg-cat2/data-server-process",
+		"inputClass": "relative path",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"cards.db (created, schema, unique index, triggers)",
+			"cards.db-wal / -shm",
+			"scans/ (created)"
+		],
+		"failures": [
+			"data directory cannot be written",
+			"database file unreadable or not a database",
+			"listening fails"
+		],
+		"viewports": null,
+		"observed": "resolved against the working directory: 'Data directory: /tmp/mtg-cat2/data-server-process'; starts (/tmp/mtg-cat2/server-process/logs/env-datadir-relative.log)",
+		"notes": "The Makefile makes DATA_DIR absolute because commands run inside app/; started by hand, a relative DATA_DIR depends on where node was started.",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "An environment variable."
+		}
+	},
+	{
+		"id": "2a.process.env.data-dir-missing",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR names a directory that does not exist",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated",
+		"inputClass": "nonexistent path",
+		"expected": "refuses to start with 'Missing required files' and the list",
+		"source": "README.md 'Configuration' (refuses to start, with a list of what is missing) and 'Troubleshooting' (exits with \"Missing required files\"); docs/phase5-interface.md Validation 8 (exits with a clear message); docs/phase6-validator.md section 2 (a missing index or model file: the server does not start)",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "exit 2 with the four-file list; the directory is not created (/tmp/mtg-cat2/server-process/logs/env-datadir-none.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.process.env.data-dir-file",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR names a regular file (as the data bundle's .tar.gz would be if given in place of the folder it unpacks into)",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated",
+		"inputClass": "not a directory",
+		"expected": "refuses to start with 'Missing required files' and the list",
+		"source": "README.md 'Configuration' (refuses to start, with a list of what is missing) and 'Troubleshooting' (exits with \"Missing required files\"); docs/phase5-interface.md Validation 8 (exits with a clear message); docs/phase6-validator.md section 2 (a missing index or model file: the server does not start)",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "exit 2 with the four-file list under <file>/index/… (/tmp/mtg-cat2/server-process/logs/env-datadir-file.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.process.env.port-unset",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR holds the four required files (index/ and models/ linked to the real ones); inside a private network namespace (unshare -rn) so that port 3000 is free and nobody else's",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated without PORT",
+		"inputClass": "default",
+		"expected": "listens on port 3000",
+		"source": "README.md 'Configuration' (PORT default 3000); docs/phase5-interface.md 'Server environment'",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "'Listening on http://0.0.0.0:3000'; health answers on 3000 (/tmp/mtg-cat2/server-process/logs/port-netns.txt)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/config.test.ts",
+			"title": "loadConfig defaults: the repository data directory, app/dist, 0.0.0.0:3000"
+		}
+	},
+	{
+		"id": "2a.process.env.port-set",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR holds the four required files (index/ and models/ linked to the real ones)",
+		"action": "start with PORT set (the harness gives a port of its range); GET /api/health at 127.0.0.1 on the port read from the process's environment",
+		"inputClass": "valid",
+		"expected": "listens on that port",
+		"source": "README.md 'Configuration' (PORT: listening port)",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "'Listening on http://0.0.0.0:3203' (/tmp/mtg-cat2/server-process/logs/complete-fresh.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.process.env.port-empty",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR holds the four required files (index/ and models/ linked to the real ones); private network namespace",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated with PORT= (empty)",
+		"inputClass": "empty",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "listens on 3000 (/tmp/mtg-cat2/server-process/logs/port-netns.txt)",
+		"notes": "app/server/test/config.test.ts pins the fallback for empty, non-numeric, zero and negative values; no document states it.",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "An environment variable set wrong."
+		}
+	},
+	{
+		"id": "2a.process.env.port-not-a-number",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR holds the four required files (index/ and models/ linked to the real ones); private network namespace",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated with PORT=abc, and with PORT=0x10",
+		"inputClass": "not a number",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "both listen on 3000 (/tmp/mtg-cat2/server-process/logs/port-netns.txt)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "An environment variable set wrong."
+		}
+	},
+	{
+		"id": "2a.process.env.port-zero",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR holds the four required files (index/ and models/ linked to the real ones); private network namespace",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated with PORT=0",
+		"inputClass": "zero",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "listens on 3000, not on a port chosen by the system (/tmp/mtg-cat2/server-process/logs/port-netns.txt)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "An environment variable set wrong."
+		}
+	},
+	{
+		"id": "2a.process.env.port-negative",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR holds the four required files (index/ and models/ linked to the real ones); private network namespace",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated with PORT=-5",
+		"inputClass": "negative",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "listens on 3000 (/tmp/mtg-cat2/server-process/logs/port-netns.txt)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "An environment variable set wrong."
+		}
+	},
+	{
+		"id": "2a.process.env.port-leading-number",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR holds the four required files (index/ and models/ linked to the real ones); private network namespace",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated with PORT=3203abc, ' 3203', 3.9, 1e3",
+		"inputClass": "text that starts with a number",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "3203abc -> 3203, ' 3203' -> 3203, 3.9 -> port 3, 1e3 -> port 1 (parseInt reads the leading digits) (/tmp/mtg-cat2/server-process/logs/port-netns.txt)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "An environment variable set wrong."
+		}
+	},
+	{
+		"id": "2a.process.env.port-privileged",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR holds the four required files (index/ and models/ linked to the real ones); ordinary user, net.ipv4.ip_unprivileged_port_start = 1024",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated with PORT=1e3 (read as port 1)",
+		"inputClass": "a port the user may not bind",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"cards.db (created, schema, unique index, triggers)",
+			"cards.db-wal / -shm",
+			"scans/ (created)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "'Ready: …' then an unhandled 'error' event: 'Error: listen EACCES: permission denied 0.0.0.0:1', exit 1 (/tmp/mtg-cat2/server-process/logs/env-port-1e3-outside.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "An environment variable naming a port the user may not bind."
+		}
+	},
+	{
+		"id": "2a.process.env.port-out-of-range",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR holds the four required files (index/ and models/ linked to the real ones)",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated with PORT=99999 (and PORT=65535 in the namespace)",
+		"inputClass": "above 65535",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"cards.db (created, schema, unique index, triggers)",
+			"cards.db-wal / -shm",
+			"scans/ (created)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "99999: after 'Ready', 'Fatal: RangeError [ERR_SOCKET_BAD_PORT]: options.port should be >= 0 and < 65536. Received type number (99999).', exit 1; 65535 listens (/tmp/mtg-cat2/server-process/logs/env-port-99999.log, /tmp/mtg-cat2/server-process/logs/port-netns.txt)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "An environment variable set wrong."
+		}
+	},
+	{
+		"id": "2a.process.env.port-in-use",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR holds the four required files (index/ and models/ linked to the real ones); another process of mine already listens on 0.0.0.0:3203",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated with PORT=3203 (HOST 0.0.0.0, and again with HOST 127.0.0.1)",
+		"inputClass": "port already in use",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"cards.db (created, schema, unique index, triggers)",
+			"cards.db-wal / -shm",
+			"scans/ (created)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "'Ready: 114818 printings indexed, 0 cards in library', then 'node:events … Unhandled 'error' event … Error: listen EADDRINUSE: address already in use 0.0.0.0:3203' and the Node version line, exit 1; the same for 127.0.0.1:3203; the running server keeps answering; the new process had already opened its database (cards.db-wal/-shm left) (/tmp/mtg-cat2/server-process/logs/env-port-inuse.log, /tmp/mtg-cat2/server-process/logs/env-port-inuse-local.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "A port in use."
+		}
+	},
+	{
+		"id": "2a.process.env.host-unset",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR holds the four required files (index/ and models/ linked to the real ones)",
+		"action": "start without HOST; GET /api/health at 127.0.0.1 and at the machine's LAN address",
+		"inputClass": "default",
+		"expected": "binds 0.0.0.0, so the LAN address reaches it",
+		"source": "README.md 'Configuration' (HOST default 0.0.0.0) and 'Run natively' (make start binds to all interfaces)",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "'Listening on http://0.0.0.0:3213'; 127.0.0.1 200, <lan-address> 200, [::1] refused (/tmp/mtg-cat2/server-process/logs/env-host-unset.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.process.env.host-loopback",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR holds the four required files (index/ and models/ linked to the real ones)",
+		"action": "start with HOST=127.0.0.1; GET /api/health at 127.0.0.1 and at the machine's LAN address",
+		"inputClass": "valid; local only",
+		"expected": "only the machine itself can reach it",
+		"source": "README.md 'Configuration' (use 127.0.0.1 to keep it local)",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "'Listening on http://127.0.0.1:3213'; 127.0.0.1 200; <lan-address> and [::1] refused (/tmp/mtg-cat2/server-process/logs/env-host-x127_0_0_1.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.process.env.host-empty",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR holds the four required files (index/ and models/ linked to the real ones)",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated with HOST= (empty)",
+		"inputClass": "empty",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "binds every IPv4 and IPv6 address; the log line reads 'Listening on http://:::3213'; all three addresses answer (/tmp/mtg-cat2/server-process/logs/env-host-x.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "An environment variable set wrong."
+		}
+	},
+	{
+		"id": "2a.process.env.host-localhost",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR holds the four required files (index/ and models/ linked to the real ones)",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated with HOST=localhost",
+		"inputClass": "a name",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "binds [::1] only ('Listening on http://::1:3213'); 127.0.0.1 and the LAN address are refused (/tmp/mtg-cat2/server-process/logs/env-host-xlocalhost.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "An environment variable."
+		}
+	},
+	{
+		"id": "2a.process.env.host-ipv6-any",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR holds the four required files (index/ and models/ linked to the real ones)",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated with HOST=::",
+		"inputClass": "IPv6 wildcard",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "dual stack, all three addresses answer; log 'Listening on http://:::3213' (not a valid URL) (/tmp/mtg-cat2/server-process/logs/env-host-x__.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "An environment variable."
+		}
+	},
+	{
+		"id": "2a.process.env.host-ipv6-loopback",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR holds the four required files (index/ and models/ linked to the real ones)",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated with HOST=::1",
+		"inputClass": "IPv6 loopback",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "only [::1] answers; log 'Listening on http://::1:3213' (no brackets) (/tmp/mtg-cat2/server-process/logs/env-host-x__1.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "An environment variable."
+		}
+	},
+	{
+		"id": "2a.process.env.host-unresolvable",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR holds the four required files (index/ and models/ linked to the real ones)",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated with HOST=no-such-host.invalid",
+		"inputClass": "a name that does not resolve",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"cards.db (created, schema, unique index, triggers)",
+			"cards.db-wal / -shm",
+			"scans/ (created)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "'Ready: …', then an unhandled 'error' event 'getaddrinfo ENOTFOUND no-such-host.invalid', exit 1 after 2.0 s (/tmp/mtg-cat2/server-process/logs/env-host-xno_such_host_invalid.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "An environment variable set wrong."
+		}
+	},
+	{
+		"id": "2a.process.env.host-not-local",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR holds the four required files (index/ and models/ linked to the real ones)",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated with HOST=10.255.255.1",
+		"inputClass": "an address this machine does not have",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"cards.db (created, schema, unique index, triggers)",
+			"cards.db-wal / -shm",
+			"scans/ (created)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "'Ready: …', then unhandled 'listen EADDRNOTAVAIL: address not available 10.255.255.1:3213', exit 1 (/tmp/mtg-cat2/server-process/logs/env-host-x10_255_255_1.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "An environment variable set wrong."
+		}
+	},
+	{
+		"id": "2a.process.env.web-dist-unset",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR holds the four required files (index/ and models/ linked to the real ones)",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated without WEB_DIST; GET /, /index.html, /some/view, /models/card-detector.onnx",
+		"inputClass": "default",
+		"expected": "serves the built frontend from app/dist alongside the API",
+		"source": "README.md 'Configuration' (WEB_DIST default app/dist); docs/phase5-interface.md REST API (GET /* serves the SPA)",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "GET / 200 text/html, /index.html 200, /some/view 200 with the app shell, the detector 200 (10,038,139 bytes); successful static requests are not logged (/tmp/mtg-cat2/server-process/logs/env-webdist-xUNSET.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/config.test.ts",
+			"title": "loadConfig defaults: the repository data directory, app/dist, 0.0.0.0:3000"
+		}
+	},
+	{
+		"id": "2a.process.env.web-dist-empty",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR holds the four required files (index/ and models/ linked to the real ones)",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated with WEB_DIST= (empty); the same requests",
+		"inputClass": "API-only mode",
+		"expected": "API only: the frontend is not served, the API is",
+		"source": "README.md 'Configuration' (set to empty for API-only mode); docs/phase5-interface.md 'Server environment' (empty string = API only)",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "log 'Listening on http://0.0.0.0:3213 (API only)'; GET /, /index.html, /some/view 404 text/plain 'Not Found' (not the JSON error shape; each logged); /api/health 200; /models/card-detector.onnx 200 (/tmp/mtg-cat2/server-process/logs/env-webdist-x.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "2a.static.api-only.pages"
+		}
+	},
+	{
+		"id": "2a.process.env.web-dist-missing",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR holds the four required files (index/ and models/ linked to the real ones)",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated with WEB_DIST=/tmp/mtg-cat2/server-process/no-such-dist",
+		"inputClass": "nonexistent directory",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "exit 2 after 0.3 s: 'Frontend build not found at /tmp/mtg-cat2/server-process/no-such-dist. Run \"pnpm build\" or set WEB_DIST= for API-only mode.'; checked before the database is opened, so nothing is written (/tmp/mtg-cat2/server-process/logs/env-webdist-x_tmp_mtg_cat2_server_process_no_such_dist.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "An environment variable naming a build that is missing."
+		}
+	},
+	{
+		"id": "2a.process.env.web-dist-no-index",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR holds the four required files (index/ and models/ linked to the real ones)",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated with WEB_DIST pointing at an empty directory",
+		"inputClass": "directory without index.html",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "exit 2 with the same 'Frontend build not found at …' message (/tmp/mtg-cat2/server-process/logs/env-webdist-x_tmp_mtg_cat2_server_process_empty_dist.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "An environment variable naming a build that is missing."
+		}
+	},
+	{
+		"id": "2a.process.env.web-dist-file",
+		"layer": "2a",
+		"area": "process",
+		"state": "DATA_DIR holds the four required files (index/ and models/ linked to the real ones)",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated with WEB_DIST pointing at a regular file",
+		"inputClass": "not a directory",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "exit 2 with the same message (/tmp/mtg-cat2/server-process/logs/env-webdist-x_tmp_mtg_cat2_server_process_a_file.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "An environment variable set wrong."
+		}
+	},
+	{
+		"id": "2a.process.env.web-dist-relative",
+		"layer": "2a",
+		"area": "process",
+		"state": "started from app/",
+		"action": "node server/src/index.ts from app/, clean environment with DATA_DIR, PORT, HOST as stated with WEB_DIST=dist",
+		"inputClass": "relative path",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "resolved against the working directory (app/dist); the frontend is served as with the default (/tmp/mtg-cat2/server-process/logs/env-webdist-xdist.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "An environment variable."
+		}
+	},
+	{
+		"id": "2a.process.run.request-log",
+		"layer": "2a",
+		"area": "process",
+		"state": "running, empty library",
+		"action": "the requests the app sends, each method and path once: POST /api/cards (a scan of m11 146, card log-titan), PUT /api/cards/log-titan {\"count_change\":1}, PUT /api/cards/no-such-card {\"count_change\":1} (refused), GET /api/search?q=inferno titan, POST /api/identify with bytes that are not an image (refused), DELETE /api/cards/log-titan",
+		"inputClass": "valid and invalid requests",
+		"expected": "one log line per API request",
+		"source": "README.md 'Configuration' (it logs one line per API request)",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "one line per /api request, 'METHOD /path status N.Nms' (no timestamp, unlike the start-up lines); non-API requests are logged only when they fail (GET / 404 in API-only mode, /scans/folder.jpg 404); an import adds 'import: N rows, N added, N updated, N unmatched'; a 500 adds '<METHOD> <path> failed:' and a stack trace; an identify 400 adds nothing (/tmp/mtg-cat2/server-process/logs/complete-fresh.log, /tmp/mtg-cat2/server-process/logs/env-webdist-x.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.process.run.before-listening",
+		"layer": "2a",
+		"area": "process",
+		"state": "the process was just launched",
+		"action": "GET /api/health every 50 ms from the launch",
+		"inputClass": "request before the server listens",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "38 attempts refused (ECONNREFUSED), the first answer 200 2.05 s after launch, right after 'Listening' (/tmp/mtg-cat2/server-process/logs/prelisten.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Requests sent while the server is still starting (the server is not yet reachable)."
+		}
+	},
+	{
+		"id": "2a.process.run.second-process",
+		"layer": "2a",
+		"area": "process",
+		"state": "one server on DATA_DIR /tmp/mtg-cat2/data-server-process (3203)",
+		"action": "start a second process on the same DATA_DIR at 3213; add a scan through 3213; read both; delete through 3203",
+		"inputClass": "two processes, one data directory",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"card rows (shared)",
+			"photo files (shared)",
+			"each process's own record of which cards have a photo"
+		],
+		"failures": [
+			"both write at once"
+		],
+		"viewports": null,
+		"observed": "both start; a card added through 3213 is listed by both, has_photo true on 3213 and false on 3203 although 3203 serves the photo (200, same checksum); deleted through 3203, the photo file goes and 3213 lists nothing (/tmp/mtg-cat2/server-process/logs/second-process.log)",
+		"notes": "docs/phase5-interface.md 'Container' assumes one process; nothing stops a second.",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Right as left. A second server on the same data directory is a mistake in starting the server; it is not among the examples the cut lists in brackets, so \"no ruling\" serves as well. Either way nothing is to be done."
+		}
+	},
+	{
+		"id": "2a.process.run.photo-removed-while-running",
+		"layer": "2a",
+		"area": "process",
+		"state": "running; card r-titan has a photo",
+		"action": "rm DATA_DIR/scans/r-titan.jpg from outside, then GET /api/library and GET /scans/r-titan.jpg",
+		"inputClass": "data directory changed behind the server",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"photo file"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "has_photo stays true while /scans/r-titan.jpg answers 404, until the next start (/tmp/mtg-cat2/server-process/logs/rs-2.log)",
+		"notes": "api.ts defines has_photo as whether a photo exists; images.ts says the set is read once at startup and kept current only by the server's own writes. The two disagree for this case.",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "The expectation is 'unspecified', and against has_photo's wording the app is arguably wrong, so either way the owner's Methodology rule leaves it listed and untested."
+		}
+	},
+	{
+		"id": "2a.process.run.files-removed-under-server",
+		"layer": "2a",
+		"area": "process",
+		"state": "a server running on DATA_DIR; cards.db* and scans/ deleted from outside (happened by accident in this mapping), and a second start on the same port failed after re-creating an empty cards.db and scans/",
+		"action": "POST /api/cards twice to the running server",
+		"inputClass": "data directory changed behind the server",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"card rows",
+			"photo files"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "both 201; the rows went into the deleted database file the process still held, the photos into the new scans/; after the stop, cards.db has no rows and scans/ holds the two photos with no card (/tmp/mtg-cat2/server-process/logs/stop-keepalive.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2a.process.restart.after-sigterm",
+		"layer": "2a",
+		"area": "process",
+		"state": "library built through the running server: r-titan scanned (photo), scanned again as r-titan-2 (folded: count 2), import of Kor Outfitter foil ×3 and Wings of Aesthir ×1 with Last Modified dates, Wings count set to 4",
+		"action": "SIGTERM, then start again on the same DATA_DIR; GET /api/library and every /scans/<id>.jpg",
+		"inputClass": "clean restart",
+		"expected": "everything comes back: cards, counts, added dates, photos",
+		"source": "README.md 'Keeping it running' (the data directory is the whole state; cards.db and scans/ are the irreplaceable parts)",
+		"touches": [
+			"cards.db (closed, reopened)",
+			"photo files"
+		],
+		"failures": [
+			"the database is not closed cleanly"
+		],
+		"viewports": null,
+		"observed": "exit 0; -wal/-shm gone; after the restart the library is identical line for line: ids, counts (2, 3, 4), created_at (scan time, 2024-05-05T10:00, 2023-01-01T09:00), updated_at, has_photo and the photo checksum (/tmp/mtg-cat2/server-process/logs/rs-before.txt vs /tmp/mtg-cat2/server-process/logs/rs-after-term.txt)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "2a.cards.scans.after-restart"
+		}
+	},
+	{
+		"id": "2a.process.restart.after-sigkill",
+		"layer": "2a",
+		"area": "process",
+		"state": "running on that library",
+		"action": "PUT the Kor Outfitter count to 7 (200), SIGKILL at once, start again",
+		"inputClass": "crash right after a write",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"cards.db",
+			"cards.db-wal / -shm"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "exit 137, cards.db-wal and -shm left; the next start recovers them and Kor Outfitter has count 7 and the new updated_at (/tmp/mtg-cat2/server-process/logs/rs-3.log, /tmp/mtg-cat2/server-process/logs/rs-after-kill.txt)",
+		"notes": "The README lists the -wal and -shm files in the backup; nothing states that an answered write survives a crash.",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "A kill signal right after a write."
+		}
+	},
+	{
+		"id": "2a.process.restart.photo-removed",
+		"layer": "2a",
+		"area": "process",
+		"state": "the server stopped; r-titan's photo had been removed (while running, see run.photo-removed-while-running)",
+		"action": "start; GET /api/library",
+		"inputClass": "photo gone",
+		"expected": "has_photo false for that card",
+		"source": "app/shared/api.ts CardEntry.has_photo (whether a scan photo exists at /scans/{card_id}.jpg); app/server/src/images.ts comment (the set is read at startup)",
+		"touches": [
+			"photo files (read)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "r-titan has_photo false, /scans/r-titan.jpg 404; the row is unchanged (/tmp/mtg-cat2/server-process/logs/rs-after-kill.txt)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/app.test.ts",
+			"title": "after a start, has_photo is read from the photo folder: a photo put there by hand is the card's, one taken away is not"
+		}
+	},
+	{
+		"id": "2a.process.restart.photo-added",
+		"layer": "2a",
+		"area": "process",
+		"state": "the server stopped; a JPEG copied into scans/<Wings card id>.jpg for the imported Wings of Aesthir, which had none",
+		"action": "start; GET /api/library",
+		"inputClass": "photo put in place by hand",
+		"expected": "has_photo true for that card",
+		"source": "app/shared/api.ts CardEntry.has_photo; app/server/src/images.ts comment",
+		"touches": [
+			"photo files (read)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "Wings has_photo true and /scans/<id>.jpg serves the copied file (md5 53df5caf46f6) (/tmp/mtg-cat2/server-process/logs/rs-after-kill.txt)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/app.test.ts",
+			"title": "after a start, has_photo is read from the photo folder: a photo put there by hand is the card's, one taken away is not"
+		}
+	},
+	{
+		"id": "2a.process.restart.printing-gone",
+		"layer": "2a",
+		"area": "process",
+		"state": "the library holds r-titan (Inferno Titan m11 146, x2: scanned twice), made on the real index; index/ then linked to an index generated from the real one holding zen 21 and neo 172 only (a refresh that dropped m11 146)",
+		"action": "start; GET /api/cards/r-titan; PUT {\"count_change\":1}; POST /api/cards for m11 146 under a new card id; stop; index/ linked back to the real index; start; GET /api/cards/r-titan; POST /api/cards for m11 146 again",
+		"inputClass": "index refreshed without a printing the library holds",
+		"expected": "the card is still served, with every printing attribute null; it cannot be added again until the index holds it; it keeps working otherwise",
+		"source": "app/shared/api.ts CardEntry (all null when the index no longer holds the printing); README.md 'Keeping it running', New sets (the library keeps working with an older index; cards from a set it does not know cannot be added); docs/phase5-interface.md 'Printing attributes are never stored twice'",
+		"touches": [
+			"metadata (read)",
+			"card row (count)"
+		],
+		"failures": [
+			"row cannot be written"
+		],
+		"viewports": null,
+		"observed": "starts; r-titan served with all seven attributes null; PUT count 200; a new scan of f1e4a028-… 400 'Unknown printing f1e4a028-…'; full export row with empty set_name/rarity/artist/colors/mana_value, Moxfield export row 'Inferno Titan','m11',…,'146'; the search for m11 146 lists only the made-up id; back on the real metadata the attributes return and count 3 is kept (/tmp/mtg-cat2/server-process/logs/rs-4.log, /tmp/mtg-cat2/server-process/logs/rs-5.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.process.stop.sigterm-idle",
+		"layer": "2a",
+		"area": "process",
+		"state": "running, no request in flight",
+		"action": "SIGTERM",
+		"inputClass": "signal, idle",
+		"expected": "the process shuts down gracefully (no exit code is stated)",
+		"source": "docs/phase5-interface.md Checklist, Server: 'Fail-fast startup; graceful shutdown'",
+		"touches": [
+			"cards.db (closed, WAL checkpointed)"
+		],
+		"failures": [
+			"a connection keeps the process past the 3 s limit"
+		],
+		"viewports": null,
+		"observed": "log '[time] SIGTERM received, shutting down'; exit 0 after 0.1-0.2 s; cards.db-wal and -shm removed (every SIGTERM stop in /tmp/mtg-cat2/server-process/logs, e.g. complete-fresh.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.process.stop.sigint-idle",
+		"layer": "2a",
+		"area": "process",
+		"state": "running, no request in flight",
+		"action": "SIGINT (Ctrl-C)",
+		"inputClass": "signal, idle",
+		"expected": "the process shuts down gracefully",
+		"source": "docs/phase5-interface.md Checklist, Server: 'Fail-fast startup; graceful shutdown'",
+		"touches": [
+			"cards.db (closed)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "log 'SIGINT received, shutting down'; exit 0; a new connection 150 ms later refused; -wal/-shm removed (/tmp/mtg-cat2/server-process/logs/stop-sigint-idle.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.process.stop.sigterm-in-flight",
+		"layer": "2a",
+		"area": "process",
+		"state": "running, empty library; an identify of empty.jpg in flight: the server has answered 100 Continue to its head (Expect: 100-continue) and half of the photo is sent",
+		"action": "SIGTERM; once the server has logged it, the rest of the photo",
+		"inputClass": "signal, requests in flight, finishing within 3 s",
+		"expected": "the process shuts down gracefully",
+		"source": "docs/phase5-interface.md Checklist, Server: 'Fail-fast startup; graceful shutdown'",
+		"touches": [
+			"cards.db (closed)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "the 'SIGTERM received' line is written only after the first pass ends (0.46 s; the encoder blocks the event loop); all three answer 200 (0.46, 1.00, 1.44 s); exit 0; -wal/-shm removed (/tmp/mtg-cat2/server-process/logs/stop-term-3.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.process.stop.sigint-in-flight",
+		"layer": "2a",
+		"area": "process",
+		"state": "running, empty library; an identify of empty.jpg in flight: the server has answered 100 Continue to its head (Expect: 100-continue) and half of the photo is sent",
+		"action": "SIGINT (Ctrl-C); once the server has logged it, the rest of the photo",
+		"inputClass": "signal, requests in flight",
+		"expected": "the process shuts down gracefully",
+		"source": "docs/phase5-interface.md Checklist, Server: 'Fail-fast startup; graceful shutdown'",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "as SIGTERM: all three 200, exit 0 (/tmp/mtg-cat2/server-process/logs/stop-int-3.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.process.stop.sigterm-long-queue",
+		"layer": "2a",
+		"area": "process",
+		"state": "running, 12 identifies of empty.jpg sent at once (about 3 s of work, two at a time)",
+		"action": "SIGTERM 0.3 s after they were sent",
+		"inputClass": "signal, more work in flight than the 3 s limit allows",
+		"expected": "the requests in flight are answered; at the 3 s limit the scan workers are told to end and waited for: the scan in each worker's hand is worked to its end and answered (200), the scans still waiting for a worker are refused, 503 {\"error\": \"The server is stopping\"}; then the connections still open are closed, the database closed (-wal and -shm removed), and the process exits with code 0",
+		"source": "docs/phase5-interface.md, Server environment (a scan still waiting gets 503 'The server is stopping'); docs/phase6-validator.md, Open decisions, entry 38",
+		"touches": [
+			"cards.db (closed)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "4 tries: 10 of the 12 answered 200, the two in the workers' hands at the limit among them (3.7 to 4.0 s after they were sent), the 2 still waiting refused 503 \"The server is stopping\" at 3.4 to 3.8 s; no connection reset; exit 0 3.63 to 4.00 s after the signal; cards.db-wal gone (/tmp/mtg-cat3/worker/r2probe/r3batch.log, runs/new3-queue12-*)",
+		"notes": "Out of a person's reach since Phase 6, decision 30: two devices send at most two identifies at once, never twelve. Observed before decision 38, one scan at a time on the server's own thread: 6 answered 200 (0.56-3.70 s), the other 6 ECONNRESET together at 3.94 s, exit 0, cards.db-wal and -shm left (/tmp/mtg-cat2/server-process/logs/stop-term-12.log).",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "A signal while more scans wait than two devices send. The order of the stop at the limit is the unit test server/test/shutdown.test.ts's."
+		}
+	},
+	{
+		"id": "2a.process.stop.sigterm-twice",
+		"layer": "2a",
+		"area": "process",
+		"state": "running, 6 identifies in flight",
+		"action": "SIGTERM, and a second SIGTERM 0.5 s later",
+		"inputClass": "repeated signal",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "the second SIGTERM kills at once: exit 143, 5 requests ECONNRESET, one 200 before it; -wal/-shm left (/tmp/mtg-cat2/server-process/logs/stop-term-term.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [
+			{
+				"field": "repeats",
+				"decision": "yes",
+				"reason": "With the map's timing (6 identifies of empty.jpg, SIGTERM 0.3 s and 0.8 s after) 14 of 15 runs did what the map says: killed by SIGTERM (exit 143) at the second signal, 1 or 2 requests answered and the rest ECONNRESET, -wal/-shm left. The 15th exited 0 with all 6 answered, which is what B saw 3 times of 3 on the busy machine. Over 67 runs at seven timings one rule had no exception: the second SIGTERM kills if and only if the server had logged 'SIGTERM received' before it was sent (index.ts:95-96 is a process.once; the handler runs only between encoder passes). Sent after that line: killed 16 of 16. Sent 0.1 s after the first: exit 0 in 9 of 10, because both arrive during one pass and count as one. So the map's outcome is the rule on a quiet machine and the route stands, but a test must wait for the log line, not for 0.5 s."
+			}
+		],
+		"test": {
+			"plan": "left",
+			"why": "A repeated signal."
+		}
+	},
+	{
+		"id": "2a.process.stop.sigint-twice",
+		"layer": "2a",
+		"area": "process",
+		"state": "running, 6 identifies in flight",
+		"action": "SIGINT, and a second SIGINT 0.5 s later",
+		"inputClass": "repeated signal (Ctrl-C twice)",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "exit 130 at once on the second; 5 ECONNRESET (/tmp/mtg-cat2/server-process/logs/stop-int-int.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "A repeated signal (Ctrl-C twice)."
+		}
+	},
+	{
+		"id": "2a.process.stop.sigterm-then-sigint",
+		"layer": "2a",
+		"area": "process",
+		"state": "running, 6 identifies in flight",
+		"action": "SIGTERM, then SIGINT 0.5 s later",
+		"inputClass": "two different signals",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "both lines logged ('SIGTERM received …', 'SIGINT received …'); the second changes nothing: all 6 answer 200 (up to 2.85 s), exit 0, -wal/-shm removed (/tmp/mtg-cat2/server-process/logs/stop-term-int.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Two signals."
+		}
+	},
+	{
+		"id": "2a.process.stop.sighup",
+		"layer": "2a",
+		"area": "process",
+		"state": "running, 3 identifies in flight",
+		"action": "SIGHUP (the terminal that ran make start is closed)",
+		"inputClass": "signal not handled",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "killed at once, exit 129, no log line, the 3 requests ECONNRESET, -wal/-shm left (/tmp/mtg-cat2/server-process/logs/stop-hup.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "A closed terminal."
+		}
+	},
+	{
+		"id": "2a.process.stop.sigkill",
+		"layer": "2a",
+		"area": "process",
+		"state": "running, 3 identifies in flight",
+		"action": "SIGKILL",
+		"inputClass": "kill",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "exit 137, requests ECONNRESET, new connections refused, -wal/-shm left; data recovered on the next start (see restart.after-sigkill) (/tmp/mtg-cat2/server-process/logs/stop-kill.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "A kill signal."
+		}
+	},
+	{
+		"id": "2a.process.stop.during-start",
+		"layer": "2a",
+		"area": "process",
+		"state": "launched 0.8 s earlier, still loading the index and model (fresh data directory)",
+		"action": "SIGTERM",
+		"inputClass": "signal before the handlers are installed",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"cards.db (created, schema, unique index, triggers)",
+			"cards.db-wal / -shm",
+			"scans/ (created)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "exit 143; only the 'Data directory' line; cards.db, -wal, -shm and scans/ already created (/tmp/mtg-cat2/server-process/logs/stop-during-start.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "A signal during the start."
+		}
+	},
+	{
+		"id": "2a.process.stop.keep-alive-idle",
+		"layer": "2a",
+		"area": "process",
+		"state": "running; one client connection kept alive and idle after a GET /api/health",
+		"action": "SIGTERM, with one connection open after GET /api/health (HTTP/1.1, kept alive, idle)",
+		"inputClass": "signal, idle keep-alive connection",
+		"expected": "the process shuts down gracefully",
+		"source": "docs/phase5-interface.md Checklist, Server: 'Fail-fast startup; graceful shutdown'",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "the server closes the idle connection 2 ms after the signal; exit 0 at once (/tmp/mtg-cat2/server-process/logs/stop-keepalive-idle.log)",
+		"notes": "Covered, with no test of its own (judge S6r2). For this state the documents state only what they state for 2a.process.stop.sigterm-idle: the server ends by itself on the signal, not killed by it. A SIGTERM handler that is not registered breaks that here too (with the idle connection held the server is killed by the signal) and fails that route's test. What the idle connection changes at a stop is not stated: how soon the server ends, whether the library is closed first, and whether a request sent on the connection after the signal is answered (a request during shutdown is 2a.process.stop.new-connection, left). A stop that never ends while a client holds idle connections fails the interface tests that stop the server with the app open (2b.cards.review.add.fail.stopped).",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "2a.process.stop.sigterm-idle"
+		}
+	},
+	{
+		"id": "2a.process.stop.keep-alive-half-request",
+		"layer": "2a",
+		"area": "process",
+		"state": "running; one connection on which half of a second request's headers were sent and never finished",
+		"action": "SIGTERM",
+		"inputClass": "signal, a request that never completes",
+		"expected": "at the 3 s limit the scan workers are told to end (idle, they end at once); then the connection is closed, the half-sent request unanswered, and the process exits with code 0, by itself, the database closed",
+		"source": "docs/phase5-interface.md, Server environment",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "2 tries: the connection closed 3.09 and 3.13 s after the signal, exit 0 at 3.24 and 3.25 s, cards.db-wal gone (the database closed) (/tmp/mtg-cat3/worker/r2probe/r3batch.log; runs/*-half-request-*)",
+		"notes": "Observed before decision 38: the connection closed 3.16 s after the signal, exit 0 (/tmp/mtg-cat2/server-process/logs/stop-keepalive-busy.log).",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [
+			{
+				"field": "reach",
+				"decision": "never",
+				"reason": "Nothing in the web client sends half a header block. Every request is a fetch (lib/api.ts:33), an image or a page load, and the browser hands the whole header block to the socket in one piece; the map made the state with a raw socket that wrote a request line and one header and stopped. What a phone dropping off the Wi-Fi in mid-request leaves behind is complete headers with a body that never finishes, and that is the neighbouring route stop.upload-cut-off, which both verifiers hold reachable. A's reason ('the phone leaving the Wi-Fi while sending') describes that route, not this one."
+			}
+		],
+		"test": {
+			"plan": "left",
+			"why": "No person using the app can meet it: the app never leaves half a request's headers on a connection. The order of the stop at the limit is the unit test server/test/shutdown.test.ts's."
+		}
+	},
+	{
+		"id": "2a.process.stop.upload-completes",
+		"layer": "2a",
+		"area": "process",
+		"state": "running, empty library; POST /api/cards?card_id=upload-a (Inferno Titan) in flight: the server has answered 100 Continue to its head (Expect: 100-continue) and half of the photo is sent",
+		"action": "SIGTERM; once the server has logged it, the rest of the photo",
+		"inputClass": "signal while a write is in flight, finishing within 3 s",
+		"expected": "the process shuts down gracefully",
+		"source": "docs/phase5-interface.md Checklist, Server: 'Fail-fast startup; graceful shutdown'",
+		"touches": [
+			"card row",
+			"photo file"
+		],
+		"failures": [
+			"the upload does not finish within 3 s"
+		],
+		"viewports": null,
+		"observed": "the upload finishes at 2.0 s and answers 201; row upload-a and its photo stored (checksum of the body) (/tmp/mtg-cat2/server-process/logs/stop-upload.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.process.stop.upload-cut-off",
+		"layer": "2a",
+		"area": "process",
+		"state": "the same moment, a second upload: POST /api/cards?card_id=upload-b (Kor Outfitter), 6.7 MB at 1 MB/s",
+		"action": "SIGTERM 0.5 s into the upload",
+		"inputClass": "signal while a write is in flight, longer than 3 s",
+		"expected": "at the 3 s limit the scan workers are told to end and waited for; then the upload's connection is closed and it gets no answer (connection reset); nothing of it is stored; the process exits with code 0, by itself, the database closed",
+		"source": "docs/phase5-interface.md, Server environment; docs/overview.md (the write ordering: nothing half-stored)",
+		"touches": [
+			"card row",
+			"photo file"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "an add of a 3 MB photo sent at 0.5 MB/s, SIGTERM 0.5 s in, 2 tries: ECONNRESET 3.05 s after the signal; no row and no photo; exit 0 at 3.23 and 3.27 s; cards.db-wal gone (the database closed) (/tmp/mtg-cat3/worker/r2probe/r3batch.log; runs/*-upload-slow-*)",
+		"notes": "Nothing half-stored, which fits the write ordering in docs/overview.md; the client is not told. Observed before decision 38 (6.7 MB at 1 MB/s): curl 'Empty reply from server' at 4.0 s; no row and no photo for upload-b (the handler never ran); exit 0; -wal/-shm left; upload-a intact (/tmp/mtg-cat2/server-process/logs/stop-upload.log).",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "A signal while an upload longer than the limit is in flight; the order of the stop at the limit is the unit test server/test/shutdown.test.ts's."
+		}
+	},
+	{
+		"id": "2a.process.stop.new-connection",
+		"layer": "2a",
+		"area": "process",
+		"state": "running; SIGTERM sent",
+		"action": "a new GET /api/health 150 ms after the signal",
+		"inputClass": "request during shutdown",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "refused (ECONNREFUSED) when the process was idle; answered 200 when an encoder pass was running at the signal, because the handler (and server.close) only ran after the pass, by when the connection had been accepted (/tmp/mtg-cat2/server-process/logs/stop-sigint-idle.log, /tmp/mtg-cat2/server-process/logs/stop-term-3.log, /tmp/mtg-cat2/server-process/logs/stop-term-12.log)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "A request during shutdown."
+		}
+	},
+	{
+		"id": "2a.process.load.burst-default",
+		"layer": "2a",
+		"area": "process",
+		"state": "running, idle",
+		"action": "the photo alone, then 8 POST /api/identify of empty.jpg at once from 8 callers, each on a connection of its own",
+		"inputClass": "a burst of identifies at once",
+		"expected": "every caller gets 200 with an IdentifyResponse, the answer the photo gets alone; worked on two at a time, the waiting ones let in in the order they reach the server",
+		"source": "README.md 'Configuration' (two devices can scan at once; a third scan waits its turn); docs/phase5-interface.md REST API (IdentifyResponse), 'Server environment' and the module table's `identify.ts` row (the scans waiting let in in the order they arrive); docs/phase6-validator.md, Open decisions, entries 33 and 38; app/server/src/identify.ts (a scan waits for a scan worker to be free, first come first)",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "8 x 200 (prm 105726, 0.909), completed in send order at 0.59, 0.98, 1.36, 1.84, 2.30, 2.65, 3.00, 3.33 s: evenly spaced, not in pairs, because onnxruntime-node runs each pass synchronously on the main thread (node_modules/onnxruntime-node/dist/backend.js run: setImmediate around the native run); RSS 1141 -> 1142 MB (scripts/burst.mjs output, quoted in the notes; request lines in /tmp/mtg-cat2/server-process/logs/complete-fresh.log)",
+		"notes": "Out of a person's reach since Phase 6, decision 30: one photo is one card, so the app sends one identify per photo, and two devices send at most two at once, never eight. That the scans waiting their turn are each let in and answered, in the order they arrive, two at a time, is the unit test named in `test`.",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/identify.test.ts",
+			"title": "two scans are worked on at once, and those waiting are let in in the order they arrive"
+		}
+	},
+	{
+		"id": "2a.process.load.second-burst",
+		"layer": "2a",
+		"area": "process",
+		"state": "running, idle",
+		"action": "twice, the second right after the first: a photo that takes two encoder passes (single-m11-146.jpg, which scores under the 0.9 of the rotation retry) and behind it bytes that are not an image (refused with 400 as soon as they are let in), written at once on one connection; the replies' statuses, and the order of the identify log lines",
+		"inputClass": "two at once, again",
+		"expected": "in each pair two scans at once: the bytes behind the photo are let in beside it and refused (400) while it is worked on, then the photo is answered (200); once a pair is answered the next scans to arrive are let in, so the second pair goes as the first",
+		"source": "docs/phase6-validator.md, Open decisions, entry 38 (two scan workers: docs/phase5-interface.md, Experiment 6) and entry 30 (one photo is one card: two devices send at most two identifies at once); docs/phase5-interface.md 'Server environment' (two scans at once) and the module table's `identify.ts` row (a scan waiting is let in as soon as a scan before it is answered, failed or not)",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "8 x 200 at 0.55-3.67 s, same pattern; RSS 1142 -> 1143 MB (/tmp/mtg-cat2/server-process/logs/complete-fresh.log)",
+		"notes": "No device sends this pair: a browser does not put two requests on one connection, and the app sends only the JPEG it rectified.",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Out of a person's reach. Two scans at once, and the next let in once one is answered, are the unit tests of server/test/identify.test.ts."
+		}
+	},
+	{
+		"id": "2a.process.load.burst-mixed-photos",
+		"layer": "2a",
+		"area": "process",
+		"state": "running",
+		"action": "40 identifies at once, cycling single-m11-146, single-zen-21, single-neo-172 and empty.jpg",
+		"inputClass": "large burst, different photos",
+		"expected": "every caller gets 200 with the result for its own photo; two at a time, the waiting ones let in in the order they reach the server",
+		"source": "README.md 'API'; docs/phase5-interface.md REST API, and Server environment (two scans at once; the others wait their turn); docs/phase6-validator.md, Open decisions, entries 33 and 38",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "40 x 200 in 37.2 s; every response matches its photo (10 each: m11 146 Inferno Titan, zen 21 Kor Outfitter, neo 172 Azusa's Many Journeys, prm 105726); not in send order: the smaller empty.jpg requests (#23, #27, #31, #35, #39) overtook #20-#22 and others, because a body is read only between passes, so a small one reaches the gate first; health median 0.48 s, max 0.90 s meanwhile (/tmp/mtg-cat2/server-process/logs/burst-40.txt)",
+		"notes": "Out of a person's reach since Phase 6, decision 30: one photo is one card, so the app sends one identify per photo, and two devices send at most two at once, never forty. What a person can meet, two different photos at once each answered with its own result, is 2a.cards.identify.concurrent's test. Restated for decision 38 (2026-12-06): one at a time became two at a time (two scan workers), and the order the scans reach the server is no longer bent by bodies read only between passes, as the expectation said, since the passes no longer hold the server's thread.",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "No person sends a burst of forty identifies; two photos at once, each answered with its own result, is 2a.cards.identify.concurrent's test."
+		}
+	},
+	{
+		"id": "2a.process.load.burst-undecodable",
+		"layer": "2a",
+		"area": "process",
+		"state": "running",
+		"action": "8 identifies at once of 50 KB random bytes and a truncated JPEG (Content-Type image/jpeg), then 4 of empty.jpg",
+		"inputClass": "failing identifies do not keep their slot",
+		"expected": "each bad photo answers 400 'The image could not be read'; the scans after them are let in and answered: a scan that fails lets the next one in",
+		"source": "docs/phase6-validator.md Validation row 1 (a decode failure answers 400 \"The image could not be read\"; no stack trace in the log); docs/phase6-validator.md, Open decisions, entries 33 and 38, and docs/phase5-interface.md, the module table's `identify.ts` row (a scan waiting is let in as soon as a scan before it is answered, failed or not); app/server/src/identify.ts (the scanner given back in finally)",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "8 x 400 {\"error\":\"The image could not be read\"} within 75 ms, no stack trace in the log; then 4 x 200 at 0.49-2.22 s (/tmp/mtg-cat2/server-process/logs/complete-fresh.log)",
+		"notes": "Out of a person's reach (the app sends only the JPEG it rectified), and since Phase 6, decision 30 no device sends more than one identify per photo. Its rule, that a scan that fails lets the next one in, is the unit test named in `test`. The 400 for bytes that are no image is 2a.cards.identify.unreadable's.",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/identify.test.ts",
+			"title": "a scan that fails lets the next one in, as one that succeeds does"
+		}
+	},
+	{
+		"id": "2a.process.load.memory",
+		"layer": "2a",
+		"area": "process",
+		"state": "running since 11:03, idle between bursts",
+		"action": "6 bursts of 12 mixed identifies, one of 40; VmRSS and VmHWM from /proc/<pid>/status before and after each",
+		"inputClass": "sustained load",
+		"expected": "about 2 to 2.5 GB resident",
+		"source": "README.md 'Requirements' and 'Keeping it running' (Footprint); docs/phase5-interface.md, Experiment 6",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "VmRSS 1.14 GB before the first burst, 1.20 GB after it, then 1.217, 1.217, 1.222, 1.224, 1.224 GB, and 1.225 GB after the 40-burst; VmHWM 1.28 GB throughout (/tmp/mtg-cat2/server-process/logs/complete-fresh.log)",
+		"notes": "Out of a person's reach since Phase 6, decisions 30 and 31: one photo is one card and a photo dropped while another is worked on is ignored, so a device has one identify in flight at a time and two devices at most two at once, never bursts of 12 or 40. Memory over ordinary use stays category 3's, as `test` says. Restated for decision 38 (2026-12-06): the README's figure is now that of two scan workers, each with a model of its own, sharing one copy of the index (docs/phase5-interface.md, Experiment 6).",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Memory is category 3's: Phase 6 records time and memory on every run and judges a change against a measured baseline; a figure asserted here would be a typed-in limit."
+		}
+	},
+	{
+		"id": "2a.process.load.burst-large-photos",
+		"layer": "2a",
+		"area": "process",
+		"state": "running",
+		"action": "16 identifies at once of a 6000x4500 JPEG of about 7 MB (made by the test from fixed bytes, under the 12 MB cap), then 8 of empty.jpg",
+		"inputClass": "large bodies (within the 12 MB limit)",
+		"expected": "every caller gets 200 with an IdentifyResponse",
+		"source": "README.md 'API' (image uploads are capped at 12 MB) and 'Configuration' (two scans are worked on at once: the rest wait their turn); judge-testgap4 (the route moved to layer 2a; memory over time is category 3's)",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "16 x 200 in 17.1 s, completion order scrambled (#0, #5, #10, #11, #15, #13, #3, …); VmHWM 1.28 -> 1.41 GB during the burst, VmRSS back to 1.22 GB after (/tmp/mtg-cat2/server-process/logs/complete-fresh.log)",
+		"notes": "Out of a person's reach: the app sends a rectified 488x680 card, never a camera photo, and since Phase 6, decision 30 no device sends more than one identify per photo. Its rule, that a photo under the 12 MB cap is taken and identified, is guarded by the unit test named in `test`: with the cap halved (MAX_SCAN_BYTES in app.ts), that test fails at the identify of 12 MiB (413, not 200).",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/http-limits.test.ts",
+			"title": "a scan photo may be 12 MiB; one byte more is a 413 and nothing is stored"
+		}
+	},
+	{
+		"id": "2a.process.load.other-requests-during-burst",
+		"layer": "2a",
+		"area": "process",
+		"state": "a burst of identifies queued",
+		"action": "GET /api/health every 50 ms while it runs",
+		"inputClass": "other requests while scanning",
+		"expected": "the server goes on answering while the scans are worked on: health is answered in about the time it takes alone, not after the model's passes",
+		"source": "docs/phase6-validator.md, Open decisions, entry 38 ('Nothing may hold the server's event loop like that. The model and the search of the index run in a worker thread, and the server goes on answering while a scan is worked on'); docs/phase5-interface.md, Server environment (every other request is answered while a scan is worked on) and Experiment 6 (the library loaded while two connections scan)",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "health takes median 0.3-0.6 s, max up to 0.94 s at concurrency 1 or 2; max 1.6-1.8 s at 4; max 3.5 s at 100 (several passes queued in one setImmediate turn run back to back); idle it takes about 1 ms (/tmp/mtg-cat2/server-process/logs/concurrency-1.txt, /tmp/mtg-cat2/server-process/logs/concurrency-2.txt)",
+		"notes": "Restated for Phase 6, decision 38 (2026-12-06): until then every request, the web app and /models included, waited behind the encoder while a scan ran, as observed. A burst is out of a person's reach since decision 30; what a person meets, another device's requests while a scan is worked on, is 2a.cards.identify.meanwhile's test, and how long requests take while scans are worked on is category 3's (docs/phase5-interface.md, Experiment 6 has the figures of the change).",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "A burst no person sends since Phase 6, decision 30. Another device's requests answered while a scan is worked on are 2a.cards.identify.meanwhile's test; how long they take is category 3's."
+		}
+	}
+]

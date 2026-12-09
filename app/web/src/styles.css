@@ -143,7 +143,8 @@
 			/* fit-content, not auto: with top and bottom both anchored, auto
 			   would stretch the box to the full viewport height. */
 			height: fit-content;
-			max-height: min(56rem, calc(100dvh - 2rem));
+			/* Dialog.tsx sets --sheet-visible to the height left above the on-screen keyboard. */
+			max-height: min(56rem, calc(var(--sheet-visible, 100dvh) - 2rem));
 			border-radius: var(--radius-sheet);
 			box-shadow: 0 24px 64px rgb(0 0 0 / 0.45);
 		}

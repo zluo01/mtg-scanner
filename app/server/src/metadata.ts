@@ -27,7 +27,7 @@ export interface CardMetadata extends ScryfallCard {
 /** The printing attributes a library card inherits from its `scryfall_id`. */
 export type PrintingAttributes = Pick<
 	CardEntry,
-	'artist' | 'type_line' | 'rarity' | 'set_name' | 'colors' | 'mana_value' | 'released_at'
+	'artist' | 'type_line' | 'rarity' | 'set_name' | 'colors' | 'mana_value' | 'released_at' | 'face_names'
 >;
 
 const NO_ATTRIBUTES: PrintingAttributes = {
@@ -38,6 +38,7 @@ const NO_ATTRIBUTES: PrintingAttributes = {
 	colors: null,
 	mana_value: null,
 	released_at: null,
+	face_names: null,
 };
 
 /** Set codes are lower-case already; collector numbers are matched case-insensitively (`TSP-157`). */
@@ -154,8 +155,8 @@ export class CardCatalog {
 	 * The whole card's name, `Front // Back` for double-faced cards (the
 	 * rows name each face). Moxfield and Scryfall both use this form.
 	 */
-	fullName(scryfallId: string | null): string | undefined {
-		return scryfallId ? this.#faceNames.get(scryfallId)?.join(' // ') : undefined;
+	fullName(scryfallId: string): string | undefined {
+		return this.#faceNames.get(scryfallId)?.join(' // ');
 	}
 
 	get size(): number {
@@ -175,10 +176,11 @@ export class CardCatalog {
 		return list.find((m) => m.lang === lang) ?? list[0];
 	}
 
-	/** Attributes for a printing, or all-null when unknown or unidentified. */
-	attributes(scryfallId: string | null): PrintingAttributes {
-		const m = scryfallId ? this.#byId.get(scryfallId) : undefined;
+	/** Attributes for a printing, or all-null when the index does not hold it. */
+	attributes(scryfallId: string): PrintingAttributes {
+		const m = this.#byId.get(scryfallId);
 		if (!m) return NO_ATTRIBUTES;
+		const faces = this.#faceNames.get(scryfallId)!;
 		return {
 			artist: m.artist,
 			type_line: m.type_line,
@@ -187,6 +189,7 @@ export class CardCatalog {
 			colors: m.colors,
 			mana_value: m.mana_value,
 			released_at: m.released_at,
+			face_names: faces.length > 1 ? faces : null,
 		};
 	}
 }

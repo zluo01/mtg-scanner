@@ -7,8 +7,7 @@
  * this service sits above the store for the cases that involve one: a
  * scan's photo when it folds into a card without one, a photo following a
  * row that folds after an edit, and the one-time fold of rows written
- * before the rule existed. Placeholders (no printing) never fold. Imports
- * fold on the same key in `moxfield.ts`.
+ * before the rule existed. Imports fold on the same key in `moxfield.ts`.
  */
 import type { UpdateCardRequest } from '../../shared/api.ts';
 import type { CardStore, NewCard, StoredCard } from './db.ts';
@@ -39,8 +38,7 @@ export class Library {
 	}
 
 	/** The card holding this printing + foil, other than `except`. */
-	find(scryfallId: string | null, foil: boolean, except?: string): StoredCard | undefined {
-		if (!scryfallId) return undefined;
+	find(scryfallId: string, foil: boolean, except?: string): StoredCard | undefined {
 		return this.#cards.findDuplicates(scryfallId, foil).find((c) => c.card_id !== except);
 	}
 
@@ -50,21 +48,26 @@ export class Library {
 	}
 
 	/**
-	 * A scan: add the row (or fold) and store its photo, unless the card it
-	 * folded into already has one. If the photo cannot be written the copy
-	 * is taken back out, so a row never claims a photo that is not there.
+	 * A scan: store its photo, then add the row (or fold). The photo comes
+	 * first, so a write that fails leaves nothing behind: no copy was added
+	 * and there is nothing to undo. A card that already has a photo keeps
+	 * it and only gains the copy. If the row cannot be added, the photo
+	 * just written is removed again.
 	 */
 	async addScan(card: NewCard, photo: Uint8Array): Promise<Added> {
-		const added = this.add(card);
-		const id = added.card.card_id;
-		if (added.merged && this.#images.has(id)) return added;
+		// The card that will hold this copy: the one owning the printing + foil, or the new one.
+		const holder = this.find(card.scryfall_id, card.foil)?.card_id ?? card.card_id;
+		const wrote = !this.#images.has(holder);
+		if (wrote) await this.#images.write(holder, photo);
+		let added: Added;
 		try {
-			await this.#images.write(id, photo);
+			added = this.add(card);
 		} catch (err) {
-			if (added.merged) this.#cards.update(id, { count: added.card.count - 1 });
-			else await this.remove(id);
+			if (wrote) await this.#images.remove(holder);
 			throw err;
 		}
+		// Another scan of the same new printing got in first, and this copy folded into its card.
+		if (added.card.card_id !== holder) await this.#movePhoto(holder, added.card.card_id);
 		return added;
 	}
 
@@ -81,7 +84,7 @@ export class Library {
 			const next = { ...current, ...patch };
 			const twin = this.find(next.scryfall_id, next.foil, cardId);
 			if (!twin) return { survivor: this.#cards.update(cardId, patch), folded: false };
-			if (patch.count !== undefined) this.#cards.update(cardId, { count: patch.count });
+			if (patch.count_change !== undefined) this.#cards.update(cardId, { count_change: patch.count_change });
 			return { survivor: this.#cards.merge(twin.card_id, cardId), folded: true };
 		});
 		if (folded) await this.#movePhoto(cardId, survivor.card_id);
@@ -103,6 +106,7 @@ export class Library {
 	async dedupeAll(): Promise<number> {
 		const groups = new Map<string, StoredCard[]>();
 		for (const c of this.#cards.list()) {
+			// A row without a printing, from a database older than that rule: it is nobody's duplicate.
 			if (!c.scryfall_id) continue;
 			const key = `${c.scryfall_id}|${c.foil ? 1 : 0}`;
 			const list = groups.get(key);

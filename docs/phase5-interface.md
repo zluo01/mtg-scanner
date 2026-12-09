@@ -20,41 +20,108 @@ server.
 ### 1. Frontend -- SolidJS single-page app (`app/web`)
 
 Vite build, Tailwind v4, no meta-framework. One screen (the library grid)
-with six sheets: scanner, card detail, card search, the scan-review flows,
-sort, and filters. Sheets are native `<dialog>` elements (focus trapping,
+with five sheets: scanner (with the scan review and the card search), card
+detail (with the card search), sort, filters and
+settings. Sheets are native `<dialog>` elements (focus trapping,
 Escape and the top layer from the browser; the scroll lock is the app's,
-see the design notes). Search, sort and filter state live in
+see the design notes). A sheet renders its content only while it is open,
+so state held inside it (a find box's text, Settings' import mode and
+report) starts afresh each time it opens. Search, sort and filter state live in
 the URL via a small hook; the library is one `createResource` shared through
 context and patched locally after each mutation.
 
+The library's list is kept in a store reconciled by card id (the
+resource's `storage`, `lib/library.ts`), and it is loaded again whenever the
+app comes back into view: the tab or the app shown again
+(`visibilitychange` to visible) or the window focused again (`focus`), as
+query libraries do, so that a screen left open shows what another device
+changed (Phase 6, decision 24). One load runs at a time, with no loading
+state. A card that did not change keeps its object, so its tile is not
+drawn again and an open card detail keeps what it shows; with nothing
+changed on the server, the grid and an open detail do not change. A card
+changed elsewhere is updated in place: its tile and an open detail of it
+show the new values, and the detail keeps its view (the printing search and
+its results, the delete question, the photo or art choice). A card gone
+elsewhere closes its open detail. When a change or a delete made in a
+card's detail is answered "not found", the card leaves the screen at once
+and the same quiet load is asked for (Phase 6, decision 29; the card detail
+below). A load that fails leaves the screen as it
+was. A change made on this screen while a load is on its way (a count, foil,
+a printing, an add, a delete, an import) makes that load's answer be
+dropped, and the change's own answer from the server stands.
+
+The app sets User Timing marks in its slower flows, where the person acts
+and after the frame that shows the result (`lib/marks.ts`), for the
+performance check (Phase 6, decision 37). They change nothing on screen;
+the list is in `app/integ/perf/README.md`.
+
 Library view (`lib/filters.ts`, pure and unit-tested): the search box
-matches part of a card name, a set code (whole or its start), part of a
-set name, or a set code plus collector number (`zen 21`). Filters narrow
+reads a card name, or part of one, by the name rule both searches share
+(section 3: case, accents and punctuation do not count, words come in any
+order, a small typo is forgiven). A two-faced card is found by either face's
+name, or both typed as Scryfall writes them (`Front // Back`), by the same
+rule and closeness as the card search (Phase 6, decision 28); the tile, the
+detail and the sort by name use the card's own name. A set code (whole or
+its start), a set name or part of one (its words in any order, punctuation
+ignored) and a set code plus collector number (`zen 21`, read by the same
+rule as the card search) match with no typo. Of the cards that match, only
+those needing the fewest typos are shown, so a name typed right is never
+joined by the names a typo away from it, and they keep the sort chosen.
+Filters narrow
 the library first and the search runs inside that scope. Facets: colour (W/U/B/R/G plus colourless and
-multicolour), mana value (0-5 and 6+), rarity, card type (any word of the
+multicolour), mana value (0-5 and 6+), rarity (every rarity Scryfall has, always shown: common, uncommon, rare,
+special, mythic, bonus), card type (any word of the
 type line, so "legendary" is a type), printing (any/foil/not foil), more
-than one copy, needs identifying, set, and artist. Set and artist lists are
+than one copy, set, and artist. Set and artist lists are
 built from the library itself with counts, and get a find box past six
-entries. Inside a facet the chosen values combine with OR, across facets
-with AND; attribute facets exclude unidentified cards, which have no
-attributes. Sorts: recently added, name, set, newest set (release date),
-mana value, rarity. Everything serialises to short URL keys (`q`, `sort`,
-`set`, `rarity`, `type`, `artist`, `color`, `mv`, `foil`, `copies`,
-`attention`). Active filters show as removable chips under the toolbar with
-a "Clear all"; the empty state says whether it was the search or the
-filters that left nothing.
+entries. The find box narrows its list to the entries whose name (or a
+set's code) holds what is typed, case ignored, says "Nothing matches" when
+none does, and ticks nothing by itself; it is empty each time the sheet
+opens. A set is named from any of its cards that has a set name, and is
+shown by its code only when none has. Inside a facet the chosen values combine with OR, across facets
+with AND. A card whose printing the index no longer holds has no
+attributes, so the attribute facets leave it out. Sorts: recently added, name, set, newest set (release date),
+mana value, rarity (rarest first, in Scryfall's order: bonus, mythic, special, rare, uncommon, common; one
+list in `filters.ts` gives both the chips and this order). Changing the sort leaves the page scrolled where
+it was. Everything serialises to short URL keys (`q`, `sort`,
+`set`, `rarity`, `type`, `artist`, `color`, `mv`, `foil`, `copies`). A facet's values are joined with commas; a comma or a percent
+sign inside a value is escaped (`%2C`, `%25`), so an artist such as
+"Edward P. Beard, Jr." survives a reload. A reload keeps the view in the
+address and the two preferences kept in localStorage (photo or art, and the
+appearance), and drops open sheets, a notice, an import's report and the
+scroll position: the page opens at its top. Left to the browser, the old
+position would come back whenever the library arrived in time, so
+`index.tsx` sets `history.scrollRestoration` to `manual` before the first
+render (Phase 6, decision 21). Active filters show as removable
+chips under the toolbar with a "Clear all"; the empty state says whether it
+was the search or the filters that left nothing. The clear buttons each clear only their own part
+of the view: the search field's × and, on the phone, its Cancel (which also
+closes the field) empty the search; "Clear all" and the filter sheet's Reset
+(disabled while no filter is set) clear every filter and keep the search and
+the sort; the empty state offers "Clear search", "Clear filters", or both.
 
 Import and export (in `SettingsSheet` behind the gear icon, also offered by
 the empty state): export in Moxfield's own CSV layout, which
 imports straight into a Moxfield collection, or as the app's full CSV;
 import a Moxfield collection export. The file is posted as `text/csv`, the
 sheet reports what happened (rows read, new cards, existing cards updated,
-rows the index does not know) and the library is refetched. Existing cards
+rows the index does not know) and the library is refetched. A row the
+index does not know is skipped and listed by name; importing the file
+again after an index refresh picks it up. Existing cards
 either take the file's count (the default, so re-importing the same file
-changes nothing) or gain its copies. Imported cards have no scan photo: the
-grid shows the printing's art, the detail hides the photo toggle, and an
-unidentified import shows an empty frame until it is identified, with its
-name pre-filling the search.
+changes nothing) or gain its copies. The report is worded for the mode the
+import ran in ("count set to the file's" or "copies added"), whatever the
+control shows afterwards (Phase 6, decision 18), and a notice counts the
+rows that went in, rows read less rows skipped ("Imported 1 row from …";
+Phase 6, decision 20). The mode and the report last only while Settings is
+open: reopened, it shows "Use the file's count" and no report or error
+(Phase 6, decision 26). An import still running when Settings is closed finishes: the library
+is loaded again and its notice appears. A file that is empty ("Empty
+file"), holds only its header line ("No cards in the file") or is not a
+Moxfield collection ("Not a Moxfield collection CSV: it needs Name, Edition
+and Collector Number columns") is refused with the server's message in the
+sheet, and nothing is stored. Imported cards have no scan photo: the
+grid shows the printing's art and the detail hides the photo toggle.
 
 Browser-side pipeline (`app/web/src/lib/`):
 - `yolo.ts` loads `/models/card-detector.onnx` with onnxruntime-web (wasm
@@ -69,19 +136,106 @@ Browser-side pipeline (`app/web/src/lib/`):
 - `rectify.ts` warps the quad to 488x680 with a DLT homography and bilinear
   sampling (pure TypeScript; OpenCV.js was never needed and its loader was
   removed).
-- `scan-pipeline.ts` chains detect -> rectify -> JPEG and yields one
-  `DetectedCard` per box (single card or binder page).
+- `scan-pipeline.ts` chains detect -> rectify -> JPEG. It counts the boxes
+  found and cuts out a `DetectedCard` only when there is exactly one: one
+  photo is one card (Phase 6, decision 30), so nothing of a photo with
+  none or several is rectified or encoded.
 
 Scanner UI: one action, "Choose a photo", backed by a single file input.
 On phones the system picker itself offers the camera, so there is no
 in-page viewfinder: an earlier cut had a live `getUserMedia` preview with
 a detection overlay and a separate "Take photo" capture input, and both
-were removed as redundant (the live camera also only exists on https, which
-the LAN setup does not have). The sheet shows the chosen photo while it is
-processed, accepts drag-and-drop on desktop, keeps any failure message on
-screen until dismissed, and, for several detections, hands off to a batch
-review that submits every crop immediately and walks through the results.
-The foil toggle sits in the sheet header before the photo is chosen.
+were removed as redundant (the live camera also only exists on https or at
+`localhost`, which the LAN setup is not). The pick step reads "One card per
+photo". The sheet shows the chosen photo while it is
+processed, accepts drag-and-drop on desktop, and keeps any failure message on
+screen until dismissed or the sheet is closed. Only the drop zone (the dashed
+box around "Choose a photo") takes or refuses a photo, and it takes one only
+when "Choose a photo" could be pressed (Phase 6, decision 31). At the pick
+step it is highlighted while a photo is dragged over it and takes the photo
+let go there. While a photo is worked on the button is disabled, and the zone
+is not highlighted and answers the drag that it does not take it, so the
+browser delivers no drop; nothing is sent, shown or noted for that photo.
+Until then such a photo was worked on beside the first, both were sent to be
+identified, and only one review was shown. One photo is one card (Phase 6,
+decision 30): a photo in which more than one card is found is not taken. The
+sheet says "More than one card found. Scan one card per photo." under the
+photo and is back at its pick step, as it says "No card found. Fill the frame
+and keep the card flat." for a photo with none; the notice stays until
+dismissed, and nothing is sent to be identified or stored. Until that
+decision a photo of several cards opened a review of each in turn ("Card 1 of
+3"), with every card sent to be identified at the same moment; that review
+was removed.
+The foil toggle sits in the sheet header before the photo is chosen, and
+keeps its setting while the app is open, through closing the sheet and
+adding cards, until a reload.
+
+Closing the sheet while a photo is being worked on abandons it: nothing it
+would produce (a review, or a "More than one card found", "No card found"
+or "Scan failed" notice) is shown later, and a photo closed during detection
+is never sent for identification (Phase 6, decision 13). Once Add is
+pressed, closing does not stop it: the card is stored and its notice
+appears.
+
+In a review, "Wrong card" opens "Pick the printing" (the other
+candidates), or "Find the card" (the card search) when there are none;
+"Search instead" goes from the first to the second. Back from either
+returns to the review (from "Find the card" too, not to "Pick the
+printing"), and so does a pick, with foil still editable. A scan that was not recognised offers Search and
+Discard, and "Show the closest guesses" when the index gave candidates.
+
+Card detail: plus and minus send one copy more or one fewer
+(`count_change`), never the total, so a screen showing an older count
+cannot undo copies added on another device; the count shown once the
+answer arrives is the server's (Phase 6, decision 12). Minus is disabled at
+one copy, and the server refuses a change that would take the count below
+1 or above 9999 ("Copies must stay between 1 and 9999"). While a change is
+on its way, minus, plus, the foil switch, "Wrong card?", "Delete from
+library", the delete question's two buttons and Back in "Change printing"
+are disabled; they come back as soon as its answer is shown, so a second
+tap on "One more copy" made after the first one's answer adds a second
+copy. Close, the photo or art choice and the printings listed in "Change
+printing" stay enabled. A change is
+shown at once and, if the request fails for any reason but "not found"
+(the card is gone, below), put back from a copy of the card taken before
+it: the library changes its cards in place, so the copy is what holds the
+old values. The detail is reset (its main view and the default
+photo or art choice) when it is closed or comes to show another card: when
+another card is opened, or when a change folds this card into one already
+held and the detail follows it. Any other change keeps the photo or art
+choice and the delete question. A change (one copy more or fewer, the foil
+switch, another printing picked) or a delete that the server answers with
+status 404 means the card is gone, deleted or folded away on another device
+(Phase 6, decision 29): the detail tells it by the status of the error
+(`ApiError.status`, `lib/api.ts`), never by its words. An ordinary notice,
+as "Removed …" is, says the card is gone by its name as the detail showed it
+before the change ("Kor Outfitter was already removed.": the card's name,
+not that of a printing just picked). The card is taken off the screen at
+once, so its tile goes, the toolbar's count follows and the detail closes;
+then the library is asked to load again the quiet way a return to the app
+loads it. Taking the card off the screen is what makes this certain: when a
+return's load is already on its way (a click that focuses a desktop window
+starts one and presses the button), no second load starts, and that load's
+answer is dropped because a change was made on this screen. Before the last
+round of the decision only the load was asked for, and with a library of
+1,700 cards over a 20 Mbit/s link the detail stayed open on the card, under
+the notice, every time. Neither the server's message nor the card's id is
+shown. Until the decision the notice was the server's own text ("Card", the
+card's id, "not found"; or "Card not found"), and the card stayed on screen
+until the library was next loaded. Every other failure is as it was: the
+change shown at once is put back, the message the client makes of the
+failure (the server's own text, or the client's when there is none, section
+3) is shown as an error notice, and the card and its detail stay as they
+were. "Wrong card?" opens "Change printing", the card search, whose
+Back returns to the card. "Delete from library" asks "Delete this card and its photo?" for
+a card with a photo and "Delete this card?" for one without (Phase 6,
+decision 20); Cancel keeps the card.
+
+The card search ("Change printing", and "Find the card" in a review) asks
+the server 300 ms after the last keystroke, from two characters. "No
+printings found for …" appears only once a search for the text in the
+field has come back empty, never while the text is typed or the search
+runs (Phase 6, decision 20).
 
 Plain-http operation: the app is normally opened as `http://<lan-ip>:3000`
 from a phone, which browsers treat as an insecure context, where
@@ -108,20 +262,37 @@ a fixed scale (22/20/17/15/14/13/12) and tabular numerals; sentence case,
 no all-caps labels. The shared motif is the card frame (`.card-frame`,
 63:88, 10 px corners, thin inset edge) used for grid tiles, candidates,
 review images and the empty-state / upload "slot" (`.card-slot`, dashed).
-Layout: header (title + three icon actions), a slim toolbar holding the
-count once, a sort button naming the current order, and a filters button
+Layout: header (title + three icon actions on the phone; from 640 px two,
+the search icon giving way to a search field at the start of the toolbar),
+a slim toolbar holding the
+count once (of cards, not copies: "40 cards", or "2 of 40" while a search or
+a filter hides some; with no card in the list it is blank while the library
+is loading, and says "No cards yet" only once it has loaded, as Phase 6,
+decision 20 has it), a sort button naming the current order, and a filters button
 with an active-count badge (active filters become a chip row beneath), a
-three-column catalogue with captions under the art. Filter facets are
+catalogue of two to six columns by width (three on the phone) with captions
+under the art. Filter facets are
 toggle pills (`Chip`), colours carry a swatch, sets and artists are checkbox
-lists with counts. Sheets (`dialog.sheet`, native `<dialog>`) are
+lists with counts. A pill that is chosen shows as pressed, to the eye
+and to assistive technology, and stays so while another value of the
+same facet is chosen too. A list with no entry is not shown: an empty
+library's filter sheet has no Set and no Artist section. Sheets
+(`dialog.sheet`, native `<dialog>`) are
 bottom sheets on phones (content-sized up to 92 % of the screen, rounded
 top corners, grab handle, slide up, swipe down to close: the sheet follows
 the finger when the touch starts on anything that cannot scroll up, and a
-release past 96 px or a flick over 0.6 px/ms closes it while anything less
-springs back) and centred `fit-content` modals on wider screens where the
+release past 96 px, or a quick flick longer than 24 px at over 0.6 px/ms,
+closes it, while anything less springs back, a shorter flick included, as
+Phase 6, decision 25 keeps it) and centred `fit-content` modals on wider screens where the
 gesture is inert, with one action-bar convention everywhere: destructive on
-the left as quiet red text, primary on the right in gold. Toasts are a
-manual popover so they sit in the top layer above open sheets. Motion is
+the left as quiet red text, primary on the right in gold. Notices (toasts)
+are a manual popover in the browser's top layer. The page has one layer of
+them and every open sheet its own (`Dialog.tsx`): a modal sheet makes
+everything outside it inert and is drawn above whatever was shown before
+it, so the page's layer alone was hidden under a sheet opened after a
+notice, and a tap on it reached what lay beneath. The sheet's own layer is
+shown after the sheet opens, so a notice is always drawn on top of an open
+sheet, and a tap on it only dismisses it (Phase 6, decision 17). Motion is
 limited to the sheet entrance and respects `prefers-reduced-motion`.
 
 A modal `<dialog>` does not keep the page behind it still: its backdrop is
@@ -137,8 +308,9 @@ it. Verified in headless Chromium by computed style (the root is
 dispatching cancellable touch moves at the sheet: moves on the backdrop,
 the header and an exhausted body are prevented, a move on a body with room
 is allowed, and a downward move on a part that cannot scroll drags the
-sheet. Headless Chromium does not answer CDP gesture synthesis, so real
-swipes were not exercised; the phone test is manual.
+sheet. Real swipes are sent to headless Chromium through the DevTools
+session since Phase 6 (Experiment 1 there), where the integration tests
+make them.
 
 The on-screen keyboard is the other thing a fixed sheet gets wrong on
 iOS: the keyboard shrinks only the visual viewport, the layout viewport
@@ -147,15 +319,46 @@ reveal the focused search field, pushing the sheet's top off-screen.
 `lib/sheet-fit.ts` computes, from `window.visualViewport`, how far above
 the layout viewport's bottom the sheet must sit and how tall it may be;
 `Dialog.tsx` applies that as an inline `bottom` and a `--sheet-max`
-variable on every viewport resize/scroll while a bottom sheet is open, and
-clears it otherwise. Verified in headless Chromium by shrinking the
+variable on every viewport resize/scroll while a bottom sheet is open.
+Verified in headless Chromium by shrinking the
 reported viewport height to 560 px on a 932 px page: the sheet moved up
-by 372 px, its panel capped at 515 px, and the search field stayed inside
+by 372 px, its panel capped at 515 px, and the card search's field stayed inside
 the visible area; restoring the height put the sheet back on the edge.
+
+A centred sheet (640 px and wider, the tablet among them) is placed in the
+visible band too: `modalFit` gives an inline `top` and `bottom` and a
+`--sheet-visible` height, to which `styles.css` caps the sheet, less its
+1rem margins. It does so only on a page that is not pinch-zoomed
+(`visualViewport.scale` 1): a pinch on a wider screen leaves the sheet
+where it was, and the phone's bottom sheet follows a zoom as it always did.
+Each fit clears all four values before setting those of the current layout,
+so a sheet left open while the device turns takes the other layout's place.
+When the keyboard comes up the sheet gets shorter, and a field low in it
+would end up below what it still shows: on a resize that makes the visible
+area shorter on a page that is not zoomed (`keyboardRose`), the focused
+search field inside the sheet is scrolled back into sight
+(`scrollIntoView({ block: 'nearest' })`). Only a search field, which every
+text field in the sheets is: a chip or a checkbox keeps the focus after a
+press, and a sheet must not jump to it when the window is resized or the
+device turned; a pan or a zoom never scrolls the sheet (Phase 6, decision
+19). The phone had the same fault for the filter sheet's two find boxes,
+and it went with this. Verified in headless Chromium with the keyboard
+simulated as above (`round(innerHeight × 0.586)` visible): on the tablet
+(1032x1376) the Filters sheet went from 240–1136 to 16–790, and "Find a
+set", tapped just as it came into sight, ended at 681.2–721.2 inside a
+scrolling area ending at 721; the same held on the tablet on its side, the
+phone, 1080p, 2K and 4K, for "Find an artist", and wherever the field was
+tapped. Panned by 100 px the sheet followed, with its own scroll position
+unchanged; with the keyboard gone it was back where it was. A pinch sent
+through the DevTools session at the tablet, 1080p and 2K left the sheet
+exactly where it was.
 
 PWA: `manifest.webmanifest` + `sw.js` with three buckets (app shell
 stale-while-revalidate, `/models/*` and wasm cache-first, `/api` and
-`/scans` network-only).
+`/scans` network-only). A browser registers a service worker only at
+`localhost` or over https, so over plain http on the LAN the app can
+still be added to the home screen, but nothing is cached by the worker
+and the app does not open while the server is down.
 
 Appearance: dark follows the OS by default; Settings offers System / Light /
 Dark. The choice is kept in localStorage and mirrored as `data-theme` on the
@@ -175,37 +378,115 @@ One process, TypeScript run natively by Node (no build step). Hono routes
 | Module | Role |
 |--------|------|
 | `db.ts` | `node:sqlite` card store (WAL), nine columns; binds parameters and maps rows for the statements in `sql/` (upsert that folds in one statement, insert, list, partial update, delete, merge for folds that need a photo moved, transactions) |
-| `sql/*.sql`, `sql.ts` | Every statement as its own file, named parameters (`:card_id`), read once at startup by `sql.ts`, which fails the process if one is missing. `schema.sql` and `printing-rule.sql` are the table and the one-row-per-printing index; `update.sql` is static, each column guarded by a `set_*` flag so an omitted field is left alone and an explicit NULL still clears |
-| `library.ts` | Above the store for the cases involving a photo: addScan (photo follows a fold), change (an edit that collides folds in-transaction), remove, and the one-time dedupeAll for databases from before the rule |
+| `sql/*.sql`, `sql.ts` | Every statement as its own file, named parameters (`:card_id`), read once at startup by `sql.ts`, which fails the process if one is missing. `schema.sql` and `printing-rule.sql` are the table and the one-row-per-printing index; `update.sql` is static, each column guarded by a `set_*` flag so an omitted field is left alone and an explicit NULL still clears. The count is never written whole: it moves by `count_change` (1 or -1) from the count the row holds, and the same statement matches no row when that would take it below 1 or above 9999, which the store answers with 400 "Copies must stay between 1 and 9999" |
+| `library.ts` | Above the store for the cases involving a photo: addScan (photo saved first, then the row; a card that has a photo keeps it), change (an edit that collides folds in-transaction, carrying a copy more or fewer across), remove, and the one-time dedupeAll for databases from before the rule |
 | `images.ts` | `DATA_DIR/scans/{card_id}.jpg`; keeps the set of ids that have a photo, so `has_photo` is free per card |
-| `faiss.ts` | Parses the real `IndexFlatIP` header (fourcc `IxFI`, d, ntotal, nfloats) and searches with an unrolled typed-array inner-product loop |
-| `metadata.ts` | `card_metadata.parquet` via hyparquet (accepts `scryfall_id`/`id`, `set_code`/`set`, `mana_value`/`cmc`) into a `CardCatalog` keyed by `scryfall_id`; supplies the printing attributes attached to every card response |
-| `embedder.ts` | sharp: decode, 384x384 bicubic resize, `/127.5 - 1`; onnxruntime-node runs `siglip2-base.onnx` |
-| `identify.ts` | Embed + top-k search behind a concurrency gate, with the 180-degree rotation retry |
-| `scan.ts` | `identifyScan` (thresholds, candidates; stores nothing) and `addScannedCard` (printing from the catalog, placeholder rows, hands the card + photo to the library) |
-| `search.ts` | Ranked substring name search (exact > prefix > word start > substring); a "set code + collector number" query (`neo 172`, `NEO/172`, `plst tsp-157`) lists those printings first, every language, so a card can be found without its English name |
+| `faiss.ts` | Parses the real `IndexFlatIP` header (fourcc `IxFI`, d, ntotal, nfloats), reads the vectors into shared memory, and searches with an unrolled typed-array inner-product loop, in the scan workers |
+| `metadata.ts` | `card_metadata.parquet` via hyparquet (accepts `scryfall_id`/`id`, `set_code`/`set`, `mana_value`/`cmc`) into a `CardCatalog` keyed by `scryfall_id`; supplies the printing attributes attached to every card response, the face names of a two-faced printing among them (`face_names`) |
+| `embedder.ts` | sharp: decode, 384x384 bicubic resize, `/127.5 - 1`; onnxruntime-node runs `siglip2-base.onnx`. Used in the scan workers |
+| `identify.ts` | Starts the scan workers (`SCAN_WORKERS`, two), reads the index once and shares it with them, and hands each scan to the first worker free, the scans waiting let in in the order they arrive, each as soon as a scan before it is answered, failed or not; `bestRows`, the top-k search with the 180-degree rotation retry, which the workers run; turns the rows found into printings from the metadata; `indexed` is the number of printings (distinct Scryfall ids), not of index rows |
+| `scan-worker.ts` | A scan worker, a worker thread of the same process (Phase 6, decision 38): loads a model of its own and takes the shared index, then works through the scans it is given one at a time, the photo's preparation, the model's passes and the search all on its own thread; answers with the rows found, or with the failure (a refusal keeps its status) |
+| `shutdown.ts` | The whole order of a stop, on SIGINT, SIGTERM or a scan worker stopping by itself (`index.ts` only calls it): no new connection, the requests in flight answered; once they are, or at 3 s, the workers told to end and waited for, so that the scan in each one's hand is answered and those still waiting are refused; then the connections still open closed, the database closed, and only then the exit (Experiments 7 and 8) |
+| `scan.ts` | `identifyScan` (thresholds, candidates; stores nothing) and `addScannedCard` (printing from the catalog, refused when the index does not hold it; hands the card + photo to the library) |
+| `search.ts` | The card search. A "set code + collector number" query (`neo 172`, `NEO/172`, `plst tsp-157`) lists those printings first, every language, so a card can be found without its English name; the closest number comes first (the number exactly as typed, then the numbers that add the fewest characters to it, ties in number order). Then the names of the index by the shared name rule (`shared/fuzzy.ts`, section 3), closest first (the fewest typos, then the whole name, its first words, words in any order, inside a word or run together), ties by name, set and number; at most 50. Each printing is listed once: a set + number hit under the row whose number matched, a name hit under the first row the index holds for its id (its front face and first number: the row `CardCatalog.get` returns and a scan stores); it is found by each face's name and by both joined (`Front // Back`), at the closeness of its closest name |
 | `csv.ts` | RFC 4180 parser; writers for the app's export and for Moxfield's layout (double-faced names joined from both faces by the catalog) |
-| `moxfield.ts` | Moxfield import: set + collector number (language preferred) -> printing; a file's rows are summed per printing + foil and go through the database upsert (`upsert.sql` adds, `upsert-set.sql` sets); unidentified rows, which have no printing to fold on, are matched by name, set, number and foil; one transaction; unmatched rows reported |
+| `moxfield.ts` | Moxfield import: every field is trimmed; set + collector number (language preferred) -> printing; a file's rows are summed per printing + foil and go through the database upsert (`upsert.sql` adds, `upsert-set.sql` sets); one transaction; rows the index does not know are skipped and reported |
 
-Startup fails fast if any of the four provisioned files is missing, loads
-the index (331 MB) + metadata + model in parallel (under 1 s on the dev
-machine), and serves the SPA from `app/dist`.
+Startup fails fast if any of the four provisioned files is missing, then,
+in parallel, loads the metadata, reads the index (353 MB) into memory the
+scan workers share, and starts the two workers, each loading a model
+(about 2 s on the dev machine), and serves the SPA from `app/dist`. A
+start that fails while the models load ends the workers first and exits
+with code 1. Its log line "Ready: 112771
+printings indexed, 0 cards in library" counts printings, distinct Scryfall
+ids, as `/api/health`'s `cards_indexed` does: the index's 114,818 rows hold
+several rows for some printings: one per face of a two-faced card, one per
+number of a renumbered printing, and for 89 printings the same name and
+number twice (Phase 6, decision 20).
 
 Printing attributes are never stored twice. SQLite keeps nine fields per
 card (`card_id`, `scryfall_id`, `name`, `set_code`, `collector_number`,
 `foil`, `count`, `created_at`, `updated_at`); artist, type line, rarity,
-set name, colours, mana value and release date are joined in from the
-in-memory catalog by `scryfall_id` on every response (`null` for
-placeholders), so the library can never drift from the reference data and
+set name, colours, mana value and release date, and the printing's face
+names (`face_names`: both faces of a two-faced card, front first; `null`
+for a printing of one face), are joined in from the
+in-memory catalog by `scryfall_id` on every response (`null` when the
+index no longer holds the printing), so the library can never drift from the reference data and
 filtering stays client-side. `has_photo` is attached the same way from the
 image store, since imported cards have no scan. The former `artist` column was dropped by
 mutating existing databases directly (`ALTER TABLE cards DROP COLUMN
 artist`); there is no migration layer by decision.
 
-### 3. Shared contract (`app/shared/api.ts`)
+### 3. Shared contract (`app/shared/`)
 
-Types only, imported with `import type` by both packages, so the request and
+`api.ts` holds types only, imported with `import type` by both packages, so the request and
 response shapes cannot drift between client and server.
+
+Two modules hold the only shared code, and the library search in the
+browser and the card search on the server both call each of them, so both
+read the same text by the same rules: `set-number.ts` for "set code +
+collector number", and `fuzzy.ts` for names. Which cards each shows depends
+on what it searches: the library search also reads set codes and set names,
+and each keeps, of what it searches, only the matches needing the fewest
+typos: the cards the filters leave in one, the names of the whole index in
+the other.
+
+`set-number.ts` says what counts as "set code
++ collector number" and which printings it matches. Accepted: `neo 172`, `neo/172`,
+`neo#172`, `neo:172` and `neo-172` (a hyphen only before a digit, so
+`plst tsp-157` keeps its hyphenated number), in any case. The number may
+be only its start, so results narrow as it is typed. The card search
+lists the matches closest first, as a fuzzy search would: the number exactly as typed, then the numbers that add the fewest
+characters to it, so `14` gives 140 before 1400, with ties in number
+order. On the real index `10e 1` answers 1, 1★, 10 to 19, then 11★, 15★,
+19★, 100 and on. Within one number English comes before other
+languages; the app never shows a language, so where a printing with no
+recorded language falls is left undecided and untested. Before Phase 6 each
+search had its own rule and they disagreed on the hyphen, on partial
+numbers and on unusual characters (decision 27 below).
+
+`fuzzy.ts` is the name rule: the card search ranks with it and the library
+search filters with it (decision 29 below). It has no dependency.
+- **Words.** Apostrophes (`'` `‘` `’` `ʼ` `` ` `` `´`) and periods are taken
+  out where they stand ("Lim-Dûl's" gives `duls`, "Ph.D." `phd`); then
+  accents and case go (Unicode NFKD, combining marks dropped, lower case),
+  and the text is split at every run of characters that are not a letter
+  or a digit. A query is read the same way, so a phone's curly apostrophe is
+  the straight one, and a query of marks alone (`--`) finds no name.
+- **A typed word against a word of the name**: whole, its start, inside it,
+  or within its typos. A typo is a letter left out, added or replaced, or two
+  neighbours swapped. A typed word may hold none up to 3 letters, one at 4
+  or 5, and two from 6.
+- **A query against a name.** Every typed word must match some word of the
+  name, in any order. Letters run together (a space or a hyphen left out:
+  `limdul`, `lightningbolt`) count as one typo, when the words alone match
+  nothing or need more than one. Closeness is typos × 4 plus the kind, lower being
+  closer: 0 the whole name word for word, 1 its first words (the last
+  perhaps only begun), 2 words or their starts in any order, 3 inside a word
+  or run together.
+- **What is shown.** Three levels: no typo; typos in whole words (and
+  letters run together); also a typo in the last typed word read as only
+  begun (`conutersp` for Counterspell). A level is tried only when the one
+  before finds nothing, and within it only the names needing the fewest
+  typos are kept, so a name typed right is never joined by the names a typo
+  away from it, and is answered without a typo being measured at all.
+
+The typo limits (one from 4 letters, two from 6) were measured on the real
+index (Phase 6, decision 14): they are the shortest typed words at which a
+tolerated typo still puts the card meant within the phone's first four rows
+at least half the time. Before Phase 6 both searches matched a name's
+accents and punctuation exactly, so "Lim-Dul" without its accent, "narset
+parter" without its comma and a name typed with a curly apostrophe found
+nothing, and the card search listed a two-faced card once per face and a
+renumbered promo once per number (decisions 29 and 30 below).
+
+The client (`web/src/lib/api.ts`) turns every failure into one error with
+a message a person can read: the server's own `error` text when there is
+one, "Request failed (status)" when there is not, "Network error. Is the
+server running?" when nothing answered, and "Unexpected reply from the
+server" for a success that is not JSON. The server never sends that last
+case and the service worker never touches `/api/*`, so it can only come
+from something in between, such as a proxy or a network's sign-in page.
 
 ### 4. Training-side exports (`training/scripts/`)
 
@@ -228,12 +509,12 @@ None. Single-user; no user concept in the data model.
 | Build | Vite 8 + vite-plugin-solid | Standard SPA build; emits onnxruntime wasm as assets |
 | Modals | Native `<dialog>` | Focus trapping and the top layer without a component kit; the app adds the scroll lock |
 | Icons | lucide-solid | Only remaining UI dependency |
-| Detection | onnxruntime-web (wasm) | On-device, works offline once cached |
+| Detection | onnxruntime-web (wasm) | On-device; the model is cached by the service worker where one runs (at `localhost` or over https, not over plain http on the LAN) |
 | Server | Hono 4 on `@hono/node-server` | ~14 KB typed router; adapters for other hosts exist should a cloud deployment want one |
 | Runtime | Node 24 | Native TypeScript execution, built-in `node:sqlite` and test runner |
 | Inference | onnxruntime-node + sharp | CPU execution provider; libvips bicubic matches PIL |
 | Parquet | hyparquet | Pure JS reader, snappy built in |
-| Tooling | pnpm, Biome, `node --test` | `app/` is a pnpm workspace: `web/` and `server/` each list their own runtime dependencies; one install, one hoisted `node_modules`, one lockfile, one `tsconfig.json`, one linter, zero test frameworks |
+| Tooling | pnpm, Biome, `node --test` | `app/` is a pnpm workspace: `web/` and `server/` each list their own runtime dependencies; one install, one hoisted `node_modules`, one lockfile, one `tsconfig.json`, one linter, no framework for the unit tests (Playwright, a development dependency, runs the interface layer of Phase 6's integration tests; their server layer runs under `node --test`) |
 
 ### Server environment
 
@@ -242,8 +523,28 @@ None. Single-user; no user concept in the data model.
 | `DATA_DIR` | the repository's `data/` | Root of all persistent state (gitignored; `/data` in the container) |
 | `PORT` / `HOST` | `3000` / `0.0.0.0` | Listen address |
 | `WEB_DIST` | `app/dist` | Built frontend; empty string = API only |
-| `SCAN_CONCURRENCY` | `2` | Max simultaneous forward passes |
-| `EMBED_THREADS` | min(cpus, 8) | ONNX intra-op threads |
+
+The model uses as many threads as the machine has cores, at least 1 and
+at most 8. This is not a setting: the `EMBED_THREADS` variable that once
+overrode it was removed in [Phase 6](phase6-validator.md).
+
+A scan runs in one of two scan workers, worker threads of the server's
+process (`scan-worker.ts`, Phase 6, decision 38), each with a model of its
+own; the index is read once into memory they share. The server's thread
+only hands the photo over and turns the rows found into printings, so
+every other request is answered while a scan is worked on (Experiment 6).
+Two scans are worked on at once, since at most two devices scan at once;
+a third waits its turn. The number is the constant `SCAN_WORKERS`, not a
+setting.
+
+On SIGINT or SIGTERM the server stops taking connections and answers the
+requests in flight. After at most 3 s it tells the workers to end: each
+finishes the scan in its hand, which is answered; a scan still waiting
+gets 503 "The server is stopping". Then it closes the connections still
+open and the database, and exits (`shutdown.ts`). It never exits while a
+worker is in its model's work: that makes onnxruntime-node abort the
+process (Experiment 7). If a scan worker stops by itself, the server stops
+the same way, with exit code 1.
 
 ### Data directory
 
@@ -263,19 +564,31 @@ All JSON except where noted. Errors are `{ error, status }`.
 
 | Method | Path | Body / query | Response |
 |--------|------|--------------|----------|
-| GET | `/api/health` | | `{ ok, cards_indexed, library_size }` |
+| GET | `/api/health` | | `{ ok, cards_indexed, library_size }`; `cards_indexed` counts printings (distinct Scryfall ids), not index rows |
 | GET | `/api/library` | | `{ cards: CardEntry[] }` newest first, printing attributes attached |
-| POST | `/api/identify` | raw `image/jpeg` or `image/png` body (<= 12 MB) | `IdentifyResponse` (nothing stored) |
-| POST | `/api/cards?card_id=&scryfall_id=&foil=0|1` | the photo as body | `201 AddCardResponse`; empty `scryfall_id` adds an unidentified card |
+| POST | `/api/identify` | raw `image/jpeg` or `image/png` body (<= 12 MB) | `IdentifyResponse` (nothing stored); 400 when the image cannot be read |
+| POST | `/api/cards?card_id=&scryfall_id=&foil=0|1` | the photo as body; `foil` may be left out (not foil) | `201 AddCardResponse`; 400 when `scryfall_id` is missing or not in the index, or `foil` is anything but `0` or `1`, and then nothing is stored |
 | GET | `/api/cards/:id` | | `{ card }` |
-| PUT | `/api/cards/:id` | partial `UpdateCardRequest` | `{ card }`: another id if the change folded into an existing card |
+| PUT | `/api/cards/:id` | partial `UpdateCardRequest`; copies change by `count_change` (1 or -1), never by a whole count | `{ card }`: another id if the change folded into an existing card; 400 when the printing is not in the index, or is cleared, or when the change would take the count below 1 or above 9999 |
 | DELETE | `/api/cards/:id` | | `{ success: true }` (404 if absent) |
-| GET | `/api/search?q=` | >= 2 chars; a name, or set code + collector number | `{ cards: ScryfallCard[] }` up to 50, number matches first, then ranked names |
+| GET | `/api/search?q=` | >= 2 chars; a name, or set code + collector number | `{ cards: ScryfallCard[] }` up to 50, number matches first, then names closest first; each printing once |
 | GET | `/api/export?format=full\|moxfield` | | `text/csv` attachment; `full` (default) is the app's layout, `moxfield` is Moxfield's |
-| POST | `/api/import?mode=set\|add` | Moxfield collection CSV body (<= 8 MB) | `ImportResponse` counts + unmatched names |
+| POST | `/api/import?mode=set\|add` | Moxfield collection CSV body (<= 8 MB) | `ImportResponse` counts + unmatched names; 400 for an empty file, a file with only its header line, or one that is not a Moxfield collection, and then nothing is stored |
 | GET | `/scans/:id.jpg` | | photo, `private, must-revalidate` |
 | GET | `/models/*` | | ONNX files, 1-day cache |
-| GET | `/*` | | SPA (hashed assets immutable, shell `no-cache`) |
+| GET | `/*` | | SPA (`/assets/*`, whose names are hashed, immutable; every other file and the shell `no-cache`) |
+
+The server accepts exactly what the app sends and nothing beside it: a
+photo is `image/jpeg` or `image/png`; `foil` is `0`, `1` or left out, and
+any other value (`true`, `01`, an empty `foil=`) is refused with 400 `foil
+must be "0" or "1"` before the photo is read, so nothing is stored (Phase 6,
+decision 23); a card update carries `count_change`, and a whole `count` sent
+anyway is ignored, like any field a client does not own. An import's `mode`
+and an export's `format` are one of their two values or left out, and any
+method on an unknown `/api` address answers the JSON 404 "No such
+endpoint". Until Phase 6 the server
+also took `application/octet-stream` and `foil=true`, and kept any `.wasm`
+file for good wherever it sat; nothing used those, and they were removed.
 
 `IdentifyResponse` = `{ confidence, similarity, candidates[5] }`;
 `AddCardResponse` = `{ card, merged }` where `card` is the owning row when
@@ -286,11 +599,23 @@ falling back to search. `card_id` must match
 
 ### Scan decision
 
-| Best similarity | Confidence | Row created |
-|-----------------|------------|-------------|
-| >= 0.70 | CONFIDENT | identified |
-| >= 0.40 | AMBIGUOUS | identified (best guess) |
-| < 0.40 or no hits | NO_MATCH | placeholder (`scryfall_id = null`, name "Unknown") |
+| Best similarity | Confidence | What the review offers |
+|-----------------|------------|------------------------|
+| >= 0.70 | CONFIDENT | the match, ready to add |
+| >= 0.40 | AMBIGUOUS | the best guess, ready to add or correct |
+| < 0.40 or no hits | NO_MATCH | Search or Discard, and "Show the closest guesses" when there are candidates; nothing can be added until a printing is chosen |
+
+Every card has a printing. A scan that matches nothing is added by
+searching for the card, or by picking one of the closest guesses when the
+index gave any, and a card that is not in the index cannot be
+added until the index is refreshed. The database says so too: two triggers
+in `schema.sql` refuse a row without a `scryfall_id`, on insert and on
+update. SQLite cannot add `NOT NULL` to an existing column, so triggers are
+what a database from before the rule can be given; it gets them the next
+time it is opened. Rows without a printing that such a database already
+holds are not removed. Until Phase 6 a NO_MATCH scan could be added as an
+"unidentified" card named "Unknown", and an import kept unknown rows the
+same way; both were removed (decision 26 below).
 
 If the best hit is below **0.90**, the image is embedded again rotated 180
 degrees and the better orientation wins (Experiment 2).
@@ -299,21 +624,25 @@ Scanning is two calls. `POST /api/identify` runs the photo through the
 index and returns confidence + candidates; nothing is stored. The review
 works on a local draft (printing, foil) and `POST /api/cards` with the
 photo as body writes the card once the user taps Add. Discarding or closing
-the sheet before that leaves nothing behind, so there is no row to roll
-back and no orphaned photo. A binder page identifies every crop up front
-and adds each card as it is confirmed.
+the sheet before that leaves nothing behind, also while the photo is still
+being worked on, so there is no row to roll
+back and no orphaned photo; once Add is pressed, closing the sheet does not
+stop the card being added. A photo is one card: a photo in which more than
+one card is found is not taken, so nothing of it is identified or stored
+(Phase 6, decision 30).
 
 One row per printing + foil, always, and the database is what says so: a
-partial unique index on `(scryfall_id, foil)` for identified rows
-(`uq_cards_printing`, `db.ts`). Adding a card is one upsert statement,
+unique index on `(scryfall_id, foil)` (`uq_cards_printing`, `db.ts`; it is
+partial, a leftover from when a row could lack a printing). Adding a card is one upsert statement,
 `INSERT … ON CONFLICT DO UPDATE` adding the counts and taking the newer
 added date, so the outcome is atomic whatever else is writing (the
-response carries the owning card and `merged: true`; the review says "you
-already have this ×N" before Add). A foil flip or corrected printing that
+response carries the owning card and `merged: true`; before Add the review
+says how many copies are already held and what Add makes it). A foil flip or corrected printing that
 would land on a card already held folds into it inside the same
-transaction, an import adds to what is there, and placeholders, which have
-no printing, are exempt from the index. The survivor keeps its id, takes
-the newest added date so it sorts as recently added, and inherits the
+transaction, and an import folds into what is there (taking the file's
+count, or adding its copies). The survivor keeps its id, takes
+the newest added date so it sorts as recently added (after an import that
+sets the file's count, only when it gained copies), and inherits the
 folded row's photo if it had none; moving photos is the part the database
 cannot do and is what `library.ts` is for. A database written before the
 rule is folded once at startup and then gets the index; the review library
@@ -416,6 +745,10 @@ worker pool or separate service is warranted.
 #### Verdict
 Adopted as is. The old Rust server serialised scans on a mutex with one
 intra-op thread; this one bounds concurrency at 2 and uses 8 threads.
+(The bound of 2 was the `SCAN_CONCURRENCY` setting, removed in Phase 6.)
+Superseded in Phase 6, decision 38: each pass held the server's one
+thread, so every other request waited for it; the model and the search now
+run in two worker threads of the same process (Experiment 6).
 
 ### Experiment 4: Browser pipeline end to end in headless Chromium
 
@@ -454,6 +787,9 @@ land miss is a synthetic-scene limitation (it needs the real photo eval in
 Phase 4 data, not a pasted scan). Screenshots of every screen (empty,
 grid, detail, search, scanner, match, duplicate, batch, candidates, no
 card; dark and light; phone and desktop) were reviewed before sign-off.
+The binder page's review it reached ("Card 1 of 3") was removed in Phase 6
+(decision 30): one photo is one card, and the same photo now gives the notice
+"More than one card found. Scan one card per photo.", with nothing sent.
 
 ### Experiment 5: Moxfield round trip on a real collection
 
@@ -485,25 +821,207 @@ collection. The catalog now registers every set + number a printing has
 had, so renumbered promos resolve by either number and the file imports
 with nothing unmatched.
 
+### Experiment 6: A scan in a worker thread, and one worker or two (Phase 6, decision 38)
+
+#### Hypothesis
+With the preparation of the photo, the model's passes and the search of the
+index in a worker thread, nothing a scan does holds the server's own
+thread: other requests are answered while scans are worked on in about the
+time they take alone, and a scan itself takes no longer. A second worker,
+with a model of its own, answers two scans that arrive together sooner than
+one worker does, for the memory of a second model.
+
+#### Setup
+- Four servers, each a copy of `app/`: the server as it stood (a scan on
+  the server's thread, one at a time); the change with one scan worker; with
+  two, each reading the index for itself; and with two sharing one copy of
+  the index, as kept. Each started API-only on a scratch data directory
+  linked to the real index and models, with a library of 3,500 cards
+  imported through the API (decision 32 of Phase 6).
+- autocannon 9.0.0, one connection each: 300 `GET /api/library` alone; 100
+  scans alone of a rectified card (the `m11 146` Scryfall reference, 143
+  KB, one pass) and 100 of it turned upside down (two passes); `GET
+  /api/library` for as long as two other connections send 50 scans each,
+  the one-pass photo on one and the two-pass photo on the other. Two scans
+  arriving together, as two devices send them: 50 pairs of each photo sent
+  at once from two connections, the times of the first and the second
+  answer.
+- Node's `perf_hooks.monitorEventLoopDelay` (1 ms resolution) in the
+  server's main thread, loaded with `--import`, read and started afresh
+  around each of those runs. The start: from the process's spawn to its
+  "Listening" line. Memory: `VmRSS` and `VmHWM` of the process; and
+  apart, on an empty library, at "Listening" and after 40 scans sent one
+  after another.
+- The dev machine (Ryzen 9 5900X, 24 logical CPUs), busy with another job
+  throughout: load average 20 to 42 over the runs, given below.
+
+#### Results
+
+Latencies in ms, p50 / p90 / p99 (max).
+
+| Measure | As it stood | One worker | Two workers, an index each | Two workers, one index (kept) |
+|---------|-------------|------------|----------------------------|-------------------------------|
+| Library alone | 32 / 39 / 57 (62) | 33 / 38 / 53 (65) | 33 / 38 / 48 (59) | 28 / 37 / 48 (58) |
+| Library while two connections scan | 467 / 648 / 752 (779) | 38 / 50 / 78 (141) | 39 / 56 / 84 (108) | 38 / 53 / 86 (137) |
+| Library loads answered meanwhile | 200 in 80 s | 2,159 in 84 s | 1,662 in 69 s | 1,639 in 66 s |
+| Main thread's loop delay during one-pass scans alone, p99 / max | 562 / 1,536 | 2.9 / 17 | 2.9 / 37 | 2.9 / 18 |
+| Main thread's loop delay during two-pass scans alone, p99 / max | 634 / 790 | 2.8 / 61 | 2.9 / 85 | 2.9 / 36 |
+| Main thread's loop delay while two connections scan, p99 / max | 708 / 780 | 76 / 137 | 80 / 113 | 82 / 133 |
+| A scan alone, one pass | 489 / 600 / 771 (1,548) | 554 / 672 / 792 (836) | 543 / 676 / 725 (767) | 513 / 627 / 764 (801) |
+| A scan alone, two passes | 1,055 / 1,260 / 1,385 | 975 / 1,229 / 1,366 | 1,083 / 1,304 / 1,464 | 1,034 / 1,199 / 1,355 |
+| Pair of one-pass scans, first answered | 545 / 630 / 737 | 561 / 691 / 778 | 656 / 929 / 1,015 | 666 / 833 / 1,020 |
+| Pair of one-pass scans, both answered | 1,108 / 1,239 / 1,444 | 1,133 / 1,316 / 1,422 | 680 / 986 / 1,174 | 720 / 902 / 1,031 |
+| Pair of two-pass scans, first answered | 1,018 / 1,241 / 1,606 | 1,079 / 1,249 / 1,408 | 1,419 / 1,612 / 1,962 | 1,292 / 1,635 / 1,973 |
+| Pair of two-pass scans, both answered | 2,132 / 2,399 / 2,736 | 2,085 / 2,352 / 2,591 | 1,545 / 1,758 / 1,995 | 1,421 / 1,715 / 1,995 |
+| Start, spawn to listening | 2.0 s | 1.6 s | 2.0 s | 1.5 s |
+| Resident at listening, 3,500 cards | 1,245 MB | 1,270 MB | 2,133 MB | 1,740 MB |
+| Resident at the end; peak | 1,372; 1,438 MB | 1,370; 1,741 MB | 2,515; 2,640 MB | 2,148; 2,238 MB |
+| Empty library: resident at listening; after 40 scans | 1,239; 1,329 MB | 1,236; 1,383 MB | 2,097; 2,309 MB | 1,768; 1,988 MB |
+| Stop on SIGTERM | exit 0, 188 ms | exit 0, 221 ms | exit 0, 453 ms | exit 0, 273 ms; with the workers told to end, not terminated (kept): exit 0, 242 to 274 ms, three stops after a scan |
+| Load average (1 min) over the run | 26 to 33 | 27 to 33 | 29 to 43 | 20 to 35 |
+
+The library's own load is about 30 ms of the main thread's work for 3,500
+cards (its delay p99 of 43 to 46 ms alone, in every column): that is not a
+scan, and it stays. The scans from two connections in the second-last
+column took 821 / 983 / 1,192 ms (one pass) and 1,313 / 1,694 / 1,841 ms
+(two passes) each, against 1,600 to 2,146 ms with one worker. The memory
+of the second worker is its model, 500 to 600 MB with the index shared (at
+listening 1,740 against 1,270 MB with the library, 1,768 against 1,236 MB
+without; after 40 scans 1,988 against 1,383 MB); each worker reading the
+index for itself added 330 to 390 MB more.
+
+#### Verdict
+Adopted, with two workers sharing one index. With the scan off the server's
+thread a library load while scans are worked on takes about what it takes
+alone (p50 38 ms against 28 to 33 alone; 467 ms before), and the main
+thread's longest stall during scans alone fell from 1,536 and 790 ms (one
+and two passes) to 18 and 36 ms in the server as kept; a scan alone takes
+as long as before, within the noise of a busy machine.
+Two workers finish the pair of scans two devices send together sooner, both
+answered at p50 720 against 1,133 ms (one pass) and 1,421 against 2,085 ms
+(two passes), 32 to 36% sooner, for 500 to 600 MB more memory; the first of
+the two is answered later, since the two passes share the machine: 666
+against 561 ms and 1,292 against 1,079 ms, 19 to 20% later. Three more
+runs of the same pairs came out alike; in all, the pair 17 to 36% sooner,
+the first answer 19 to 53% later. Each worker reading the index for itself
+cost another 330 to 390 MB for nothing, so the index is read once into
+shared memory. Never more than two: at most two devices scan at once.
+
+### Experiment 7: A stop with scans in work, and a start that fails (decision 38)
+
+#### Hypothesis
+Since decision 38 the process ending while a scan worker is in its model's
+work aborts it (onnxruntime-node's binding throws `Napi::Error`, SIGABRT,
+every scan in work lost), as a worker ended from outside does. Two paths
+did end it so: the stop's 3 s limit, which exited the process outright, and
+a start that failed while the models loaded, which exited at once; both
+were seen to abort. With the limit closing the
+connections instead, the process exiting only once the workers have ended
+(each after the work in its hand), and a failed start ending the workers
+first, no stop and no failed start aborts, and the requests in flight are
+answered up to the limit as before.
+
+#### Setup
+- Two copies of `app/server`: as decision 38 first left it, and with the
+  fix (`shutdown.ts`: at the limit `server.closeAllConnections()`, the exit
+  only after the workers' end and the database's close; `index.ts`: a
+  start that fails ends the workers first). In both, a change for the
+  probe only lets the metadata fail a set time into the start, while the
+  models load.
+- Each try a fresh server, API-only, on a scratch data directory linked to
+  the real index and models, without core files; SIGTERM, then the exit
+  (code or signal) and its time after the signal, what each request got,
+  the abort's line in the log, and whether the database was closed (its
+  `-wal` file gone).
+- Stops: idle (3 tries); two scans at once on two connections, SIGTERM
+  150 ms after (6); one scan on a connection kept alive, as a browser's,
+  SIGTERM 150 ms after (3); two kept-alive connections each sending a scan
+  as soon as the last is answered, SIGTERM 500 ms in (6). Starts failing
+  300, 600 and 1,000 ms in (3 each).
+- The dev machine, busy with other jobs throughout: load 25 to 30.
+
+#### Results
+
+| Stop | Before the fix | With the fix |
+|------|----------------|--------------|
+| Idle | exit 0, 188 to 288 ms (3 of 3) | exit 0, 214 to 242 ms (3 of 3) |
+| Two scans | exit 0, 1.3 to 2.1 s, both answered (6 of 6) | exit 0, 1.2 to 1.8 s, both answered (6 of 6) |
+| One scan, its connection kept alive | exit 0 at the limit, 3.2 s, the database not closed (3 of 3) | exit 0, 3.2 to 3.3 s, the database closed (3 of 3) |
+| Two devices scanning without a pause | SIGABRT 3.4 to 3.8 s (5 of 6), exit 0 at 3.3 s (1); the database not closed | exit 0, 3.7 to 4.5 s (6 of 6); the database closed |
+| Start failing 300, 600 or 1,000 ms in | SIGABRT (9 of 9) | exit 1 (9 of 9), once the models had loaded, 1.5 to 2.1 s after the spawn |
+
+No abort with the fix in any try. At the limit the server's log shows the
+scan in each worker's hand finished (200, its answer dropped).
+
+#### Verdict
+Adopted. The limit closes the connections in place of ending the process,
+which exits only once its workers have ended and the database is closed,
+and a start that fails ends the workers before it exits. A stop now takes
+as long as the scans in the workers' hands at the limit, under 1.5 s more
+here; a scan waiting or in work at the limit gets no answer, and the
+database is closed, where before it was not. -- Superseded in part by
+Experiment 8: a scan in work at the limit is answered again.
+
+### Experiment 8: A scan in a worker's hand at the limit is answered (decision 38)
+
+#### Hypothesis
+Experiment 7's stop closed every connection at the 3 s limit, then waited
+for the workers, so a scan in a worker's hand lost its answer though the
+worker finished it. Telling the workers to end at the limit and waiting for
+them before any connection is closed answers it, a scan still waiting is
+refused with 503 "The server is stopping", and no stop aborts.
+
+#### Setup
+- Two copies of `app/server`: Experiment 7's stop, and `shutdown.ts` as
+  kept. Experiment 7's probe: a fresh server each try, API-only, without
+  core files, each answer as the client gets it. Two devices sending a
+  two-pass scan at once on kept-alive connections, SIGTERM 150 ms after (6
+  tries of each copy with processor priority, 6 without); two devices
+  scanning without a pause, SIGTERM 500 ms in (4 of each).
+
+#### Results
+
+| Stop (load) | Experiment 7's stop | The stop as kept |
+|------|---------------------|------------------|
+| Two devices' two-pass scans (21 to 32) | both answered; exit 0, 3.19 to 3.30 s (12 of 12) | both answered; exit 0, 3.20 to 3.34 s (12 of 12) |
+| Two devices scanning without a pause (26 to 31) | the scan in each device's hand at the limit reset (8 of 8); exit 0, 3.55 to 3.89 s | the scan in each device's hand at the limit answered 200 (8 of 8), the next each device sent refused, 503; exit 0, 3.60 to 3.86 s |
+
+The unit test `shutdown.test.ts` holds the order with three requests
+(answered before the limit, in a worker's hand at the limit, still open):
+the workers told to end at the limit and waited for, then the
+connections, the database and the exit.
+
+#### Verdict
+Adopted. The workers are told to end at the limit and waited for, so the
+scan in each one's hand is answered and those still waiting are refused;
+only then the connections, the database and the exit.
+
 ## Validation
 
 1. **Functional**: scan a card from the phone camera -> correct match in the library.
-2. **Multi-card**: binder page -> every card reviewed through the batch flow.
+2. **Multi-card**: binder page -> every card reviewed through the batch flow. (Superseded in Phase 6, decision 30: one photo is one card, and a photo in which more than one card is found is not taken; the scanner says "More than one card found. Scan one card per photo." and nothing is sent or stored.)
 3. **Edit flow**: correct a wrong match via candidates or search.
 4. **Cross-device**: iPhone Safari, Android Chrome, desktop Chrome.
-5. **PWA**: installable, app shell cached, detector model cached.
+5. **PWA**: added to the home screen; at `localhost` or over https, the app shell and the detector model cached by the service worker (over plain http on the LAN no worker registers, so nothing is cached by one).
 6. **Parity**: Node embeddings vs Python-built index (Experiment 1).
 7. **Container**: `docker run` with mounted `/data` serves the app and scans.
 8. **Fail-fast**: server exits with a clear message if a required file is missing.
 9. **Moxfield round trip**: import the real collection export, re-import, export, compare (Experiment 5).
-10. **Folding**: on the review library (1,650 rows written before the rule) startup folded 31 rows into 1,619; a scan of an owned printing raised its count with the review reading "It's now ×7"; "Wrong card" moved that one copy to the other printing and left the review open with foil still editable; Discard took the copy back out, leaving every count as before.
+10. **Folding**: on the review library (1,650 rows written before the rule) startup folded 31 rows into 1,619; a scan of an owned printing raised its count with the review reading "It's now ×7"; "Wrong card" moved that one copy to the other printing and left the review open with foil still editable; Discard took the copy back out, leaving every count as before. (This was the scan-first review, since superseded: a scan now stores nothing until Add, the review says how many copies are held and what Add makes it, and Discard has nothing to take back.)
 
-Automated: `make check` runs typecheck, Biome, 60 server tests (store,
-FAISS format, the one-row-per-printing library service, identify/add,
-catalog enrichment, HTTP routes incl. validation and traversal, CSV
-parse/write, Moxfield import) and 24 web tests (detector
-decoding/orientation, homography, UUID fallback, library filters/sort/URL
-state, theme, owned-printing lookup). `make parity` runs Experiment 1.
+Automated: `make check` runs typecheck, Biome, 200 server tests (store,
+FAISS format, the one-row-per-printing library service, identify/add, the
+scans worked on two at a time in the order they arrive, the scan workers on
+a model and an index made by the test, catalog enrichment, both searches
+and the name rule, HTTP routes incl. validation, body limits, static files and traversal, the
+request log, the client's requests against the routes, CSV parse/write,
+Moxfield import, image preprocessing, configuration) and 86 web tests
+(detector decoding/orientation, homography, the photo's downscale, no card
+cut out of a photo of several, UUID fallback, library filters/sort/URL
+state, the library store, the API client, theme, notices, the sheet's fit, owned-printing lookup), and
+compares their coverage with the baseline. The defects these tests found, and what was done about each,
+are recorded in [Phase 6](phase6-validator.md). `make parity` runs
+Experiment 1.
 
 ## Checklist
 
@@ -517,10 +1035,11 @@ state, theme, owned-printing lookup). `make parity` runs Experiment 1.
 
 ### Frontend
 - [x] SolidJS SPA with Vite + Tailwind v4 (`web/`), native dialogs, URL search/sort state
-- [x] Library grid with photo/art toggle, count/foil/unidentified badges, image fallback
-- [x] Card detail: optimistic count, foil toggle, identify / change printing via search, delete with confirm
+- [x] Library grid with photo/art toggle, count/foil badges, image fallback
+- [x] Card detail: optimistic count, foil toggle, change printing via search, delete with confirm
+- [~] "Unidentified" badge on the grid and the detail, "Identify this card", "Add as unidentified" on a scan that matches nothing, and the "Needs identifying" filter -- Removed in Phase 6: every card has a printing (decision 26 below)
 - [~] Scanner live viewfinder with detection overlay -- Removed: the phone's picker offers the camera, and getUserMedia needs https
-- [x] Scanner: single "Choose a photo" action (picker offers camera on phones, drag-and-drop on desktop), preview, foil toggle, single and batch flows
+- [~] Scanner: single "Choose a photo" action (picker offers camera on phones, drag-and-drop on desktop), preview, foil toggle, single and batch flows -- Superseded: one photo is one card (Phase 6, decision 30)
 - [x] Scan review for CONFIDENT / AMBIGUOUS / NO_MATCH with candidates-first correction; a corrected printing returns to the review (foil can still be set); nothing is stored until Add
 - [~] Every scan created a row + photo up front, edited in place by the review -- Superseded: identify first, add on confirmation (no row to roll back, closing the sheet adds nothing)
 - [~] Per-copy edits (`copies` on PUT/DELETE) so a folded scan could still be corrected -- Removed with the above: the review edits a draft, not a row
@@ -529,19 +1048,33 @@ state, theme, owned-printing lookup). `make parity` runs Experiment 1.
 - [x] Detector decoding for end-to-end YOLO26 output; portrait normalisation fixes CCW-tilt corner order
 - [x] Export CSV link, error toasts, dark mode
 - [x] PWA manifest + service worker (v2 buckets)
-- [x] Unit tests for decoding/NMS/orientation and homography (8 tests)
+- [x] Unit tests for decoding/NMS/orientation and homography (8 tests then, 15 after Phase 6)
 - [x] Design pass: token system, card-frame motif, segmented sort (replaces native select), single count, one upload action, consistent sheet header/footer (Experiment 4 screenshots)
 - [x] Headless-Chromium review tooling (`app/scripts/screenshot.mjs`, `make_test_scenes.py`); full upload-to-review flow verified in the browser
 - [x] Plain-http (LAN) support: UUID fallback, persistent failure notice, photo preview, 2048 px downscale, HEIC handled via the accept list -- verified by loading the app through the LAN address in headless Chromium (insecure context)
 - [x] Bottom sheets on phones, fit-content modals on desktop, toasts in the top layer; picker-cancel no longer closes the sheet (verified by dispatching the input's `cancel` event)
 - [x] Swipe down to close on phone sheets (native `<dialog>` kept; ~60 lines of touch handling, no component library) -- verified in headless Chromium with synthetic `TouchEvent`s: slow 40 px drag springs back, drag from a scrolled list scrolls instead, 220 px drag closes, desktop layout ignores the gesture
-- [x] The page behind an open sheet no longer scrolls: root `overflow: hidden` via `:has()` plus a touch guard that only lets moves through to a scrollable region inside the sheet -- verified by computed style and synthetic touch events (real gestures cannot be synthesised in headless Chromium)
+- [x] The page behind an open sheet no longer scrolls: root `overflow: hidden` via `:has()` plus a touch guard that only lets moves through to a scrollable region inside the sheet -- verified by computed style and synthetic touch events (real swipes came with Phase 6, Experiment 1)
 - [x] Sheets follow the visual viewport so the on-screen keyboard no longer pushes them off-screen (`lib/sheet-fit.ts`, unit-tested; wiring verified with a shrunken viewport in headless Chromium)
 - [x] Search by set code + collector number in the "wrong card" / identify flows, language independent
-- [x] Library filters (colour, mana value, rarity, type, printing, copies, needs identifying, set, artist) in a sheet with live result count, active-filter chips, name-only search inside the filter scope, six sorts in a sort sheet; `lib/filters.ts` covered by 11 unit tests; screenshots reviewed on phone and desktop, dark and light
+- [x] One set + number rule for the library search and the card search (`shared/set-number.ts`) -- verified on the real index (`m11-146`, `m11 14` and `sld 681Φ` answered in 11 to 43 ms) and in headless Chromium at 430x932 and 1280x900 in both themes
+- [x] Library filters (colour, mana value, rarity, type, printing, copies, set, artist) in a sheet with live result count, active-filter chips, a search over names and sets inside the filter scope, six sorts in a sort sheet; `lib/filters.ts` covered by 11 unit tests; screenshots reviewed on phone and desktop, dark and light
 - [x] Card detail shows set name, type line, rarity, mana value and artist from the catalog
 - [x] Settings sheet: Moxfield CSV / full CSV downloads, Moxfield import with count mode and a result summary; photo-less cards show art or an empty frame (Experiment 5 screenshots on phone and desktop)
 - [x] Appearance setting (System / Light / Dark) persisted and applied before first paint; verified in headless Chromium with the OS emulated the opposite way and across a reload
+- [x] Copies change by one: plus and minus send `count_change`, never the total, and show the count the server answers; the delete question names the photo only for a card that has one (Phase 6, decisions 12 and 20) -- verified by unit tests and in headless Chromium at the phone, the tablet and 1080p in both themes, with another device changing the count through the API
+- [x] Closing the scanner abandons the photo it is working on; a card whose Add was pressed is still added (Phase 6, decision 13) -- verified in headless Chromium at the phone, the tablet and 1080p: closed during detection or identification, for one card or a binder page, nothing waits on reopening and no identify request follows the close
+- [x] Notices drawn above an open sheet, a tap on one only dismissing it (Phase 6, decision 17) -- verified in headless Chromium at all five viewports of Phase 6, by the colour drawn at the notice and the element found at its centre
+- [x] The import report worded for the mode it ran in, the notice counting the rows that went in, the mode and the report gone once Settings closes (Phase 6, decisions 18, 20 and 26) -- verified in headless Chromium at the phone, the tablet and 1080p
+- [x] The toolbar count blank while an empty library loads; "No printings found" only once a search has come back empty (Phase 6, decision 20) -- verified in headless Chromium at the phone, the tablet and 1080p, with the requests held back
+- [x] Centred sheets follow the visual viewport too, and the focused search field is brought back into sight when the keyboard comes up; a pinch-zoom on a wider screen leaves the sheet where it was (Phase 6, decision 19) -- `lib/sheet-fit.ts` unit-tested; verified in headless Chromium with the keyboard simulated at the tablet, the tablet on its side, the phone, 1080p, 2K and 4K, and with a real pinch sent through the DevTools session
+- [x] The library loaded again when the app comes back into view, kept in a store by card id, so that a card that did not change keeps its tile and an open card detail keeps what it shows; a change that fails put back from a copy taken before it (Phase 6, decision 24) -- the reload rule unit-tested (`lib/library.ts`); verified in headless Chromium at the phone, the tablet and 1080p in both themes, with a real return by window focus and a simulated `visibilitychange`
+- [x] Library search by the shared name rule (`shared/fuzzy.ts`), only the fewest typos shown, a set name read by its words, a two-faced card found by either face (Phase 6, decisions 14 and 28) -- unit-tested; seen in headless Chromium at the phone, the tablet and 1080p in both themes, by the name rule and by a two-faced card's back face, a typo of it, its front face and both faces
+- [x] A reload opens the page at its top: `history.scrollRestoration` set to `manual` in `index.tsx` before the first render (Phase 6, decision 21) -- verified in headless Chromium: without the line the reloaded page came back at the old scroll position in 19 of 80 runs at 2K and 4K, with it in none of 80; sorting with the page scrolled, the view kept in the address and a return to the tab unchanged at all five viewports
+- [x] One photo is one card (Phase 6, decision 30): the scanner keeps its single "Choose a photo" action (picker offers camera on phones, drag-and-drop on desktop), preview and foil toggle, and its pick step reads "One card per photo"; a photo in which more than one card is found is not taken ("More than one card found. Scan one card per photo.", kept until dismissed, the scanner back at its pick step; nothing of the photo cut out, sent or stored); the review of a page (`BatchReview`, "Card 1 of 3", Skip, Try again, the end summary, "Scan more") removed -- verified by a unit test (`lib/scan-pipeline.ts`: nothing of a photo of several cards is cut out), by the integration test `2b.cards.scanner.choose.several`, which passed at all five viewports and failed at the phone under each of four breaks (the page's first card reviewed; its cards sent to be identified and the answers dropped; the notice gone by itself after three seconds; the notice faded to opacity 0 and left in the page, which the scanner's other notice tests now fail under too), and in headless Chromium against the real server at 430x932 and 1280x900 in both themes: the notice under the photo, no identify request in the server's log, nothing stored, and a photo of one card chosen next reviewed and added
+- [x] A dropped photo is taken only when "Choose a photo" could be pressed (Phase 6, decision 31): while a photo is worked on, the drop zone is not highlighted and answers a drag that it does not take it, so no drop arrives and nothing is sent, shown or noted -- verified by the integration tests `2b.cards.scanner.drag.over`, `2b.cards.scanner.drop` and `2b.cards.scanner.drop.while-working`, which drive a real drag of the file through the DevTools session and passed at 1080p, 2K and 4K; at 1080p, `drop.while-working` failed under the app as it was before the decision, under the zone taking the drag while a photo is worked on (the drop's own check kept), and under a notice shown for such a drag, the other two passing each time; with the dragover's condition turned round, `drag.over` and `drop` failed (no drop taken at the pick step) and `drop.while-working` too (the zone taking the drag mid-work); and in headless Chromium at 1280x900 against the real server, with real drops of a file sent through the DevTools session: at the pick step the zone is highlighted and the photo taken; while a photo is worked on the zone is not highlighted, and the photo shown, the address and the one identify request stay as they were until the first photo's review; on a review, which has no drop zone, a drop changes nothing
+- [x] A change or a delete of a card that is gone (Phase 6, decision 29): the server's 404, told by `ApiError.status` (`isNotFound`, `lib/api.ts`) and never by its words, gives the ordinary notice "<name> was already removed." with the card's own name, takes the card off the screen at once (`library.remove`: the tile goes, the toolbar's count follows, the detail closes) and asks for the library to be loaded again the quiet way a return loads it (`reload`, `lib/library.ts`); every other failure is as it was -- in the last round, verified by the integration test `2b.library.return.gone-during-load` (One fewer copy answered 404 while a return's load is held: the notice, the tile gone, the detail closed and "3 cards" before the load is let through and after), which passed at all five viewports and failed at the phone and 1080p under the app as it was before the round (no removal); by `2b.cards.detail.count-plus.fail.real-404`, added beside the minus route, which alone failed at the phone and 1080p with the rule left out for One more copy; by the five routes' shared test now also asserting the notice drawn in the theme's ink colour and not the error colour (all ten tests at the phone and 1080p failed with the notice made an error notice) and the toolbar reading "1 card" (those ten and `gone-during-load` failed with the count left as it was); `detail-b-gone` and `library-return-race` passed whole, 50 tests; `detail-b-refused` and `library-return-detail` passed at the phone and 1080p; and in the real app at 1920x1080 with 1,700 cards over a 20 Mbit/s link (reviewer B's proxy and script), one click that focuses the window and presses One fewer copy left the detail open in 5 of 5 trials before the round and closed it in 10 of 10 after, the 404 read before the return's load every time. In the first round, verified by a unit test (a 404 with or without the server's error is "not found"; a 500 or a 400 whose words say "not found", and a request nothing answered, are not); by the integration tests `2b.cards.detail.count.fail.real-404`, `foil.fail.real-404`, `printing.fail.real-404` and `delete.fail.real-404`, which passed at all five viewports and each failed at 1080p under the server's message shown in place of the name, under it shown beside the name, and under no load of the library, with the printing test alone failing under the name of the printing picked, while the four `fail.500` tests failed under the rule applied to every failure; and in headless Chromium against the real server at 430x932 and 1280x900 in both themes, the card deleted by a request of another device and each of the five actions (one copy more, one fewer, the foil switch, another printing picked, delete) tried from its detail still open: the 404, the one notice by the card's name, one load of the library, the tile gone, "1 card" in the toolbar and the detail closed; a 500 still showed "Internal server error" and kept the card and its detail
+- [x] User Timing marks for the performance check (Phase 6, decision 37): eleven one-line marks and the end marks' helper `lib/marks.ts`, which sets a mark after the frame that shows the result -- verified by the check reading every flow's measure, by a slowdown put into a scan and the card search's debounce taken out showing in their measures, by Chromium's traces (no end mark before the frame that paints the result), by a unit test (`web/test/marks.test.ts`), and by the integration tests of the marked flows (764 pass)
 
 ### Server
 - [x] Hono app with all routes, JSON errors, body limits, card-id validation, cache headers
@@ -554,12 +1087,21 @@ state, theme, owned-printing lookup). `make parity` runs Experiment 1.
 - [x] Real FAISS `IndexFlatIP` header parsing + top-k search
 - [x] hyparquet metadata loader (both column conventions)
 - [x] sharp + onnxruntime-node embedder; parity verified (Experiment 1)
-- [x] Rotation retry (Experiment 2); concurrency gate
-- [x] Ranked name search; RFC 4180 CSV export (now with set name, rarity, colours, mana value)
+- [x] Rotation retry (Experiment 2)
+- [~] Concurrency gate: at most `SCAN_CONCURRENCY` passes at once, 2 by default -- Superseded: the setting is removed (Phase 6, decision 33)
+- [~] One scan at a time, in the order they arrive (Phase 6, decision 33) -- Superseded by Phase 6, decision 38 (the line below)
+- [x] A scan does not hold the server (Phase 6, decision 38): two scan workers do a scan's work off the server's thread; a stop waits for them at its limit, then closes the connections, the database and the process -- verified by Experiments 6 to 8 and tests
+- [~] Ranked name search (exact > prefix > word start > substring) -- Superseded in Phase 6: it matched a name's accents and punctuation exactly and listed a printing once per face or number; replaced by the fuzzy name search below
+- [x] RFC 4180 CSV export (now with set name, rarity, colours, mana value)
+- [x] Fuzzy name search shared with the library search (`shared/fuzzy.ts`), each printing listed once and found by every face (Phase 6, decisions 14 and 15) -- unit-tested; the 95 card-search cases of the search's design pass on the real index; seen in headless Chromium at the phone, the tablet and 1080p in both themes
+- [x] `face_names` on every card, from the index like the other attributes (Phase 6, decision 28) -- unit-tested; seen in `/api/library` on the real server
+- [x] `update.sql` moves the count by `count_change` and refuses a change that would take it below 1 or above 9999; `foil` refused unless `0`, `1` or left out; the start log and `cards_indexed` count printings, not index rows (Phase 6, decisions 12, 20 and 23) -- unit-tested; checked on the real server: two devices' counts kept, every refused value storing nothing, "Ready: 112771 printings indexed"
 - [x] Fail-fast startup; graceful shutdown
 - [x] `CardCatalog`: printing attributes joined from the index metadata by `scryfall_id` on every response; `artist` column dropped from SQLite (existing databases mutated in place, no migration layer)
 - [x] Moxfield import (`POST /api/import`, one transaction, `set`/`add` modes, language-aware printing lookup, renumbered printings) and export (`?format=moxfield`); `has_photo` from the image store -- verified on the real 1,613-row collection (Experiment 5)
-- [x] 60 tests with `node --test`; `check-parity.ts`
+- [~] Unidentified cards: placeholder rows for NO_MATCH scans and for import rows the index does not know -- Removed in Phase 6 (decision 26 below)
+- [x] Every card has a printing: `POST /api/cards` refuses a missing `scryfall_id`, `PUT` refuses a cleared one, an import skips rows the index does not know, and two triggers in `schema.sql` refuse such a row in the database, new or old -- verified on the real server, on a copy of the 1,726-card library written before the rule, and in headless Chromium at 430x932 and 1280x900 in both themes
+- [x] 200 tests with `node --test` (65 at the end of this phase, the rest added in Phase 6); `check-parity.ts`
 
 ### Packaging
 - [x] `app/` as a pnpm workspace (web/ and server/ own their runtime deps; one hoisted node_modules, one lockfile, one tsconfig, Biome), Makefile (`install`, `dev`, `start`, `check`, `parity`, `docker-*`)
@@ -571,7 +1113,8 @@ state, theme, owned-printing lookup). `make parity` runs Experiment 1.
 ## Conclusion
 
 The Phase 5 deliverable is one Node process that serves a SolidJS PWA and
-identifies cards in-process, packaged as a 315 MB container with a single
+identifies cards in two worker threads of its own (since Phase 6, decision 38),
+packaged as a 315 MB container with a single
 mounted data directory. The browser detects and rectifies; the server
 embeds, searches, and persists.
 
@@ -603,6 +1146,77 @@ unidentified badge; fail-fast startup; single container; one exposed port.
 24. **Partial `PUT /api/cards/:id`**: the first cut required every field and
     the client sent only `count`, so count edits could never have worked.
 25. **Raw image bodies for `/api/scan`** instead of base64 JSON.
+26. **No unidentified cards** (Phase 6; it replaces
+    "placeholder rows for NO_MATCH" and "unidentified badge" in 1-17).
+    Every card has a printing. A scan that matches nothing is added by
+    searching for the card or by picking one of the closest guesses, an
+    import skips the rows the index does not
+    know and lists them, and the database refuses a row without a
+    printing. A card that is missing from the index waits for an index
+    refresh; nothing stands in for it meanwhile.
+27. **One set + number rule for both searches** (Phase 6, decision 7).
+    The library search and the card search read the query with
+    the same shared code, so they cannot drift apart again. The card
+    search gained partial numbers and any character in a number; the
+    library search gained the hyphen form.
+28. **Copies change by one** (Phase 6, decision 12). Plus and minus send
+    `count_change`, one copy more or one fewer than the server holds, and
+    `update.sql` applies it to the count the row holds and, in the same
+    statement, refuses a change that would take it below 1 or above 9999. A screen showing an older count
+    can no longer overwrite copies added on another device. The request
+    carries no whole count, since nothing in the app sends one.
+29. **One fuzzy name rule for both searches** (Phase 6, decision 14).
+    `shared/fuzzy.ts` (section 3): case, accents and punctuation do not
+    count, words come in any order, a small typo is forgiven (none up to 3
+    letters, one from 4, two from 6, limits measured on the real index),
+    only the fewest typos are shown, and the card search lists the closest
+    first (the library keeps the sort chosen). Like the
+    set + number rule, one module read by both searches, so they cannot
+    drift apart. No new dependency.
+30. **Each printing once, by any of its names** (Phase 6, decisions 15 and
+    28). The card search lists a printing once (a set + number hit under
+    the row whose number matched, a name hit under the first row the index
+    holds for it), and finds it by each face and by both joined. The
+    server sends each library card the printing's face names, taken from
+    the index like the other attributes, and the library search reads them
+    the same way. No schema change; the stored name, which the tile and the
+    sort show, is unchanged. Of "front face only" in 1-17 this leaves the
+    stored name, which the tile, the detail and the sort use: both searches
+    read every face.
+31. **The library loads again when the app comes back into view** (Phase 6,
+    decision 24), as query libraries do, so a screen left open shows the
+    current state. The list is kept in a store reconciled by card id, so a
+    card that did not change keeps its tile, and an open card detail what
+    it shows. No new dependency.
+32. **One photo is one card** (Phase 6, decision 30). A photo in which
+    more than one card is found is not taken: the scanner says "More than
+    one card found. Scan one card per photo." and nothing is sent or
+    stored. The review of a binder page, card by card with every card sent
+    to be identified at once, was removed with everything only it used.
+    The server is unchanged: `/api/identify` answers one card, and its
+    `SCAN_CONCURRENCY` gate stays, since two devices can still scan at the
+    same moment. (The setting was removed afterwards: decision 33 below.)
+33. **`SCAN_CONCURRENCY` removed** (Phase 6, decision 33). Each pass of
+    the model held the server's one thread while it ran, so the setting
+    changed which of two scans waited, not how long; scans were then
+    worked on one at a time. (Superseded in part by 34.)
+34. **A scan does not hold the server** (Phase 6, decision 38). A scan's
+    work, the photo made into the model's input, the model's passes and the
+    search of the index, runs in a scan worker, a worker thread of the same
+    process with a model of its own; the server reads the index once into
+    memory the workers share, hands each photo over and answers everything
+    else meanwhile. The number of workers is one constant, `SCAN_WORKERS`:
+    two, measured against one (Experiment 6), since with two a pair of
+    scans arriving together is finished sooner (the first of the two
+    answered later), for 500 to 600 MB more; never more, as at most two
+    devices scan at once. A third scan waits for one of the two, in the
+    order they arrive. If a worker stops by itself, the server stops too,
+    with exit code 1. Nothing ends the process while a worker is in the
+    model's work, which would abort it: a stop ends the workers first, each
+    once the scan in its hand is done and answered, and so does a start
+    that fails.
+    Node's own `node:worker_threads`, no new dependency. (This replaces "one
+    scan at a time" of 33.)
 
 Carried forward to a cloud deployment, when one is planned: the same Hono
 app in a managed container; the data directory maps to object storage

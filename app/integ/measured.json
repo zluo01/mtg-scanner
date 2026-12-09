@@ -1,0 +1,170 @@
+{
+	"waitMs": 10885,
+	"testBytes": 3706675200,
+	"measuredAt": "2026-12-08T02:57:17.991Z",
+	"rule": "the longest job total; one round, then as many again until no event of them is past the rounds before",
+	"machine": {
+		"cpus": 24,
+		"memoryAvailable": 19078586368,
+		"jobsAtOnce": 5,
+		"load": [
+			{
+				"when": "start",
+				"load": [
+					18.51,
+					18.94,
+					20.77
+				]
+			},
+			{
+				"when": "after round 1",
+				"load": [
+					18.79,
+					18.95,
+					20.74
+				]
+			},
+			{
+				"when": "after round 2",
+				"load": [
+					23.3,
+					19.95,
+					21.04
+				]
+			}
+		]
+	},
+	"checks": [
+		{
+			"measuredOn": 1,
+			"boundMs": 10413,
+			"checkedOn": 1,
+			"slowestEventMs": 3556,
+			"jobsPast": 0
+		}
+	],
+	"events": {
+		"server start": {
+			"n": 10,
+			"min": 2601,
+			"median": 2686,
+			"max": 2731
+		},
+		"identify request": {
+			"n": 10,
+			"min": 2712,
+			"median": 3448,
+			"max": 3556
+		},
+		"app open": {
+			"n": 10,
+			"min": 136,
+			"median": 176,
+			"max": 213
+		},
+		"scan, single card, detector cold": {
+			"n": 10,
+			"min": 2464,
+			"median": 3005,
+			"max": 3095
+		},
+		"add": {
+			"n": 10,
+			"min": 59,
+			"median": 91,
+			"max": 120
+		},
+		"server stop": {
+			"n": 10,
+			"min": 201,
+			"median": 892,
+			"max": 1457
+		}
+	},
+	"rounds": [
+		[
+			{
+				"server start": 2647,
+				"identify request": 3507,
+				"app open": 213,
+				"scan, single card, detector cold": 2464,
+				"add": 80,
+				"server stop": 1151
+			},
+			{
+				"server start": 2641,
+				"identify request": 2996,
+				"app open": 136,
+				"scan, single card, detector cold": 2500,
+				"add": 91,
+				"server stop": 228
+			},
+			{
+				"server start": 2645,
+				"identify request": 3004,
+				"app open": 137,
+				"scan, single card, detector cold": 3095,
+				"add": 78,
+				"server stop": 1425
+			},
+			{
+				"server start": 2601,
+				"identify request": 3336,
+				"app open": 176,
+				"scan, single card, detector cold": 3013,
+				"add": 84,
+				"server stop": 1203
+			},
+			{
+				"server start": 2685,
+				"identify request": 3448,
+				"app open": 181,
+				"scan, single card, detector cold": 2850,
+				"add": 95,
+				"server stop": 892
+			}
+		],
+		[
+			{
+				"server start": 2721,
+				"identify request": 3541,
+				"app open": 192,
+				"scan, single card, detector cold": 3017,
+				"add": 120,
+				"server stop": 665
+			},
+			{
+				"server start": 2693,
+				"identify request": 3556,
+				"app open": 174,
+				"scan, single card, detector cold": 3054,
+				"add": 91,
+				"server stop": 580
+			},
+			{
+				"server start": 2691,
+				"identify request": 3493,
+				"app open": 180,
+				"scan, single card, detector cold": 3005,
+				"add": 59,
+				"server stop": 1457
+			},
+			{
+				"server start": 2731,
+				"identify request": 3361,
+				"app open": 142,
+				"scan, single card, detector cold": 2472,
+				"add": 90,
+				"server stop": 206
+			},
+			{
+				"server start": 2686,
+				"identify request": 2712,
+				"app open": 163,
+				"scan, single card, detector cold": 2486,
+				"add": 116,
+				"server stop": 201
+			}
+		]
+	]
+}

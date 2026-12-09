@@ -1,0 +1,3995 @@
+[
+	{
+		"id": "2a.cards.library.empty",
+		"layer": "2a",
+		"area": "cards",
+		"state": "empty library (new database, empty scans directory)",
+		"action": "GET /api/library",
+		"inputClass": "valid; no parameters",
+		"expected": "200 { cards: [] }",
+		"source": "docs/phase5-interface.md, REST API table, GET /api/library: '{ cards: CardEntry[] } newest first'",
+		"touches": [
+			"reads: card rows"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "200 application/json {\"cards\":[]} (s9-misc.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.library.mixed",
+		"layer": "2a",
+		"area": "cards",
+		"state": "scanned cards with photos, imported cards without, foil and non-foil rows",
+		"action": "GET /api/library",
+		"inputClass": "valid",
+		"expected": "200, every row once, newest added first; each entry has the nine stored fields, the eight printing attributes from the index (face_names among them since Phase 6 entry 28) and has_photo, true exactly when the card has a photo",
+		"source": "docs/phase5-interface.md, REST API table and 'Printing attributes are never stored twice'; app/shared/api.ts CardEntry",
+		"touches": [
+			"reads: card rows",
+			"in-memory set of ids with a photo (has_photo)",
+			"index metadata"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "200; 5 cards ordered by created_at descending; 17 keys per entry then (card_id..updated_at, artist, type_line, rarity, set_name, colors, mana_value, released_at, has_photo); has_photo matched the files in scans/ for every card (s9-misc.mjs); the same held after every write in s2..s8 except where listed under the failure routes. Since entry 28 added face_names: 18 keys per entry (card_id..updated_at, artist, type_line, rarity, set_name, colors, mana_value, released_at, face_names, has_photo), seen on a library of 6 cards, Delver of Secrets isd 51 with face_names [\"Delver of Secrets\", \"Insectile Aberration\"], the five others null (fix-search, 2026-12-01)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.library.equal-added-dates",
+		"layer": "2a",
+		"area": "cards",
+		"state": "three cards imported in one file without dates (identical created_at)",
+		"action": "GET /api/library",
+		"inputClass": "valid",
+		"expected": "the three cards together in the newest-first order; their order among themselves does not matter",
+		"source": "docs/phase6-validator.md, Open decisions 10: 'The order of cards added at the same moment: Drop ... the order within such a batch does not matter'",
+		"touches": [
+			"reads: card rows"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "the three imported cards (created_at 11:13:35.948Z) listed between the newer and the older scan, in reverse insertion order (s9-misc.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.library.fold-moves-to-top",
+		"layer": "2a",
+		"area": "cards",
+		"state": "the oldest card in the library holds printing P, non-foil, with a photo",
+		"action": "POST /api/cards (new card_id, P, foil=0), then GET /api/library",
+		"inputClass": "valid",
+		"expected": "the card that gained the copy comes first: it takes the newest added date",
+		"source": "docs/phase5-interface.md, 'One row per printing': 'The survivor keeps its id, takes the newest added date so it sorts as recently added'",
+		"touches": [
+			"reads: card rows (created_at)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "Inferno Titan moved from last to first, created_at 11:13:35.932Z -> 11:13:35.979Z (s9-misc.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.library.update-keeps-place",
+		"layer": "2a",
+		"area": "cards",
+		"state": "two cards; the older one is edited",
+		"action": "PUT /api/cards/<older> {count_change: 1}, then GET /api/library",
+		"inputClass": "valid",
+		"expected": "its place in the list is unchanged: a client edit never sets created_at",
+		"source": "app/server/src/db.ts StorePatch comment: '`created_at` is for folds and imports, never from clients'; the action as plus sends it (docs/phase6-validator.md, Open decisions 12)",
+		"touches": [
+			"reads: card rows (created_at)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "the edited card stayed last; created_at unchanged (s9-misc.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.library.printing-not-in-index",
+		"layer": "2a",
+		"area": "cards",
+		"state": "rows whose scryfall_id the index does not hold (written into the database file directly)",
+		"action": "GET /api/library",
+		"inputClass": "valid",
+		"expected": "the rows are listed, with all seven printing attributes null",
+		"source": "app/shared/api.ts CardEntry: 'they are all null when the index no longer holds the printing'; docs/phase5-interface.md 'null when the index no longer holds the printing'",
+		"touches": [
+			"reads: card rows",
+			"index metadata"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "G1 and G2 (scryfall_id 00000000-0000-4000-8000-000000000000) listed with rarity, set_name and the other attributes null; has_photo true for G1, which has a file (s6-old-gone.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.library.row-without-printing",
+		"layer": "2a",
+		"area": "cards",
+		"state": "database written before the rule: five rows with scryfall_id NULL (old table, no index, no triggers), opened by the server",
+		"action": "GET /api/library",
+		"inputClass": "valid",
+		"expected": "the rows are kept and listed",
+		"source": "docs/phase6-validator.md, Open decisions 11: 'They are kept and never folded together ... Nothing is removed when the database is opened'",
+		"touches": [
+			"reads: card rows"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "all 9 rows listed, N1..N5 with scryfall_id null and every attribute null; health library_size 9; the server added both triggers and uq_cards_printing on open (s6-old-gone.mjs)",
+		"notes": "scryfall_id null contradicts the type in app/shared/api.ts (scryfall_id: string, \"Every card has one\"); decision 11 accepts such rows.",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.library.during-write-lock",
+		"layer": "2a",
+		"area": "cards",
+		"state": "another connection holds the write lock (BEGIN IMMEDIATE)",
+		"action": "GET /api/library and GET /api/cards/<id>",
+		"inputClass": "valid",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"reads: card rows"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "200 for both while the lock was held (WAL readers are not blocked) (s4-failures.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "never",
+		"judged": [
+			{
+				"field": "reach",
+				"decision": "never",
+				"reason": "The server opens cards.db once (app/server/src/index.ts:51) and every transaction is synchronous (app/server/src/db.ts:230-241), so its own requests never hold the write lock against each other. Run on the real server: a second program that only reads, which is what a backup does (an open read transaction, VACUUM INTO), left the server's writes at 200; only a second program inside an open write transaction gave this state. That is a hand edit of the database with a SQLite tool. Nothing in the web client and none of the README's commands opens a second writer: they all start one server, on port 3000, on one data directory."
+			}
+		],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2a.cards.library.other-methods",
+		"layer": "2a",
+		"area": "cards",
+		"state": "any",
+		"action": "POST, PUT, DELETE /api/library; GET /api/library/ (trailing slash)",
+		"inputClass": "method or path the route does not take",
+		"expected": "a non-2xx JSON body { error, status }; the status is not stated",
+		"source": "app/shared/api.ts ErrorResponse: 'Every non-2xx response from /api/* has this shape'",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "404 {\"error\":\"No such endpoint\",\"status\":404} for all four; HEAD /api/library 200 with no body (s9-misc.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/app.test.ts",
+			"title": "a request under /api that no route takes, even one carrying what the right method would accept, gets a JSON error and changes nothing"
+		}
+	},
+	{
+		"id": "2a.cards.identify.scene-single-card",
+		"layer": "2a",
+		"area": "cards",
+		"state": "any library",
+		"action": "POST /api/identify, body = /tmp/mtg-cat2/scenes/single-{m11-146,zen-21,neo-172}.jpg, image/jpeg",
+		"inputClass": "valid JPEG; a whole scene, not the rectified crop the browser sends",
+		"expected": "200 IdentifyResponse: confidence, similarity of the best hit, five candidates (scryfall_id, name, set_code, collector_number, artist, similarity) best first; nothing stored",
+		"source": "docs/phase5-interface.md REST API table and 'Scan decision'; app/shared/api.ts IdentifyResponse",
+		"touches": [
+			"reads: index, model"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "200 CONFIDENT for all three, top-1 the photographed printing: m11 146 0.871, zen 21 0.851, neo 172 0.807; 5 candidates with exactly those six keys; 1.0-1.2 s each (s1-identify.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [
+			{
+				"field": "reach",
+				"decision": "never",
+				"reason": "The client never sends the photo a person picks. api.identify is called from two places, Scanner.tsx:85 and BatchReview.tsx:39, and both send DetectedCard.jpeg: the rectified crop drawn on a 488x680 canvas and encoded as JPEG (lib/scan-pipeline.ts:29, lib/rectify.ts:168-172). Run: the three scenes, picked in the app's own scanner, are 1200x1600 files of 232 to 256 KB; the bodies the app sent were 488x680 JPEGs of 103 to 120 KB. A whole scene as the body is a hand-made request. What a scan does send is the neighbouring route identify.rectified-reference, which both verifiers call normal."
+			}
+		],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/app.test.ts",
+			"title": "POST /api/identify answers the five best hits, best first, each with its public fields, and the best one's similarity and confidence; nothing is stored"
+		}
+	},
+	{
+		"id": "2a.cards.identify.rectified-reference",
+		"layer": "2a",
+		"area": "cards",
+		"state": "any library",
+		"action": "POST /api/identify, body = 488x680 Scryfall reference JPEG of m11 146 / zen 21 / neo 172 / me2 199 (copied from training/_data/scryfall/images), image/jpeg",
+		"inputClass": "valid JPEG of the size the browser sends",
+		"expected": "200, CONFIDENT (best similarity >= 0.70), top-1 that printing",
+		"source": "docs/phase5-interface.md, 'Scan decision' table",
+		"touches": [
+			"reads: index, model"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "200 CONFIDENT, top-1 correct for all four: 1.0002, 0.9996, 0.9995, 0.9998 (s1-identify.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.identify.similarity-range",
+		"layer": "2a",
+		"area": "cards",
+		"state": "any library",
+		"action": "POST /api/identify with the reference JPEG or PNG of m11 146",
+		"inputClass": "valid",
+		"expected": "every similarity lies in [-1, 1]",
+		"source": "app/shared/api.ts ScanCandidate.similarity: 'Cosine similarity in [-1, 1]'",
+		"touches": [
+			"reads: index, model"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "similarity 1.0002 for the top candidate and for IdentifyResponse.similarity (JPEG, PNG, chunked upload) (s1-identify.mjs)",
+		"notes": "Possible defect, minor: the stored and computed vectors are not exactly unit length.",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [
+			{
+				"field": "reach",
+				"decision": "never",
+				"reason": "A similarity above 1 needs the reference file's own bytes as the body, and only a hand-made request sends those. The client always sends its own crop, encoded again as JPEG (lib/scan-pipeline.ts:29, Scanner.tsx:85). Run: 12 reference images, 8 of which score above 1 when posted as they are, were picked as the photo in the app's scanner and came back at 0.940 to 0.991 (m11 146: 0.984). A crop with no detection error at all, the reference drawn pixel for pixel on a 488x680 canvas and encoded by the browser at quality 0.9 as lib/rectify.ts:170 does, stayed below 1 for all 36 of 240 sampled files that score above 1 directly (0.989 to 0.99991). If it ever happened the review would read \"100% match\" (ScanReview.tsx:57), as it does from 0.995 up."
+			}
+		],
+		"test": {
+			"plan": "left",
+			"why": "The app gets this one wrong (1.0002 against the stated [-1, 1]) and no person can meet it, which is exactly the case the owner's Methodology rule lists once and leaves, with no fix and no test."
+		}
+	},
+	{
+		"id": "2a.cards.identify.upside-down",
+		"layer": "2a",
+		"area": "cards",
+		"state": "any library",
+		"action": "POST /api/identify, body = the m11 146 reference rotated 180 degrees",
+		"inputClass": "valid; card upside down",
+		"expected": "the right printing: a best hit below 0.90 is retried rotated 180 degrees and the better orientation wins",
+		"source": "docs/phase5-interface.md, Experiment 2 and Scan decision; app/server/src/scan.ts ROTATION_RETRY_THRESHOLD comment",
+		"touches": [
+			"reads: index, model"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "200 CONFIDENT m11 146 Inferno Titan 0.9941 (s1-identify.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.identify.png",
+		"layer": "2a",
+		"area": "cards",
+		"state": "any library",
+		"action": "POST /api/identify, PNG body, image/png",
+		"inputClass": "valid PNG",
+		"expected": "200 IdentifyResponse",
+		"source": "docs/phase5-interface.md REST API: raw image/jpeg or image/png body",
+		"touches": [
+			"reads: index, model"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "200 CONFIDENT m11 146 1.0002 (s1-identify.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/http-validation.test.ts",
+			"title": "POST /api/identify reads every image a phone or a file can hold: PNG and JPEG, a single pixel, alpha, grey, CMYK, 16 bits, 12000 pixels a side, 12 MB of detail, and a body streamed without a length"
+		}
+	},
+	{
+		"id": "2a.cards.identify.binder-scene",
+		"layer": "2a",
+		"area": "cards",
+		"state": "any library",
+		"action": "POST /api/identify, body = scenes/binder.jpg (four cards in one photo)",
+		"inputClass": "valid JPEG holding several cards (the browser sends no such photo: it sends one rectified card, and nothing for a photo of several, Phase 6, decision 30)",
+		"expected": "200 IdentifyResponse with five candidates; which printing comes first is not stated",
+		"source": "docs/phase5-interface.md REST API table",
+		"touches": [
+			"reads: index, model"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "200 CONFIDENT unh 120 \"Who // What // When // Where // Why\" 0.872 (s1-identify.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/app.test.ts",
+			"title": "POST /api/identify answers the five best hits, best first, each with its public fields, and the best one's similarity and confidence; nothing is stored"
+		}
+	},
+	{
+		"id": "2a.cards.identify.no-card",
+		"layer": "2a",
+		"area": "cards",
+		"state": "any library",
+		"action": "POST /api/identify with images holding no card: scenes/empty.jpg, a 488x680 crop of it, plain black, white, red and grey images, a checkerboard, a striped pattern, a blurred card, random noise, an SVG rectangle, 1x1 and 16x16 images",
+		"inputClass": "valid image without a card",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"reads: index, model"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "200 CONFIDENT for every one, top-1 always prm 105726 \"Feldon, Ronom Excavator\" (0.717 for stripes to 0.9999 for a 12000x12000 uniform grey JPEG; empty.jpg 0.909), second candidate 0.54-0.74 (s1-identify.mjs, s10-confidence.mjs)",
+		"notes": "For the owner. The training image of prm 105726 (training/_data/scryfall/images/prm-105726.jpg, 53,248 bytes) is a truncated JPEG ('premature end of JPEG image'); its index vector matches blank images. The thresholds in Scan decision are applied as stated; this is about the index data.",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Entry 16: a match for something that is not a card is left; the review shows the photo beside the match and the user decides."
+		}
+	},
+	{
+		"id": "2a.cards.identify.ambiguous",
+		"layer": "2a",
+		"area": "cards",
+		"state": "any library",
+		"action": "POST /api/identify with an image whose best hit is between 0.40 and 0.70: the m11 146 reference blurred (sigma 8), on a server whose index is five printings of the real one (zen 21, neo 172, me2 199, blb 280, 10e 100; harness generatedIndex), an index that lacks the card photographed; best hit 0.578. On the real index no image was found below 0.70",
+		"inputClass": "valid image, weak match",
+		"expected": "200, confidence AMBIGUOUS, five candidates",
+		"source": "docs/phase5-interface.md, 'Scan decision': '>= 0.40 AMBIGUOUS'; app/shared/api.ts IdentifyResponse 'Present for every confidence level'",
+		"touches": [
+			"reads: index, model"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "not tried: no image reached it. Lowest best similarity found was 0.7097 (blocks of a card scrambled); blends of two to four cards gave 0.79-0.80, noise 0.895, every blank image matches prm 105726 above 0.71 (s10-confidence.mjs, s11-ambiguous.mjs)",
+		"notes": "",
+		"repeats": "no",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.identify.no-match",
+		"layer": "2a",
+		"area": "cards",
+		"state": "any library",
+		"action": "POST /api/identify with an image whose best hit is below 0.40: a plain grey 488x680 JPEG, on the same five-printing index as identify.ambiguous; best hit about 0.31",
+		"inputClass": "valid image, no match",
+		"expected": "200, confidence NO_MATCH, candidates still present",
+		"source": "docs/phase5-interface.md, 'Scan decision'; app/shared/api.ts IdentifyResponse",
+		"touches": [
+			"reads: index, model"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "not tried: unreachable with the real index, see identify.no-card and identify.ambiguous (phase 6 also notes the real model rarely answers NO_MATCH)",
+		"notes": "",
+		"repeats": "not tried",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.identify.small-images",
+		"layer": "2a",
+		"area": "cards",
+		"state": "any library",
+		"action": "POST /api/identify with a 1x1 JPEG, a 1x1 PNG, a 16x16 PNG with alpha",
+		"inputClass": "tiny but readable image",
+		"expected": "200 IdentifyResponse (the image can be read)",
+		"source": "docs/phase5-interface.md REST API: '400 when the image cannot be read'",
+		"touches": [
+			"reads: index, model"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "200 CONFIDENT prm 105726 0.908 for all three (s1-identify.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/http-validation.test.ts",
+			"title": "POST /api/identify reads every image a phone or a file can hold: PNG and JPEG, a single pixel, alpha, grey, CMYK, 16 bits, 12000 pixels a side, 12 MB of detail, and a body streamed without a length"
+		}
+	},
+	{
+		"id": "2a.cards.identify.colour-variants",
+		"layer": "2a",
+		"area": "cards",
+		"state": "any library",
+		"action": "POST /api/identify with the m11 146 reference as grayscale JPEG, CMYK JPEG, 16-bit PNG",
+		"inputClass": "readable image in another colour space or depth",
+		"expected": "200 IdentifyResponse",
+		"source": "docs/phase5-interface.md REST API: '400 when the image cannot be read'",
+		"touches": [
+			"reads: index, model"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "200; CMYK m11 146 0.997, 16-bit m11 146 0.9999, grayscale m12 147 0.944 (another printing of the same card) (s1-identify.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/http-validation.test.ts",
+			"title": "POST /api/identify reads every image a phone or a file can hold: PNG and JPEG, a single pixel, alpha, grey, CMYK, 16 bits, 12000 pixels a side, 12 MB of detail, and a body streamed without a length"
+		}
+	},
+	{
+		"id": "2a.cards.identify.large-within-limit",
+		"layer": "2a",
+		"area": "cards",
+		"state": "any library",
+		"action": "POST /api/identify with a 12000x12000 JPEG (0.84 MB) and a 2960x2960 noise JPEG of 12,268,787 bytes",
+		"inputClass": "valid, large dimensions or close to the byte cap",
+		"expected": "200 IdentifyResponse",
+		"source": "docs/phase5-interface.md REST API: body <= 12 MB; README API: image uploads are capped at 12 MB",
+		"touches": [
+			"reads: index, model"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "200 in 414 ms and 1105 ms (s1-identify.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/http-validation.test.ts",
+			"title": "POST /api/identify reads every image a phone or a file can hold: PNG and JPEG, a single pixel, alpha, grey, CMYK, 16 bits, 12000 pixels a side, 12 MB of detail, and a body streamed without a length"
+		}
+	},
+	{
+		"id": "2a.cards.identify.over-pixel-limit",
+		"layer": "2a",
+		"area": "cards",
+		"state": "any library",
+		"action": "POST /api/identify with a valid 20000x20000 PNG of 1,211,460 bytes, image/png",
+		"inputClass": "valid PNG under the byte cap, above the decoder pixel limit (268,402,689 px)",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "400 {\"error\":\"The image could not be read\",\"status\":400} in 5 ms (s1-identify.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2a.cards.identify.body-cap-exact",
+		"layer": "2a",
+		"area": "cards",
+		"state": "any library",
+		"action": "POST /api/identify with exactly 12 MiB (12,582,912 bytes) of zeros, image/jpeg",
+		"inputClass": "at the byte cap, not an image",
+		"expected": "accepted by the cap, then 400 because the image cannot be read; nothing stored",
+		"source": "README API: 'Image uploads are capped at 12 MB'; docs/phase5-interface.md REST API '400 when the image cannot be read'",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "400 {\"error\":\"The image could not be read\",\"status\":400} (s1-identify.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/http-validation.test.ts",
+			"title": "POST /api/identify answers 400 when the image cannot be decoded, a JPEG cut off included, and logs it as a refusal, not a failure"
+		}
+	},
+	{
+		"id": "2a.cards.identify.body-cap-over",
+		"layer": "2a",
+		"area": "cards",
+		"state": "any library",
+		"action": "POST /api/identify with 12 MiB + 1 bytes: with Content-Length, chunked without Content-Length, and a real 12,625,735-byte JPEG",
+		"inputClass": "oversized body",
+		"expected": "refused with a JSON { error, status } body; nothing stored",
+		"source": "README API: 'Image uploads are capped at 12 MB' and 'Errors are JSON { error, status }'",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "413 {\"error\":\"Request rejected\",\"status\":413} for all three (s1-identify.mjs)",
+		"notes": "The status code is not stated in the documents; the unit suite pins 413. The message \"Request rejected\" says nothing about size.",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/http-limits.test.ts",
+			"title": "a scan photo may be 12 MiB; one byte more is a 413 and nothing is stored"
+		}
+	},
+	{
+		"id": "2a.cards.identify.unreadable",
+		"layer": "2a",
+		"area": "cards",
+		"state": "any library",
+		"action": "POST /api/identify with: text bytes, a JPEG cut in half, its first 600 bytes, a JPEG without its EOI marker, base64 text of a JPEG; all image/jpeg",
+		"inputClass": "body that is not a readable image",
+		"expected": "400 'The image could not be read', no stack trace in the log, nothing stored",
+		"source": "docs/phase6-validator.md, Validation row 1 (owner: fixed); docs/phase5-interface.md REST API",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "400 {\"error\":\"The image could not be read\",\"status\":400} for all five; no \"failed:\" line in the server log; library still empty (s1-identify.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/http-validation.test.ts",
+			"title": "POST /api/identify answers 400 when the image cannot be decoded, a JPEG cut off included, and logs it as a refusal, not a failure"
+		}
+	},
+	{
+		"id": "2a.cards.identify.empty-body",
+		"layer": "2a",
+		"area": "cards",
+		"state": "any library",
+		"action": "POST /api/identify with an empty body, and with no body, image/jpeg",
+		"inputClass": "empty body",
+		"expected": "400 (the image cannot be read)",
+		"source": "docs/phase5-interface.md REST API: '400 when the image cannot be read'",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "400 {\"error\":\"Empty image body\",\"status\":400} for both (s1-identify.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/app.test.ts",
+			"title": "identify and add validation"
+		}
+	},
+	{
+		"id": "2a.cards.identify.content-type-refused",
+		"layer": "2a",
+		"area": "cards",
+		"state": "any library",
+		"action": "POST /api/identify, valid JPEG body with Content-Type: none, application/octet-stream, image/webp, image/heic, image/*, image/jpg, image/pjpeg, text/plain, multipart/form-data, application/json",
+		"inputClass": "content type other than image/jpeg or image/png",
+		"expected": "400; only image/jpeg and image/png are accepted",
+		"source": "docs/phase5-interface.md: 'The server accepts exactly what the app sends and nothing beside it: a photo is image/jpeg or image/png'; docs/phase6-validator.md Open decisions 8 (octet-stream answers 400)",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "400 {\"error\":\"Body must be image/jpeg or image/png\",\"status\":400} for all ten (s1-identify.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/http-validation.test.ts",
+			"title": "a scan body must be JPEG or PNG; anything else, or no type, is a 400"
+		}
+	},
+	{
+		"id": "2a.cards.identify.content-type-spelling",
+		"layer": "2a",
+		"area": "cards",
+		"state": "any library",
+		"action": "POST /api/identify, valid JPEG with Content-Type 'IMAGE/JPEG', 'image/jpeg; charset=binary', ' image/jpeg '",
+		"inputClass": "accepted type in other spelling",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"reads: index, model"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "200 CONFIDENT m11 146 for all three (s1-identify.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2a.cards.identify.body-not-its-type",
+		"layer": "2a",
+		"area": "cards",
+		"state": "any library",
+		"action": "POST /api/identify: PNG bytes as image/jpeg, JPEG as image/png, WebP / TIFF / AVIF as image/jpeg, GIF / SVG as image/png",
+		"inputClass": "body that is not what its type says",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"reads: index, model"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "200 for all seven: the server decodes whatever sharp can read; WebP 0.997, GIF 1.000, TIFF 0.995, AVIF 0.994 m11 146; SVG rectangle prm 105726 0.916 (s1-identify.mjs)",
+		"notes": "For the owner: 'accepts exactly what the app sends ... a photo is image/jpeg or image/png' may mean the header only, or the bytes too.",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2a.cards.identify.heic-bytes",
+		"layer": "2a",
+		"area": "cards",
+		"state": "any library",
+		"action": "POST /api/identify, HEIC bytes as image/jpeg",
+		"inputClass": "body that is not what its type says (iPhone format)",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "not tried: this sharp build cannot write HEIC ('heifsave: Unsupported compression') and no HEIC file was at hand",
+		"notes": "",
+		"repeats": "no",
+		"stated": "unspecified",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2a.cards.identify.chunked",
+		"layer": "2a",
+		"area": "cards",
+		"state": "any library",
+		"action": "POST /api/identify, valid JPEG streamed without Content-Length (chunked)",
+		"inputClass": "valid body, no length",
+		"expected": "200 IdentifyResponse, as with a length",
+		"source": "docs/phase5-interface.md REST API: raw image body <= 12 MB",
+		"touches": [
+			"reads: index, model"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "200 CONFIDENT m11 146 1.0002 (s1-identify.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/http-validation.test.ts",
+			"title": "POST /api/identify reads every image a phone or a file can hold: PNG and JPEG, a single pixel, alpha, grey, CMYK, 16 bits, 12000 pixels a side, 12 MB of detail, and a body streamed without a length"
+		}
+	},
+	{
+		"id": "2a.cards.identify.query-ignored",
+		"layer": "2a",
+		"area": "cards",
+		"state": "any library",
+		"action": "POST /api/identify?card_id=..&foil=1 with a valid JPEG",
+		"inputClass": "unknown query parameters",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"reads: index, model"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "200, same answer as without (s1-identify.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2a.cards.identify.other-methods",
+		"layer": "2a",
+		"area": "cards",
+		"state": "any",
+		"action": "GET, PUT, DELETE, PATCH /api/identify",
+		"inputClass": "method the route does not take",
+		"expected": "a non-2xx JSON body { error, status }; the status is not stated",
+		"source": "app/shared/api.ts ErrorResponse",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "404 {\"error\":\"No such endpoint\",\"status\":404} for all four (s1-identify.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/app.test.ts",
+			"title": "a request under /api that no route takes, even one carrying what the right method would accept, gets a JSON error and changes nothing"
+		}
+	},
+	{
+		"id": "2a.cards.identify.stores-nothing",
+		"layer": "2a",
+		"area": "cards",
+		"state": "library with two cards",
+		"action": "POST /api/identify twice with the zen 21 reference (a card the library does not hold), then twice with the m11 146 reference (a card it holds with a photo), then twice with the me2 199 reference (a card it holds without one, imported)",
+		"inputClass": "same request twice",
+		"expected": "nothing stored; the same answer both times",
+		"source": "docs/phase5-interface.md: 'POST /api/identify runs the photo through the index and returns confidence + candidates; nothing is stored'; AGENTS.md rule 8",
+		"touches": [
+			"reads: index, model"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "identical JSON both times; rows 2 before and after; after every identify request of s1 the library was still 0 rows and 0 files (s1-identify.mjs, s7-order.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.identify.concurrent",
+		"layer": "2a",
+		"area": "cards",
+		"state": "any library",
+		"action": "two different photos sent at once to POST /api/identify, as two devices may send them; five rounds of six photos, two by two: the three phone photos single-m11-146, single-zen-21 and single-neo-172 (each takes two passes: it scores below 0.90 alone), the m11 146 reference turned upside down (two passes, the rotated one's answer used) and the zen 21 and neo 172 references (one pass); each reply compared with the answer that photo gets alone",
+		"inputClass": "concurrent requests",
+		"expected": "all answered, each with the answer the photo gets alone, its rotated second pass included",
+		"source": "docs/phase5-interface.md, 'Scanning is two calls' (POST /api/identify runs the photo through the index); docs/phase6-validator.md, Open decisions, entry 30 (one photo is one card: one identify per photo, so two devices send at most two at once) and entry 38 (two scan workers)",
+		"touches": [
+			"reads: index, model"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "six 200, all top-1 m11 146; round trips 849, 1692, 2883, 3857, 4475, 5472 ms, consistent with a queue (other agents shared the CPU) (s7-order.mjs)",
+		"notes": "Until Phase 6, decision 30 the route sent six photos at once, as a page of cards did; no person sends more than two at once now.",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.identify.meanwhile",
+		"layer": "2a",
+		"area": "cards",
+		"state": "running, empty library, at rest; the detector model asked for once before and served whole",
+		"action": "POST /api/identify with a rectified card (the m11 146 Scryfall reference image, 143 KB, as the app sends one); once its photo has been handed to the connection, from two other connections GET /api/library and GET /models/card-detector.onnx (10 MB, served in parts of 64 KiB); the order in which the three replies come in full",
+		"inputClass": "other requests while a scan is worked on",
+		"expected": "the server goes on answering while a scan is worked on: the library ({cards: []}) and the detector model (the whole file) are answered in full before the scan, which gets its own answer (m11 146 first)",
+		"source": "docs/phase6-validator.md, Open decisions, entry 38 ('Nothing may hold the server's event loop like that. The model and the search of the index run in a worker thread, and the server goes on answering while a scan is worked on'); docs/phase5-interface.md, Server environment (every other request is answered while a scan is worked on) and Experiment 6 (the library loaded while two connections scan)",
+		"touches": [
+			"reads: index, model, models/card-detector.onnx"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "passed in make integ of all of layer 2a on the change (one scan worker, 2026-12-06 22:07; two, 22:21 and 22:28); on the app as it was before decision 38 it failed: the replies came in full in the order library, scan, the detector model (/tmp/mtg-cat3/worker/integ-before.log, integ-before2.log)",
+		"notes": "No time is typed in, only an order, which a slower machine keeps, since there the scan's pass is slower too. A request answered in one turn of the server's thread, the library here, slips in before the pass even on a server that holds its thread through the pass, while the photo is decoded off that thread; the detector model, served in parts of 64 KiB, each needing a turn of the thread, cannot.",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.add.new-printing",
+		"layer": "2a",
+		"area": "cards",
+		"state": "the printing is not in the library (empty library)",
+		"action": "POST /api/cards?card_id=<new>&scryfall_id=<m11 146>&foil=0, JPEG body, image/jpeg",
+		"inputClass": "valid",
+		"expected": "201 { card, merged: false }: a new row with the requested card_id, name/set/number from the index, count 1; the photo stored as scans/<card_id>.jpg; has_photo true",
+		"source": "app/shared/api.ts AddCardResponse and POST /api/cards comment ('its name, set and number come from there'); docs/phase5-interface.md REST API",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"photo cannot be written (scans directory not writable)",
+			"row cannot be added (database locked or constraint)",
+			"photo of a fold cannot be moved after the row was added"
+		],
+		"viewports": null,
+		"observed": "201 merged false, card a-mx1qj3t6-1 \"Inferno Titan\" m11 146 count 1 has_photo true, rarity mythic, 17 keys; 1 row, 1 file (s2-add.mjs). Since entry 28 added face_names: 201 merged false, \"Inferno Titan\" m11 146 count 1 has_photo true, rarity mythic, 18 keys, face_names null (fix-search, 2026-12-01)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.add.owned-same-foil",
+		"layer": "2a",
+		"area": "cards",
+		"state": "the library holds this printing, not foil, with a photo",
+		"action": "POST /api/cards?card_id=<new>&scryfall_id=<that printing>&foil=0, JPEG body (a different image)",
+		"inputClass": "valid; printing already owned in the same foil",
+		"expected": "201, merged true, the owning card's count one higher, its created_at the newest, no new row, its photo unchanged",
+		"source": "docs/phase5-interface.md 'One row per printing'; docs/overview.md Data storage 'A card that already has a photo keeps it and only gains the copy'; app/shared/api.ts AddCardResponse",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"photo cannot be written (scans directory not writable)",
+			"row cannot be added (database locked or constraint)",
+			"photo of a fold cannot be moved after the row was added"
+		],
+		"viewports": null,
+		"observed": "201 merged true, card a-mx1qj3t6-1 count 2, created_at 34.797Z -> 34.837Z; still 1 row, 1 file; the file is still the first upload byte for byte (s2-add.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.add.owned-other-foil",
+		"layer": "2a",
+		"area": "cards",
+		"state": "the library holds this printing not foil (with a photo)",
+		"action": "POST /api/cards?...&foil=1 for the same printing",
+		"inputClass": "valid; printing owned in the other foil",
+		"expected": "201, merged false, a separate foil row with its own photo",
+		"source": "docs/overview.md Data model: 'Foil + non-foil are separate entries'",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"photo cannot be written (scans directory not writable)",
+			"row cannot be added (database locked or constraint)",
+			"photo of a fold cannot be moved after the row was added"
+		],
+		"viewports": null,
+		"observed": "201 merged false, new card a-mx1qj3um-3 foil true count 1; 2 rows, 2 files (s2-add.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.add.owned-both",
+		"layer": "2a",
+		"area": "cards",
+		"state": "the library holds this printing both foil and not foil",
+		"action": "POST /api/cards for that printing with foil=0, then with foil=1",
+		"inputClass": "valid",
+		"expected": "each folds into the row of its own foil (merged true, count +1)",
+		"source": "docs/phase5-interface.md 'One row per printing + foil, always'",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"photo cannot be written (scans directory not writable)",
+			"row cannot be added (database locked or constraint)",
+			"photo of a fold cannot be moved after the row was added"
+		],
+		"viewports": null,
+		"observed": "foil=0: 201 merged true into a-mx1qj3t6-1 (count 4); foil=1: 201 merged true into a-mx1qj3um-3 (count 2); still 2 rows, 2 files (s2-add.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.add.imported-no-photo",
+		"layer": "2a",
+		"area": "cards",
+		"state": "the printing is held by an imported card (no photo), same foil",
+		"action": "POST /api/cards for that printing and foil, JPEG body; then a second scan of it with another image",
+		"inputClass": "valid",
+		"expected": "folds (merged true, count +1, newest added date) and the card gains the photo under its own card_id; the second scan only adds a copy and the photo stays the first one",
+		"source": "docs/overview.md Data storage; app/server/src/library.ts header ('a scan's photo when it folds into a card without one'); docs/phase6-validator.md Validation row 6 ('the scan folds and the card gains the photo')",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"photo cannot be written (scans directory not writable)",
+			"row cannot be added (database locked or constraint)",
+			"photo of a fold cannot be moved after the row was added"
+		],
+		"viewports": null,
+		"observed": "first: 201 merged true, imported card 0777ab7c-... count 3, created_at moved, file 0777ab7c-....jpg = the upload; second: 201 count 4, file unchanged (s3-photo-states.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.add.imported-other-foil",
+		"layer": "2a",
+		"area": "cards",
+		"state": "the printing is held by an imported card in the other foil",
+		"action": "POST /api/cards for that printing with the other foil",
+		"inputClass": "valid",
+		"expected": "201, merged false, a new row with the photo",
+		"source": "docs/overview.md Data model: 'Foil + non-foil are separate entries'",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"photo cannot be written (scans directory not writable)",
+			"row cannot be added (database locked or constraint)",
+			"photo of a fold cannot be moved after the row was added"
+		],
+		"viewports": null,
+		"observed": "201 merged false, new card s-mx1qkfll-2 non-foil has_photo true; the imported foil card unchanged (s3-photo-states.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.add.two-faced-name",
+		"layer": "2a",
+		"area": "cards",
+		"state": "printing not in the library",
+		"action": "POST /api/cards with the scryfall_id of isd 51 (Delver of Secrets // Insectile Aberration, two index rows)",
+		"inputClass": "valid; two-faced printing",
+		"expected": "the stored name is the front face for a card whose faces are separate index rows",
+		"source": "docs/phase5-interface.md Conclusion, decisions 1-17 'front face only'; app/server/src/metadata.ts CardCatalog comment 'the id lookup keeps the first (front) face'",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"photo cannot be written (scans directory not writable)",
+			"row cannot be added (database locked or constraint)",
+			"photo of a fold cannot be moved after the row was added"
+		],
+		"viewports": null,
+		"observed": "isd 51: name \"Delver of Secrets\" (s2-add.mjs, s3-photo-states.mjs)",
+		"notes": "Two-faced means here what the documents mean by it: a card the index holds as one row per face (1,416 printings; metadata.ts CardCatalog, identify.ts, search.ts #byNumber, Phase 5 Experiment 5). A card printed on one side whose one index row is named \"A // B\" (Adventure, split, flip and prepare cards: 982 printings, woe 63 among them) is not this route's. It is stored under its row's whole name, which is stated (shared/api.ts POST /api/cards; search.ts header) and is route 2a.cards.add.joined-name. The lines that say rows hold the front face (csv.ts, app.ts, Phase 5 decisions 1-17) speak of double-faced cards.",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.add.joined-name",
+		"layer": "2a",
+		"area": "cards",
+		"state": "printing not in the library",
+		"action": "POST /api/cards with the scryfall_id of woe 63 (Obyra's Attendants // Desperate Parry, an Adventure card: one index row, named with both of its names joined by \" // \")",
+		"inputClass": "valid; a printing of one face, held as one index row named \"A // B\"",
+		"expected": "201; the card is stored under the whole name of its index row, \"Obyra's Attendants // Desperate Parry\", and the reply's card bears that name",
+		"source": "app/shared/api.ts, POST /api/cards ('`scryfall_id` must be a printing in the index; its name, set and number come from there') and AddCardResponse.card ('The library row now holding this scan'); app/server/src/search.ts header ('the first row the index holds for its id stands for it (front face, first number: the row `CardCatalog.get` returns and a scan stores)'); app/server/src/moxfield.ts header ('the library row takes the printing's canonical name, so imported cards look exactly like scanned ones'); docs/phase5-interface.md, REST API table, POST /api/cards ('201 AddCardResponse')",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"photo cannot be written (scans directory not writable)",
+			"row cannot be added (database locked or constraint)",
+			"photo of a fold cannot be moved after the row was added"
+		],
+		"viewports": null,
+		"observed": "201, merged false, name \"Obyra's Attendants // Desperate Parry\" in the reply and in the database (judge-S1r2, run1-snapshot; the mapping saw the same, s2-add.mjs and s3-photo-states.mjs)",
+		"notes": "982 printings of the index are of this kind (layouts adventure 461, split 351, prepare 125, flip 45), none with a second face's image. A card with a row per face is 2a.cards.add.two-faced-name.",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.add.unknown-query-params",
+		"layer": "2a",
+		"area": "cards",
+		"state": "printing not in the library",
+		"action": "POST /api/cards?card_id=..&scryfall_id=<neo 172>&foil=0&count=5&name=X&created_at=2000-01-01",
+		"inputClass": "unknown query parameters",
+		"expected": "ignored: name, set and number from the index, count 1, added now",
+		"source": "app/shared/api.ts AddCardResponse and the POST /api/cards comment ('its name, set and number come from there'); app/server/src/db.ts 'created_at ... never from clients'",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"photo cannot be written (scans directory not writable)",
+			"row cannot be added (database locked or constraint)",
+			"photo of a fold cannot be moved after the row was added"
+		],
+		"viewports": null,
+		"observed": "201 merged false, name \"Azusa's Many Journeys\", count 1, created_at the time of the request (s2-add.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Not covered: no test sends an extra parameter, and a break that honours count and created_at from the query fails none of the 167 tests (checked), so the tests B names would not fail if this rule broke. Not worth a test either: the handler reads three named parameters (app.ts:195-198) and builds the row from the index (scan.ts:72-80), so the rule holds by the absence of code; only a change that adds a feature could break it, and a test would then be changed with the feature. No client sends such a request, and what an ordinary add stores (name, set and number from the index, one copy) is pinned by scan.test.ts 'addScannedCard writes the confirmed printing with its photo, from the index'."
+		}
+	},
+	{
+		"id": "2a.cards.add.foil-values",
+		"layer": "2a",
+		"area": "cards",
+		"state": "printing not in the library, then held",
+		"action": "POST /api/cards with foil=1, and with foil=true, yes, (empty), 01, 2, -1, and foil omitted",
+		"inputClass": "foil parameter variants",
+		"expected": "foil=1 is foil; foil=0 or no foil is not foil; any other value (01, true, yes, empty) is refused with 400 and nothing is stored.",
+		"source": "docs/phase6-validator.md, Open decisions, entry 23",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"photo cannot be written (scans directory not writable)",
+			"row cannot be added (database locked or constraint)",
+			"photo of a fold cannot be moved after the row was added"
+		],
+		"viewports": null,
+		"observed": "foil=true created a non-foil row; yes, empty, 01, 2, -1 each folded into that non-foil row (count 6); omitted -> non-foil; foil=1 -> foil (s2-add.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/http-validation.test.ts",
+			"title": "POST /api/cards: foil is 1, 0 or left out; any other value is a 400 and nothing is stored"
+		}
+	},
+	{
+		"id": "2a.cards.add.repeated-params",
+		"layer": "2a",
+		"area": "cards",
+		"state": "printing not in the library",
+		"action": "POST /api/cards with foil=0&foil=1, with foil=1&foil=0, with scryfall_id=<unknown>&scryfall_id=<known>",
+		"inputClass": "repeated query parameters",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"photo cannot be written (scans directory not writable)",
+			"row cannot be added (database locked or constraint)",
+			"photo of a fold cannot be moved after the row was added"
+		],
+		"viewports": null,
+		"observed": "the first value wins: foil=0&foil=1 non-foil, foil=1&foil=0 foil, the unknown printing first -> 400 Unknown printing (s2-add.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2a.cards.add.card-id-limits",
+		"layer": "2a",
+		"area": "cards",
+		"state": "printing not in the library",
+		"action": "POST /api/cards with card_id of 64 characters, and an upper-case UUID; then GET each, and GET the UUID lower-cased",
+		"inputClass": "card_id at the limit of the pattern",
+		"expected": "accepted: the id matches ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+		"source": "docs/phase5-interface.md, after the REST API table",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"photo cannot be written (scans directory not writable)",
+			"row cannot be added (database locked or constraint)",
+			"photo of a fold cannot be moved after the row was added"
+		],
+		"viewports": null,
+		"observed": "201 for both, GET 200; the lower-cased UUID is a different id (404) (s3-photo-states.mjs)",
+		"notes": "Whether ids are case-sensitive is not stated; they are (SQLite TEXT key and file name on a case-sensitive file system).",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/http-validation.test.ts",
+			"title": "a card id is taken as sent, up to 64 letters, digits, - and _ and matched exactly, and anything else is refused on every route that takes one"
+		}
+	},
+	{
+		"id": "2a.cards.add.repeat-after-new",
+		"layer": "2a",
+		"area": "cards",
+		"state": "the card_id already names a row (its first add created it)",
+		"action": "POST /api/cards with the same card_id again: same printing; another printing; an unknown printing",
+		"inputClass": "same request twice (sequential), or an id already used",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "409 {\"error\":\"Card <id> already exists\",\"status\":409} for all three (the 409 is checked before the printing); nothing changed (s2-add.mjs)",
+		"notes": "The 409 is in app/server/src/scan.ts only; no document states it.",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Right. Nothing states the 409 (scan.ts:68 has no comment and the REST table gives 201 and 400 only), and the app sends an id a second time only after the reply to the first add was lost, which is cut. A files it under \"no ruling\" and B under the cut; either way it is left."
+		}
+	},
+	{
+		"id": "2a.cards.add.repeat-after-fold",
+		"layer": "2a",
+		"area": "cards",
+		"state": "the first request with this card_id folded into another card, so no row carries the id",
+		"action": "POST /api/cards with the same card_id, printing and foil again",
+		"inputClass": "same request twice (sequential) after a fold",
+		"expected": "201, merged true, a second copy (count +1)",
+		"source": "docs/phase6-validator.md Validation row 4 (owner's decision: left as it is)",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"photo cannot be written (scans directory not writable)",
+			"row cannot be added (database locked or constraint)",
+			"photo of a fold cannot be moved after the row was added"
+		],
+		"viewports": null,
+		"observed": "201 merged true, a-mx1qj3t6-1 count 2 -> 3 (s2-add.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.add.reuse-deleted-id",
+		"layer": "2a",
+		"area": "cards",
+		"state": "a card was deleted (row and photo gone)",
+		"action": "POST /api/cards with the deleted card_id",
+		"inputClass": "card_id that was used before",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"photo cannot be written (scans directory not writable)",
+			"row cannot be added (database locked or constraint)",
+			"photo of a fold cannot be moved after the row was added"
+		],
+		"viewports": null,
+		"observed": "201 merged false with that id, new photo served (s7-order.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2a.cards.add.reuse-folded-id",
+		"layer": "2a",
+		"area": "cards",
+		"state": "a card was folded into another by PUT (its row is gone)",
+		"action": "POST /api/cards with the folded card_id and another printing",
+		"inputClass": "card_id that was used before",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"photo cannot be written (scans directory not writable)",
+			"row cannot be added (database locked or constraint)",
+			"photo of a fold cannot be moved after the row was added"
+		],
+		"viewports": null,
+		"observed": "201 merged false, a new row under the old id (s5-update.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2a.cards.add.reuse-no-printing-id",
+		"layer": "2a",
+		"area": "cards",
+		"state": "old database: N5 is a row without a printing",
+		"action": "POST /api/cards?card_id=N5&scryfall_id=<kor>&foil=1",
+		"inputClass": "card_id that names a row without a printing",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "409 \"Card N5 already exists\"; nothing changed (s6-old-gone.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2a.cards.add.id-of-orphan-photo",
+		"layer": "2a",
+		"area": "cards",
+		"state": "after a restart, scans/ holds orphan-by-hand.jpg with no row (as left by the failures in delete.ro-with-photo or update.ro-fold-*)",
+		"action": "POST /api/cards?card_id=orphan-by-hand&scryfall_id=<neo 172>&foil=1 with a different JPEG",
+		"inputClass": "card_id that matches a photo without a row",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"photo cannot be written (scans directory not writable)",
+			"row cannot be added (database locked or constraint)",
+			"photo of a fold cannot be moved after the row was added"
+		],
+		"viewports": null,
+		"observed": "201 has_photo true, but the file is still the orphan, not the upload: the new card shows the old photo (s9-misc.mjs)",
+		"notes": "Only reachable with an id collision; client ids are random UUIDs.",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2a.cards.add.card-id-invalid",
+		"layer": "2a",
+		"area": "cards",
+		"state": "any",
+		"action": "POST /api/cards with card_id missing, empty, 'a.b', '../x', 'a/b', '..', '-abc', '_abc', 'a b', 'é', 65 characters, 'abc%00', 'abc;rm'",
+		"inputClass": "card_id that is not a safe file name",
+		"expected": "refused (400), nothing stored",
+		"source": "docs/phase5-interface.md: 'card_id must match ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ (it doubles as a file name)'; app/server/src/ids.ts comment",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "400 {\"error\":\"Invalid card_id\",\"status\":400} for all 13; 0 rows, 0 files (s2-add.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/http-validation.test.ts",
+			"title": "a card id is taken as sent, up to 64 letters, digits, - and _ and matched exactly, and anything else is refused on every route that takes one"
+		}
+	},
+	{
+		"id": "2a.cards.add.printing-missing",
+		"layer": "2a",
+		"area": "cards",
+		"state": "any",
+		"action": "POST /api/cards without scryfall_id, and with scryfall_id empty",
+		"inputClass": "missing parameter",
+		"expected": "400; nothing stored",
+		"source": "docs/phase5-interface.md REST API '400 when scryfall_id is missing'; docs/phase6-validator.md 'POST /api/cards refuses a missing printing'",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "400 {\"error\":\"scryfall_id is required\",\"status\":400}; 0 rows, 0 files (s2-add.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/app.test.ts",
+			"title": "identify and add validation"
+		}
+	},
+	{
+		"id": "2a.cards.add.printing-unknown",
+		"layer": "2a",
+		"area": "cards",
+		"state": "any",
+		"action": "POST /api/cards with scryfall_id: a made-up UUID, a real one upper-cased, a real one with a leading space, '../../cards.db'",
+		"inputClass": "printing not in the index",
+		"expected": "400; nothing stored",
+		"source": "docs/phase5-interface.md REST API '400 when scryfall_id is ... not in the index'",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "400 \"Unknown printing <value>\" for all four; 0 rows, 0 files (s2-add.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/app.test.ts",
+			"title": "identify and add validation"
+		}
+	},
+	{
+		"id": "2a.cards.add.printing-held-not-in-index",
+		"layer": "2a",
+		"area": "cards",
+		"state": "the library holds rows G1/G2 whose printing the index does not hold",
+		"action": "POST /api/cards with that scryfall_id",
+		"inputClass": "printing owned but not in the index",
+		"expected": "400: a card from a set the index does not know cannot be added until the index is refreshed",
+		"source": "README 'New sets'; docs/phase5-interface.md decision 26",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "400 \"Unknown printing 00000000-0000-4000-8000-000000000000\"; G1, G2 unchanged (s6-old-gone.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [
+			{
+				"field": "reach",
+				"decision": "reachable",
+				"reason": "The client can hold a printing the index no longer has. A review keeps the printing it was given in the page (ScanReview.tsx:49, 66-77) and Add sends it without asking again (ScanReview.tsx:84); the server checks it against the index it holds now (app/server/src/scan.ts:69-70). Run: a review left open while the server was stopped and started again was still open, and its Add sent the printing chosen before the restart. How a person gets there: a review, or a card search list, for a card they already own is open on a device; the index is replaced by one without that printing (an older bundle unpacked with make unbundle, or a full rebuild; the README's ordinary refresh only appends) and the server restarted; then Add. They see the notice \"Unknown printing <id>\" and nothing is stored. It is narrow, but no hand-made request is involved. Not run with a changed index."
+			}
+		],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.add.content-type-refused",
+		"layer": "2a",
+		"area": "cards",
+		"state": "any",
+		"action": "POST /api/cards (valid query) with a JPEG body as image/webp, and with no Content-Type",
+		"inputClass": "content type other than image/jpeg or image/png",
+		"expected": "400; nothing stored",
+		"source": "docs/phase5-interface.md: 'a photo is image/jpeg or image/png'; docs/phase6-validator.md Open decisions 8",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "400 \"Body must be image/jpeg or image/png\"; 0 rows, 0 files (s2-add.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/http-validation.test.ts",
+			"title": "a scan body must be JPEG or PNG; anything else, or no type, is a 400"
+		}
+	},
+	{
+		"id": "2a.cards.add.empty-body",
+		"layer": "2a",
+		"area": "cards",
+		"state": "any",
+		"action": "POST /api/cards (valid query) with an empty body",
+		"inputClass": "empty body",
+		"expected": "refused with a JSON { error, status }; nothing stored",
+		"source": "docs/phase5-interface.md REST API ('the photo as body'); README 'Errors are JSON { error, status }'",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "400 {\"error\":\"Empty image body\",\"status\":400}; 0 rows, 0 files (s2-add.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/app.test.ts",
+			"title": "identify and add validation"
+		}
+	},
+	{
+		"id": "2a.cards.add.body-cap",
+		"layer": "2a",
+		"area": "cards",
+		"state": "any",
+		"action": "POST /api/cards with 12 MiB + 1 bytes (also with an invalid card_id); and with exactly 12 MiB",
+		"inputClass": "oversized body; body at the cap",
+		"expected": "over the cap: refused with a JSON error, nothing stored; at the cap: accepted",
+		"source": "README API: 'Image uploads are capped at 12 MB'",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"photo cannot be written (scans directory not writable)",
+			"row cannot be added (database locked or constraint)",
+			"photo of a fold cannot be moved after the row was added"
+		],
+		"viewports": null,
+		"observed": "12 MiB + 1: 413 {\"error\":\"Request rejected\",\"status\":413}, also when card_id is invalid (the cap is checked first); exactly 12 MiB of zeros: 201 and stored (s2-add.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/http-limits.test.ts",
+			"title": "a scan photo may be 12 MiB; one byte more is a 413 and nothing is stored"
+		}
+	},
+	{
+		"id": "2a.cards.add.body-not-an-image",
+		"layer": "2a",
+		"area": "cards",
+		"state": "printing not in the library",
+		"action": "POST /api/cards with bodies: 44 bytes of text, half a JPEG, WebP bytes, 12 MiB of zeros (all image/jpeg), a 20000x20000 PNG and a PNG (image/png)",
+		"inputClass": "body that is not what its type says, or not an image",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"photo cannot be written (scans directory not writable)",
+			"row cannot be added (database locked or constraint)",
+			"photo of a fold cannot be moved after the row was added"
+		],
+		"viewports": null,
+		"observed": "201 for all six; each body stored byte for byte as scans/<id>.jpg, has_photo true, served back as image/jpeg (s2-add.mjs)",
+		"notes": "The add route never decodes the photo; identify does. For the owner, together with identify.body-not-its-type.",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2a.cards.add.check-order",
+		"layer": "2a",
+		"area": "cards",
+		"state": "any",
+		"action": "POST /api/cards combining two faults: invalid card_id and no scryfall_id; no scryfall_id and text/plain; unknown printing and text/plain; card_id already used and unknown printing",
+		"inputClass": "several faults at once",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "'Invalid card_id'; 'scryfall_id is required'; 'Body must be image/jpeg or image/png'; 409 'already exists' (s2-add.mjs). The order read from app.ts and scan.ts, which these four pairs and add.body-cap confirm: body cap, card_id, scryfall_id present, content type, empty body, id in use, printing known",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2a.cards.add.other-methods",
+		"layer": "2a",
+		"area": "cards",
+		"state": "any",
+		"action": "GET, PUT, DELETE /api/cards (no id); POST and PATCH /api/cards/<id>",
+		"inputClass": "method or path the route does not take",
+		"expected": "a non-2xx JSON body { error, status }; the status is not stated",
+		"source": "app/shared/api.ts ErrorResponse",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "404 {\"error\":\"No such endpoint\",\"status\":404} for all five (s2-add.mjs, s3-photo-states.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/app.test.ts",
+			"title": "a request under /api that no route takes, even one carrying what the right method would accept, gets a JSON error and changes nothing"
+		}
+	},
+	{
+		"id": "2a.cards.add.ro-new-printing",
+		"layer": "2a",
+		"area": "cards",
+		"state": "scans directory read-only (chmod 555); printing not in the library",
+		"action": "POST /api/cards (new card_id, new printing), JPEG body",
+		"inputClass": "valid; the photo cannot be written",
+		"expected": "500 and nothing stored: no row, no photo",
+		"source": "docs/phase6-validator.md Validation row 6 ('a scan of a new card leaves no row'); docs/overview.md 'a save that fails stores nothing'",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"photo cannot be written"
+		],
+		"viewports": null,
+		"observed": "500 {\"error\":\"Internal server error\",\"status\":500}; rows 13 -> 13, files 7 -> 7; log: EACCES open scans/ro-....jpg (s4-failures.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.add.ro-fold-imported",
+		"layer": "2a",
+		"area": "cards",
+		"state": "scans directory read-only; the printing is held by an imported card (no photo)",
+		"action": "POST /api/cards for that printing and foil",
+		"inputClass": "valid; the photo the fold needs cannot be written",
+		"expected": "500; the card's count, added date and photo flag unchanged",
+		"source": "docs/phase6-validator.md Validation row 6 ('a scan of an imported card answers 500 and its count, added date and photo flag are unchanged')",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"photo cannot be written"
+		],
+		"viewports": null,
+		"observed": "500; count 2, created_at and updated_at identical before and after; no file (s4-failures.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.add.ro-fold-with-photo",
+		"layer": "2a",
+		"area": "cards",
+		"state": "scans directory read-only; the printing is held by a card with a photo",
+		"action": "POST /api/cards for that printing and foil",
+		"inputClass": "valid; nothing needs writing",
+		"expected": "201, merged true, count +1: a card that has a photo keeps it and only gains the copy",
+		"source": "docs/overview.md Data storage: 'A card that already has a photo keeps it and only gains the copy'",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"photo cannot be written (scans directory not writable)",
+			"row cannot be added (database locked or constraint)",
+			"photo of a fold cannot be moved after the row was added"
+		],
+		"viewports": null,
+		"observed": "201 merged true, titan count 2, has_photo true (s4-failures.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.add.ro-then-writable",
+		"layer": "2a",
+		"area": "cards",
+		"state": "after add.ro-fold-imported, the scans directory is writable again",
+		"action": "POST /api/cards for the imported printing again",
+		"inputClass": "valid",
+		"expected": "the scan folds and the card gains the photo",
+		"source": "docs/phase6-validator.md Validation row 6",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"photo cannot be written (scans directory not writable)",
+			"row cannot be added (database locked or constraint)",
+			"photo of a fold cannot be moved after the row was added"
+		],
+		"viewports": null,
+		"observed": "201 merged true, count 3, has_photo true, file <imported id>.jpg present (s4-failures.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.add.db-locked",
+		"layer": "2a",
+		"area": "cards",
+		"state": "another connection holds the write lock (BEGIN IMMEDIATE)",
+		"action": "POST /api/cards: new printing; fold into an imported card (no photo); fold into a card with a photo",
+		"inputClass": "valid; the row cannot be added",
+		"expected": "the request fails and nothing is stored: the photo just written is removed again",
+		"source": "docs/overview.md Data storage: 'if the row then cannot be added, the photo is removed again'; app/server/src/library.ts addScan comment",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"row cannot be added"
+		],
+		"viewports": null,
+		"observed": "500 for all three within ~11 ms (no busy timeout); log 'database is locked'; rows and files unchanged, no stray photo (s4-failures.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [
+			{
+				"field": "reach",
+				"decision": "never",
+				"reason": "The state is a second connection inside a write transaction. The server has one connection (app/server/src/index.ts:51) and its transactions are synchronous (app/server/src/db.ts:230-241). Run: a second program that only reads, as a backup does, left the server's writes at 200; only a second program with an open write transaction made them fail. That is a hand edit of the database with a SQLite tool. A row write does fail for a person on a full disk, but that is another state and the add behaves differently there (the notes have what I saw), so it is not this route."
+			}
+		],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/app.test.ts",
+			"title": "POST /api/cards while another connection holds the write lock answers 500 and stores nothing: the photo it wrote is removed, and a photo a card already had is kept"
+		}
+	},
+	{
+		"id": "2a.cards.add.concurrent-same-new-printing",
+		"layer": "2a",
+		"area": "cards",
+		"state": "printing not in the library",
+		"action": "two (15 runs) and five (8 runs) POST /api/cards at once, different card_ids, same printing and foil",
+		"inputClass": "concurrent adds of one new printing",
+		"expected": "one card, count = number of requests, one photo",
+		"source": "docs/phase6-validator.md Validation row 6 ('two scans of one new printing at once leave one card and one photo'); docs/phase5-interface.md (the upsert is atomic)",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"photo cannot be written (scans directory not writable)",
+			"row cannot be added (database locked or constraint)",
+			"photo of a fold cannot be moved after the row was added"
+		],
+		"viewports": null,
+		"observed": "every run: all 201, exactly one merged false, 1 row, count 2 / 5, 1 photo file, no orphan (s7-order.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.add.concurrent-same-request",
+		"layer": "2a",
+		"area": "cards",
+		"state": "printing not in the library",
+		"action": "the same POST /api/cards (same card_id, printing, foil) twice at once, 15 runs",
+		"inputClass": "same request twice, concurrently",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"photo cannot be written (scans directory not writable)",
+			"row cannot be added (database locked or constraint)",
+			"photo of a fold cannot be moved after the row was added"
+		],
+		"viewports": null,
+		"observed": "every run: both 201 merged false, 1 row count 2, 1 photo (sent one after the other the second is a 409, see add.repeat-after-new) (s7-order.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2a.cards.add.concurrent-same-id-two-printings",
+		"layer": "2a",
+		"area": "cards",
+		"state": "neither printing in the library",
+		"action": "two POST /api/cards at once with the same card_id and two different new printings (different photos), 15 + 3 runs",
+		"inputClass": "concurrent; card_id reused across printings",
+		"expected": "the card that was added keeps its photo; the request that fails stores nothing",
+		"source": "docs/overview.md Data storage ('if the row then cannot be added, the photo is removed again' - the photo of that request); docs/phase6-validator.md section 2 ('a photo file for each card that claims one'); app/shared/api.ts CardEntry.has_photo",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"row cannot be added (UNIQUE constraint failed: cards.card_id)"
+		],
+		"viewports": null,
+		"observed": "17 of 18 runs: one 201 whose body says has_photo true, the other 500 (log 'UNIQUE constraint failed: cards.card_id'); the 201 row exists, its photo file is gone, GET says has_photo false, /scans/<id>.jpg 404. Example ra-mx1qq4xq-1, m12 235 + m12 73. 1 run: the second request got 409 and the photo was kept (s7-order.mjs 15 runs, s8-race-evidence.mjs 3 runs)",
+		"notes": "Possible defect. The failing request removes scans/<card_id>.jpg, which is the photo of the row the other request just added. The client never reuses an id.",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "The app gets this wrong (the photo lost in 17 of 18 runs) and no person can meet it, which the owner's Methodology rule leaves listed, unfixed and untested; the outcome is not even deterministic."
+		}
+	},
+	{
+		"id": "2a.cards.add.concurrent-with-delete-of-imported-holder",
+		"layer": "2a",
+		"area": "cards",
+		"state": "the printing is held by an imported card I (no photo)",
+		"action": "POST /api/cards (new card_id S, that printing, the 488x680 JPEG a scan sends) and, once the scan has begun writing the photo under I (the file appears in scans/), DELETE /api/cards/I; 15 runs",
+		"inputClass": "concurrent add and delete of the card it folds into",
+		"expected": "as if one ran before the other: either the copy folded into I and went with it, or I is gone and S is a new card with its photo; a request that answers an error stores nothing",
+		"source": "docs/overview.md Data storage ('a save that fails stores nothing'); docs/phase5-interface.md (the upsert is atomic whatever else is writing)",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"photo cannot be written (scans directory not writable)",
+			"row cannot be added (database locked or constraint)",
+			"photo of a fold cannot be moved after the row was added"
+		],
+		"viewports": null,
+		"observed": "15/20 add 201 then delete 200, nothing left; 1/20 delete first, S stored with photo; 4/20: add 500, delete 200, and a row S is stored without a photo (log: ENOENT copyfile scans/<I>.jpg -> scans/<S>.jpg). Example rb-mx1qq4yb-3 (m12 174) (s7-order.mjs, s8-race-evidence.mjs)",
+		"notes": "Possible defect: an add answers 500 yet stores a card, without its photo. The photo written under I is deleted by the DELETE before it is moved to S.",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "The app breaks the stated rule here, so a test of it fails today. Reached without a typed-in delay, by sending the DELETE once the scan's photo for I appears in scans/: the add sometimes answers 500 and still stores a new card without its photo. Review A saw it in 15 of 15 runs with an 11 MB photo. With the 488x680 photo a scan sends, my test failed in 1 of 10 runs of 15 on the tree (the add answered 500 and a row was left) and in 1 of 1 run on a copy with trace lines in the server. It needs two devices acting in the same instant, so it is not brought to the owner. The test is in /tmp/mtg-cat2/bulk/S1/pending/cards-add-concurrent-delete.test.ts; it fails under B23 (the photo follows the copy only when it merged)."
+		}
+	},
+	{
+		"id": "2a.cards.add.concurrent-with-fold-of-holder",
+		"layer": "2a",
+		"area": "cards",
+		"state": "the printing is held by imported cards in both foils (no photos)",
+		"action": "POST /api/cards (non-foil) and PUT the imported non-foil card {foil: true} at once, 20 runs",
+		"inputClass": "concurrent add and a fold of the card it targets",
+		"expected": "as if one ran before the other; one row per printing + foil",
+		"source": "docs/phase5-interface.md 'One row per printing'",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"photo cannot be written (scans directory not writable)",
+			"row cannot be added (database locked or constraint)",
+			"photo of a fold cannot be moved after the row was added"
+		],
+		"viewports": null,
+		"observed": "14/20 add first: one foil row count 3 holding the scan's photo; 6/20 fold first: foil row count 2 without photo and a new non-foil row with the photo; no orphan photo, no duplicate (s7-order.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.add.concurrent-with-delete-of-holder-with-photo",
+		"layer": "2a",
+		"area": "cards",
+		"state": "the printing is held by a card with a photo",
+		"action": "DELETE /api/cards/<the card with a photo>, then POST /api/cards for its printing (a new card_id). A scan of a printing whose card has a photo writes nothing, so it finds that card and adds the copy with nothing asynchronous in between, and a delete removes the row before its first await: the two requests meet only one after the other, in either order, whichever the server takes first. This route is the order with the delete first",
+		"inputClass": "concurrent add and delete",
+		"expected": "as if the delete ran first: the card and its photo are gone, and the scan is a new card (201, not merged) with its own photo",
+		"source": "docs/phase5-interface.md (the upsert is atomic)",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"photo cannot be written (scans directory not writable)",
+			"row cannot be added (database locked or constraint)",
+			"photo of a fold cannot be moved after the row was added"
+		],
+		"viewports": null,
+		"observed": "every run add 201 then delete 200: nothing left, no orphan (s7-order.mjs)",
+		"notes": "The other order, the scan folding into the card and the delete then taking it with every copy and its photo (nothing left), is the one the mapping met (the DELETE sent 0-2 ms after the add, 15 of 15); it is what 2a.cards.delete.many-copies does.",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.add.concurrent-with-put-count",
+		"layer": "2a",
+		"area": "cards",
+		"state": "a card with a photo holds the printing",
+		"action": "PUT /api/cards/<id> {\"count_change\": 1} and POST /api/cards for the same printing at once (the card holds a photo), 10 runs",
+		"inputClass": "concurrent update and add",
+		"expected": "as if one ran before the other: both apply, so the count goes up by two whichever runs first",
+		"source": "docs/phase5-interface.md (the upsert is atomic whatever else is writing); docs/phase6-validator.md open decision 12 (plus and minus send the change, never a total); app/shared/api.ts UpdateCardRequest.count_change",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)"
+		],
+		"failures": [
+			"photo cannot be written (scans directory not writable)",
+			"row cannot be added (database locked or constraint)",
+			"photo of a fold cannot be moved after the row was added"
+		],
+		"viewports": null,
+		"observed": "every run count 6 (PUT first) (s7-order.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.get.existing",
+		"layer": "2a",
+		"area": "cards",
+		"state": "an imported card (no photo); a scanned card",
+		"action": "GET /api/cards/<id>",
+		"inputClass": "valid",
+		"expected": "200 { card } with the stored fields, the printing attributes and has_photo",
+		"source": "docs/phase5-interface.md REST API; app/shared/api.ts CardResponse, CardEntry",
+		"touches": [
+			"reads: card row",
+			"in-memory set of ids with a photo (has_photo)",
+			"index metadata"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "200, 17 keys; Garruk Wildspeaker: artist Aleksi Briclot, type_line \"Legendary Planeswalker — Garruk\", rarity mythic, set_name Magic 2011, colors G, mana_value 4, released_at 2010-07-16, has_photo false (s3-photo-states.mjs). Since entry 28 added face_names: 200, 18 keys; imported Delver of Secrets isd 51, face_names [\"Delver of Secrets\", \"Insectile Aberration\"], has_photo false; imported Kor Outfitter zen 21, face_names null (fix-search, 2026-12-01)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/app.test.ts",
+			"title": "GET /api/cards/:id answers the card as stored, with every attribute of its printing and whether it has a photo"
+		}
+	},
+	{
+		"id": "2a.cards.get.unknown",
+		"layer": "2a",
+		"area": "cards",
+		"state": "any",
+		"action": "GET /api/cards/nope-123; the 64-character id before it exists; a deleted card; an id upper-cased",
+		"inputClass": "valid id, no such card",
+		"expected": "a non-2xx JSON body { error, status }; the status is not stated",
+		"source": "app/shared/api.ts ErrorResponse",
+		"touches": [
+			"reads: card row"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "404 {\"error\":\"Card not found\",\"status\":404} for all (s3-photo-states.mjs, s7-order.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/http-validation.test.ts",
+			"title": "a card id is taken as sent, up to 64 letters, digits, - and _ and matched exactly, and anything else is refused on every route that takes one"
+		}
+	},
+	{
+		"id": "2a.cards.get.invalid-id",
+		"layer": "2a",
+		"area": "cards",
+		"state": "any",
+		"action": "GET /api/cards/ with 'a.b', '-x', 65 characters, 'é', 'x%2Fy', 'abc.jpg'",
+		"inputClass": "id that is not a safe file name",
+		"expected": "refused; nothing read",
+		"source": "docs/phase5-interface.md card_id pattern; app/server/src/ids.ts",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "400 {\"error\":\"Invalid card_id\",\"status\":400} for all six (s3-photo-states.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/http-validation.test.ts",
+			"title": "a card id is taken as sent, up to 64 letters, digits, - and _ and matched exactly, and anything else is refused on every route that takes one"
+		}
+	},
+	{
+		"id": "2a.cards.get.dot-segments",
+		"layer": "2a",
+		"area": "cards",
+		"state": "any",
+		"action": "GET /api/cards/.. ; /api/cards/%2e%2e ; /api/cards/a/b ; /api/cards/",
+		"inputClass": "path that leaves or misses the id segment",
+		"expected": "a non-2xx JSON body; never a file or another route",
+		"source": "app/shared/api.ts ErrorResponse",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "404 {\"error\":\"No such endpoint\",\"status\":404} for all four (the URL is normalised before routing) (s3-photo-states.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/app.test.ts",
+			"title": "a request under /api that no route takes, even one carrying what the right method would accept, gets a JSON error and changes nothing"
+		}
+	},
+	{
+		"id": "2a.cards.get.printing-not-in-index",
+		"layer": "2a",
+		"area": "cards",
+		"state": "G1: printing not in the index, with a photo",
+		"action": "GET /api/cards/G1",
+		"inputClass": "valid",
+		"expected": "200; the seven printing attributes null",
+		"source": "app/shared/api.ts CardEntry",
+		"touches": [
+			"reads: card row"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "200, artist/type_line/rarity/set_name/colors/mana_value/released_at all null, has_photo true (s6-old-gone.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/app.test.ts",
+			"title": "a card whose printing the index no longer holds is still served and exported, without attributes"
+		}
+	},
+	{
+		"id": "2a.cards.get.row-without-printing",
+		"layer": "2a",
+		"area": "cards",
+		"state": "old database, N1: no printing, with a photo",
+		"action": "GET /api/cards/N1",
+		"inputClass": "valid",
+		"expected": "200; the row is served",
+		"source": "docs/phase6-validator.md Open decisions 11 and the restored check 'an old row without a printing served and exported'",
+		"touches": [
+			"reads: card row"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "200 scryfall_id null, name \"Unknown\", attributes null, has_photo true (s6-old-gone.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/app.test.ts",
+			"title": "a card without a printing, which a database older than that rule may hold, is still listed, counted, served and exported"
+		}
+	},
+	{
+		"id": "2a.cards.get.folded-away",
+		"layer": "2a",
+		"area": "cards",
+		"state": "the card was folded into another by PUT",
+		"action": "GET, PUT, DELETE /api/cards/<old id>",
+		"inputClass": "id of a card that no longer exists",
+		"expected": "the old card is gone: GET and PUT answer a non-2xx { error, status } (the status is not stated), DELETE answers 404; nothing changes; the survivor holds the copies",
+		"source": "app/shared/api.ts CardEntry ('a response may come back with a different card_id'); docs/phase5-interface.md 'folds into it'; app/shared/api.ts ErrorResponse; docs/phase5-interface.md REST API (DELETE: '404 if absent')",
+		"touches": [
+			"reads: card row"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "GET 404 \"Card not found\", PUT 404 \"Card <id> not found\", DELETE 404 (s5-update.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.get.head",
+		"layer": "2a",
+		"area": "cards",
+		"state": "a card exists",
+		"action": "HEAD /api/cards/<id>",
+		"inputClass": "HEAD",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "200 with an empty body (s3-photo-states.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2a.cards.update.count",
+		"layer": "2a",
+		"area": "cards",
+		"state": "a card with a photo, count 1..2",
+		"action": "PUT /api/cards/<id> {count_change: 1}, then {count_change: -1}, on a card with a photo held x2; then {count: 7}, a whole count as a screen from before the change would send it",
+		"inputClass": "valid count change",
+		"expected": "200 { card }: one copy more than the server holds (x3), then one fewer (x2); nothing else changes but updated_at, the photo included; a whole count is not part of the request and changes nothing; what it is answered is not stated",
+		"source": "docs/phase6-validator.md, Open decisions 12 ('Plus and minus send the change, not the total'); app/shared/api.ts UpdateCardRequest.count_change ('One copy more (1) or one fewer (-1) than the server holds. The count is never sent whole') and UpdateCardRequest ('partial update; omitted fields are left unchanged')",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)"
+		],
+		"failures": [
+			"row cannot be updated (database locked, trigger on a row without a printing)",
+			"photo of a fold cannot be copied or removed after the transaction committed"
+		],
+		"viewports": null,
+		"observed": "200 each; count 2, 9999, 1, 1, 1000; only count and updated_at changed (s5-update.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.update.count-invalid",
+		"layer": "2a",
+		"area": "cards",
+		"state": "a card holding 1 copy, and a foil card of the same printing holding 9999",
+		"action": "PUT {count_change: v} for v = 0, 0.5; then PUT {count_change: -1} on the card holding 1 copy, and PUT {count_change: 1} on the card holding 9999",
+		"inputClass": "count_change of another value, or a change that would take the count out of range",
+		"expected": "400 for each, the card unchanged: count_change is one copy more (1) or one fewer (-1) and any other value is refused ('count_change must be 1 or -1'); a change that would take the count below 1 or above 9999 is refused ('Copies must stay between 1 and 9999')",
+		"source": "app/shared/api.ts UpdateCardRequest.count_change ('One copy more (1) or one fewer (-1) than the server holds. The count is never sent whole ... Refused when the count would go below 1 or above 9999.'); docs/phase6-validator.md Open decision 12 (plus and minus send the change, not the total). The two messages are the code's: app/server/src/app.ts parseUpdateRequest ('count_change must be 1 or -1') and app/server/src/db.ts CardStore.update ('Copies must stay between 1 and 9999', when app/server/src/sql/update.sql matches no row because the count would leave 1 to 9999)",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "In process, server/test/app.test.ts 'update validation' (2026-11-29): 400 'count_change must be 1 or -1' for 0 and 0.5; 400 'Copies must stay between 1 and 9999' for -1 on the one copy and +1 on 9999; both cards unchanged. On the real server (fix-server, 2026-11-29): minus on one copy answered 400 'Copies must stay between 1 and 9999' and left x1; count_change 2 and \"1\" answered 400",
+		"notes": "The range is held by app/server/src/sql/update.sql's WHERE clause, not by the parser. The other values of count_change (2, -2, \"1\", null, true, [1]) meet the same comparison as 0 and are pinned by server/test/http-validation.test.ts 'parseUpdateRequest refuses values of the wrong type or out of range with a 400'.",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/app.test.ts",
+			"title": "update validation"
+		}
+	},
+	{
+		"id": "2a.cards.update.name",
+		"layer": "2a",
+		"area": "cards",
+		"state": "a card",
+		"action": "PUT {name: v} for 'Lightning', '  Spaced  ', 'é ☃ 日本', 60 KiB of text; and '', '   ', null, 5",
+		"inputClass": "name valid and invalid",
+		"expected": "a string is stored; the other values are refused, card unchanged",
+		"source": "app/shared/api.ts UpdateCardRequest.name (string)",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)"
+		],
+		"failures": [
+			"row cannot be updated (database locked, trigger on a row without a printing)",
+			"photo of a fold cannot be copied or removed after the transaction committed"
+		],
+		"viewports": null,
+		"observed": "stored 'Lightning', 'Spaced' (trimmed), 'é ☃ 日本', 61,440 characters; '', '   ', null, 5 -> 400 'name must be a non-empty string' (s5-update.mjs)",
+		"notes": "Trimming, refusing blank names and having no length limit are not stated.",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/http-validation.test.ts",
+			"title": "PUT /api/cards/:id stores a name as sent, trimmed, in any script and of 60 KiB, and refuses one that is blank or not a string, leaving the card as it was"
+		}
+	},
+	{
+		"id": "2a.cards.update.labels",
+		"layer": "2a",
+		"area": "cards",
+		"state": "a card of m11 146",
+		"action": "PUT {set_code: v} for 'zzz', 'M11', '', null, 7; PUT {collector_number: v} for '999', '146★', '', null, 146",
+		"inputClass": "labels valid and invalid",
+		"expected": "a string or null is stored, an empty string clears it like null; another type is refused",
+		"source": "app/shared/api.ts UpdateCardRequest (string | null); app/server/src/sql/update.sql comment (an explicit NULL clears)",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)"
+		],
+		"failures": [
+			"row cannot be updated (database locked, trigger on a row without a printing)",
+			"photo of a fold cannot be copied or removed after the transaction committed"
+		],
+		"viewports": null,
+		"observed": "'zzz', 'M11', '999', '146★' stored; '' and null -> null; 7 and 146 -> 400 '... must be a string or null' (s5-update.mjs)",
+		"notes": "For the owner: labels can be set to values that disagree with the printing; AGENTS.md says set code and collector number are labels derived from the Scryfall id, and phase 6 section 2 wants name, set and number checked against the printing after every route.",
+		"repeats": "yes",
+		"stated": "differently",
+		"reach": "never",
+		"judged": [
+			{
+				"field": "stated",
+				"decision": "differently",
+				"reason": "Stated: app/shared/api.ts UpdateCardRequest, \"set_code?: string | null; collector_number?: string | null\" under \"partial update; omitted fields are left unchanged\", and app/server/src/sql/update.sql, \"an omitted field is left alone and an explicit NULL still clears a nullable column\". Stated nowhere: that an empty string clears like null. That is only app/server/src/app.ts:85 (out[key] = v === '' ? null : v), which carries no comment; by the contract '' is a string like 'zzz'. The refusal of a number rests on the type and on the comment at app.ts:88, \"Validate a PUT /api/cards/:id body into a typed partial update\"; the status 400 is not stated. AGENTS.md also says \"set code and collector number are labels derived from it\" (the Scryfall id), which storing 'zzz' on a card of m11 146 does not fit. A test can assert that a string is stored, that null clears and that another type is refused; not what an empty string does."
+			}
+		],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2a.cards.update.foil",
+		"layer": "2a",
+		"area": "cards",
+		"state": "a card; no card holds the other foil",
+		"action": "PUT {foil: true}, PUT {foil: false}; PUT {foil: v} for \"true\", 1, 0, null, \"false\"",
+		"inputClass": "foil valid and invalid",
+		"expected": "a boolean is stored; anything else is refused",
+		"source": "app/shared/api.ts UpdateCardRequest.foil (boolean)",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)"
+		],
+		"failures": [
+			"row cannot be updated (database locked, trigger on a row without a printing)",
+			"photo of a fold cannot be copied or removed after the transaction committed"
+		],
+		"viewports": null,
+		"observed": "true and false stored (no fold); the five others -> 400 'foil must be a boolean' (s5-update.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.update.printing",
+		"layer": "2a",
+		"area": "cards",
+		"state": "a card of m11 146 with a photo; zen 21 not owned",
+		"action": "PUT {scryfall_id: <zen 21>} alone; then PUT {scryfall_id, name, set_code, collector_number} of 10e 317★ (what \"Wrong card?\" sends). Not back to m11 146 as first mapped: the labels never left m11 146, so going back to it could not show them change",
+		"inputClass": "known printing",
+		"expected": "200; scryfall_id changes and the printing attributes follow it; alone, the name, set and number stay those of the old printing; sent together, all four change",
+		"source": "docs/phase6-validator.md Validation row 2 (a real printing answers 200) and row 3 (labels stay: documented behaviour of a partial update); app/shared/api.ts ('Printing attributes ... follow scryfall_id')",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)"
+		],
+		"failures": [
+			"row cannot be updated (database locked, trigger on a row without a printing)",
+			"photo of a fold cannot be copied or removed after the transaction committed"
+		],
+		"viewports": null,
+		"observed": "alone: scryfall_id 00006596, name still \"Inferno Titan\", m11 146, rarity common; together: all four back, rarity mythic; photo kept (s5-update.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.update.printing-unknown",
+		"layer": "2a",
+		"area": "cards",
+		"state": "a card",
+		"action": "PUT {scryfall_id: v} for a made-up UUID, a real one upper-cased, one with a leading space; also with a valid count",
+		"inputClass": "printing not in the index",
+		"expected": "400 'Unknown printing ...', card unchanged",
+		"source": "docs/phase6-validator.md Validation row 2 (owner: fixed); docs/phase5-interface.md REST API",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "400 \"Unknown printing <value>\" for all; no column changed, also not the count sent with it (s5-update.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/http-validation.test.ts",
+			"title": "PUT /api/cards/:id refuses a printing the index does not know"
+		}
+	},
+	{
+		"id": "2a.cards.update.printing-cleared",
+		"layer": "2a",
+		"area": "cards",
+		"state": "a card",
+		"action": "PUT {scryfall_id: null}, {scryfall_id: ''}, {scryfall_id: 42}",
+		"inputClass": "printing cleared or of the wrong type",
+		"expected": "400, card unchanged",
+		"source": "docs/phase5-interface.md REST API ('400 when the printing is ... cleared'); docs/phase6-validator.md 'PUT refuses a cleared one'",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "400 'scryfall_id must be a non-empty string' for all three (s5-update.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/app.test.ts",
+			"title": "update validation"
+		}
+	},
+	{
+		"id": "2a.cards.update.all-fields",
+		"layer": "2a",
+		"area": "cards",
+		"state": "a card; the target printing + foil is not owned",
+		"action": "PUT {scryfall_id: <neo 172>, name, set_code: 'neo', collector_number: '172', foil: true, count_change: 1}, then all six back: the first printing's scryfall_id, name, set_code and collector_number, foil: false, count_change: -1",
+		"inputClass": "every field together",
+		"expected": "200 both times, the same card_id: the five fields take the values sent and the count moves by the one copy sent, all in the one request",
+		"source": "app/shared/api.ts UpdateCardRequest ('partial update; omitted fields are left unchanged'; count_change: 'One copy more (1) or one fewer (-1) than the server holds. The count is never sent whole'); docs/phase6-validator.md Open decision 12 (plus and minus send the change, not the total)",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)"
+		],
+		"failures": [
+			"row cannot be updated (database locked, trigger on a row without a printing)",
+			"photo of a fold cannot be copied or removed after the transaction committed"
+		],
+		"viewports": null,
+		"observed": "200 both times; all six columns changed (s5-update.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/http-validation.test.ts",
+			"title": "PUT /api/cards/:id changes the card to a printing the index knows, with its name, set, number, foil and a copy more, all in one request, and back"
+		}
+	},
+	{
+		"id": "2a.cards.update.one-field-invalid",
+		"layer": "2a",
+		"area": "cards",
+		"state": "a card",
+		"action": "PUT {count: 6, foil: 'yes'}",
+		"inputClass": "one valid and one invalid field",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "400 'foil must be a boolean'; count not changed (s5-update.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2a.cards.update.empty-object",
+		"layer": "2a",
+		"area": "cards",
+		"state": "a card",
+		"action": "PUT {} ; PUT with only unknown fields; PUT {count: <current count>}",
+		"inputClass": "nothing to change",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "{} and unknown-only: 200, nothing changed, updated_at not touched; the current count: 200 and updated_at moved (s5-update.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2a.cards.update.unknown-fields",
+		"layer": "2a",
+		"area": "cards",
+		"state": "a card",
+		"action": "PUT {card_id: 'other-id', created_at: '2000-01-01...', updated_at: '2000-...', has_photo: false, rarity: 'common', artist: 'Somebody', extra: 1}",
+		"inputClass": "fields a client may not change",
+		"expected": "ignored: created_at never comes from a client, and printing attributes follow scryfall_id",
+		"source": "app/server/src/db.ts StorePatch comment ('created_at is for folds and imports, never from clients'); app/shared/api.ts UpdateCardRequest ('Printing attributes are never sent')",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "200; created_at and updated_at unchanged, no row other-id, rarity still mythic (s5-update.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/http-validation.test.ts",
+			"title": "PUT /api/cards/:id changes only what a client may change"
+		}
+	},
+	{
+		"id": "2a.cards.update.body-invalid",
+		"layer": "2a",
+		"area": "cards",
+		"state": "a card",
+		"action": "PUT with bodies: '{count: 2}', empty, null, an array, a string, a number, JSON followed by ' x', 'count=5' (form)",
+		"inputClass": "body that is not a JSON object",
+		"expected": "refused, card unchanged",
+		"source": "README API: 'Bodies are raw images or JSON'; app/shared/api.ts UpdateCardRequest (an object)",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "400 'Request body must be valid JSON' (invalid, empty, trailing garbage, form) or 'Request body must be a JSON object' (null, array, string, number); count unchanged (s5-update.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/app.test.ts",
+			"title": "update validation"
+		}
+	},
+	{
+		"id": "2a.cards.update.content-type",
+		"layer": "2a",
+		"area": "cards",
+		"state": "a card",
+		"action": "PUT with a valid JSON body as text/plain, with no Content-Type, as application/x-www-form-urlencoded",
+		"inputClass": "JSON body under another content type",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)"
+		],
+		"failures": [
+			"row cannot be updated (database locked, trigger on a row without a printing)",
+			"photo of a fold cannot be copied or removed after the transaction committed"
+		],
+		"viewports": null,
+		"observed": "200 for all three; the count was applied each time (s5-update.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2a.cards.update.json-quirks",
+		"layer": "2a",
+		"area": "cards",
+		"state": "a card",
+		"action": "PUT with a UTF-8 BOM before the JSON; PUT {\"count\":2,\"count\":7}",
+		"inputClass": "unusual but parseable JSON",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)"
+		],
+		"failures": [
+			"row cannot be updated (database locked, trigger on a row without a printing)",
+			"photo of a fold cannot be copied or removed after the transaction committed"
+		],
+		"viewports": null,
+		"observed": "BOM: 200 count 2; duplicate keys: 200 count 7 (the last wins) (s5-update.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2a.cards.update.body-cap",
+		"layer": "2a",
+		"area": "cards",
+		"state": "a card",
+		"action": "PUT with a 65,536-byte body (JSON plus spaces), and with one byte more; also 64 KiB + 1 to an invalid id",
+		"inputClass": "body at and over the JSON cap",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "exactly 64 KiB: 200; one more: 413 'Request rejected', card unchanged; with an invalid id also 413 (the cap is checked first) (s5-update.mjs)",
+		"notes": "The 64 KiB cap is MAX_JSON_BYTES in app/server/src/app.ts; README states only the image and CSV caps.",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2a.cards.update.unknown-card",
+		"layer": "2a",
+		"area": "cards",
+		"state": "no card nope-1",
+		"action": "PUT /api/cards/nope-1 with {count_change: 1}; with an unknown printing; with invalid JSON (a library holding one card)",
+		"inputClass": "valid id, no such card",
+		"expected": "a non-2xx JSON body { error, status }; nothing stored; the status is not stated",
+		"source": "app/shared/api.ts ErrorResponse",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "404 'Card nope-1 not found'; unknown printing 400 (the printing is checked before the card); invalid JSON 400 (s5-update.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.update.invalid-id",
+		"layer": "2a",
+		"area": "cards",
+		"state": "any",
+		"action": "PUT /api/cards/a.b ; /api/cards/..%2Fscans%2Fx ; /api/cards/<id>/ (trailing slash); /api/cards/<id upper-cased>",
+		"inputClass": "id that is not a safe file name, or not the id",
+		"expected": "refused, nothing changed",
+		"source": "docs/phase5-interface.md card_id pattern; app/server/src/ids.ts",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "400 'Invalid card_id' (a.b, traversal); 404 'No such endpoint' (trailing slash); 404 'Card A-MX1QMFU5-0 not found' (upper-cased) (s5-update.mjs, s9-misc.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/http-validation.test.ts",
+			"title": "a card id is taken as sent, up to 64 letters, digits, - and _ and matched exactly, and anything else is refused on every route that takes one"
+		}
+	},
+	{
+		"id": "2a.cards.update.fold-photo-into-photo",
+		"layer": "2a",
+		"area": "cards",
+		"state": "kor 21 non-foil (photo) and kor 21 foil (photo)",
+		"action": "PUT /api/cards/<non-foil> {foil: true}",
+		"inputClass": "valid; lands on a printing + foil already held",
+		"expected": "200 { card } = the foil card: counts add, it takes the newer added date, keeps its own photo; the non-foil row and its photo are gone",
+		"source": "docs/phase5-interface.md 'One row per printing' ('The survivor keeps its id, takes the newest added date ... and inherits the folded row's photo if it had none'); app/shared/api.ts UpdateCardRequest",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"row cannot be updated (database locked, trigger on a row without a printing)",
+			"photo of a fold cannot be copied or removed after the transaction committed"
+		],
+		"viewports": null,
+		"observed": "200 card p-mx1qmg3p-2 (foil) count 2, created_at the later of the two, photo = its own; source row and file gone; GET old id 404 (s5-update.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.update.fold-photo-into-none",
+		"layer": "2a",
+		"area": "cards",
+		"state": "Garruk foil scanned (photo), Garruk non-foil imported (no photo)",
+		"action": "PUT /api/cards/<foil> {foil: false}",
+		"inputClass": "valid; fold into a card without a photo",
+		"expected": "the survivor inherits the folded row's photo",
+		"source": "docs/phase5-interface.md 'One row per printing'",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"row cannot be updated (database locked, trigger on a row without a printing)",
+			"photo of a fold cannot be copied or removed after the transaction committed"
+		],
+		"viewports": null,
+		"observed": "200 survivor = the imported card, count 2, has_photo true, its file is the source's photo byte for byte; source row and file gone (s5-update.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.update.fold-none-into-photo",
+		"layer": "2a",
+		"area": "cards",
+		"state": "Water Servant foil imported (no photo), non-foil scanned (photo)",
+		"action": "PUT /api/cards/<imported foil> {foil: false}",
+		"inputClass": "valid; fold of a card without a photo",
+		"expected": "the survivor keeps its photo; counts add",
+		"source": "docs/phase5-interface.md 'One row per printing'",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"row cannot be updated (database locked, trigger on a row without a printing)",
+			"photo of a fold cannot be copied or removed after the transaction committed"
+		],
+		"viewports": null,
+		"observed": "200 survivor = the scanned card, count 2, own photo (s5-update.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.update.fold-none-into-none",
+		"layer": "2a",
+		"area": "cards",
+		"state": "Forest imported in both foils, no photos",
+		"action": "PUT /api/cards/<foil> {foil: false}",
+		"inputClass": "valid",
+		"expected": "folds; counts add; no photo",
+		"source": "docs/phase5-interface.md 'One row per printing'",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"row cannot be updated (database locked, trigger on a row without a printing)",
+			"photo of a fold cannot be copied or removed after the transaction committed"
+		],
+		"viewports": null,
+		"observed": "200 survivor count 2, has_photo false; no file anywhere (s5-update.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.update.fold-with-count-and-name",
+		"layer": "2a",
+		"area": "cards",
+		"state": "kor non-foil (count 1) and kor foil (count 2), both with photos",
+		"action": "PUT /api/cards/<non-foil> {foil: true, count: 5, name: 'Should not stick'}",
+		"inputClass": "fold together with other fields",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"row cannot be updated (database locked, trigger on a row without a printing)",
+			"photo of a fold cannot be copied or removed after the transaction committed"
+		],
+		"viewports": null,
+		"observed": "200 survivor = the foil card, count 7 (the 5 sent for the moved card plus its 2), name 'Kor Outfitter' (the name sent is dropped) (s5-update.mjs)",
+		"notes": "api.ts says only that the response is the card folded into. Whether the count applies to the moved card or to the result is not stated.",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2a.cards.update.fold-printing-change",
+		"layer": "2a",
+		"area": "cards",
+		"state": "Wings of Aesthir non-foil scanned; Inferno Titan non-foil owned",
+		"action": "PUT /api/cards/<wings> {scryfall_id: <m11 146>, name: 'Inferno Titan', set_code: 'm11', collector_number: '146'}",
+		"inputClass": "corrected printing that lands on an owned printing",
+		"expected": "200 { card } = the Titan card with the copies added and the newer added date",
+		"source": "docs/phase5-interface.md 'a foil flip or corrected printing that would land on a card already held folds into it inside the same transaction'",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"row cannot be updated (database locked, trigger on a row without a printing)",
+			"photo of a fold cannot be copied or removed after the transaction committed"
+		],
+		"viewports": null,
+		"observed": "200 A-mx1qmfu5-0 count 2, created_at taken from the moved card; Wings row and photo gone (s5-update.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.update.no-self-fold",
+		"layer": "2a",
+		"area": "cards",
+		"state": "a card of m11 146 non-foil",
+		"action": "PUT {scryfall_id: <m11 146>, foil: false} (its own printing and foil)",
+		"inputClass": "change onto itself",
+		"expected": "200, the same card",
+		"source": "app/shared/api.ts UpdateCardRequest (partial update)",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)"
+		],
+		"failures": [
+			"row cannot be updated (database locked, trigger on a row without a printing)",
+			"photo of a fold cannot be copied or removed after the transaction committed"
+		],
+		"viewports": null,
+		"observed": "200 same card_id, unchanged except updated_at (s5-update.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.update.ro-plain",
+		"layer": "2a",
+		"area": "cards",
+		"state": "scans directory read-only; a card with a photo",
+		"action": "PUT {count_change: 1}; PUT {name: 'Renamed'}; then the name put back to the printing's, since the harness compares each card's name with its printing at the end of the route",
+		"inputClass": "valid; no photo involved",
+		"expected": "200: an edit that does not fold touches no file",
+		"source": "app/server/src/library.ts header (the photo is moved only for folds)",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)"
+		],
+		"failures": [
+			"row cannot be updated (database locked, trigger on a row without a printing)",
+			"photo of a fold cannot be copied or removed after the transaction committed"
+		],
+		"viewports": null,
+		"observed": "200 for both (s4-failures.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.update.ro-fold-photo-into-photo",
+		"layer": "2a",
+		"area": "cards",
+		"state": "scans directory read-only; kor non-foil and foil, both with photos",
+		"action": "PUT /api/cards/<non-foil> {foil: true}",
+		"inputClass": "valid fold; the folded card's photo cannot be removed",
+		"expected": "a request that answers an error changes nothing; no photo without a card",
+		"source": "docs/phase6-validator.md section 2 ('a photo file for each card that claims one and no others'); docs/overview.md ('a save that fails stores nothing')",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"photo of a fold cannot be removed after the transaction committed"
+		],
+		"viewports": null,
+		"observed": "500 'Internal server error', but the fold is committed: rows 13 -> 12, the non-foil row gone; scans/korN-....jpg stays with no row (log: EACCES unlink) (s4-failures.mjs). Re-run: counts 3 + 1 -> the foil card holds 4, the folded card's file still there (s12-verify.mjs)",
+		"notes": "Possible defect. The client restores the card it showed on a 500, though the server no longer has it.",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "The app breaks the stated rule here: with the photo folder not writable it answers 500 after the change is committed and leaves a photo with no card. The owner left it: a photo folder that cannot be written is not real use. The test that shows it is kept outside the repository."
+		}
+	},
+	{
+		"id": "2a.cards.update.ro-fold-photo-into-none",
+		"layer": "2a",
+		"area": "cards",
+		"state": "scans directory read-only; Wings non-foil with a photo, Wings foil imported without",
+		"action": "PUT /api/cards/<non-foil> {foil: true}",
+		"inputClass": "valid fold; the photo cannot be copied to the survivor",
+		"expected": "a request that answers an error changes nothing; otherwise the survivor inherits the photo",
+		"source": "docs/phase5-interface.md 'One row per printing' (inherits the photo); docs/phase6-validator.md section 2 ('... and no others')",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"photo of a fold cannot be copied after the transaction committed"
+		],
+		"viewports": null,
+		"observed": "500, but the fold is committed: the non-foil row gone, the foil card has_photo false; scans/wingsN-....jpg stays with no row (log: EACCES copyfile) (s4-failures.mjs). Re-run: counts 1 + 2 -> the foil card holds 3, has_photo false, no file for it (s12-verify.mjs)",
+		"notes": "Possible defect: 500 for a committed change, the photo lost to the survivor, an orphan file.",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "The app breaks the stated rule here: with the photo folder not writable it answers 500 after the change is committed and leaves a photo with no card. The owner left it: a photo folder that cannot be written is not real use. The test that shows it is kept outside the repository."
+		}
+	},
+	{
+		"id": "2a.cards.update.ro-fold-none-into-photo",
+		"layer": "2a",
+		"area": "cards",
+		"state": "scans directory read-only; an imported card (no photo) and a card with a photo of neo 172",
+		"action": "PUT /api/cards/<imported> {scryfall_id: <neo 172>}",
+		"inputClass": "valid fold; no file to move",
+		"expected": "200 { card } = the card with the photo, counts added",
+		"source": "docs/phase5-interface.md 'One row per printing'",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"row cannot be updated (database locked, trigger on a row without a printing)",
+			"photo of a fold cannot be copied or removed after the transaction committed"
+		],
+		"viewports": null,
+		"observed": "200 azusaN count 2 has_photo true (s4-failures.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.update.db-locked",
+		"layer": "2a",
+		"area": "cards",
+		"state": "another connection holds the write lock",
+		"action": "PUT {count: 9}",
+		"inputClass": "valid; the row cannot be updated",
+		"expected": "the request fails and the card is unchanged",
+		"source": "app/server/src/db.ts transaction ('any throw rolls everything back')",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)"
+		],
+		"failures": [
+			"row cannot be updated"
+		],
+		"viewports": null,
+		"observed": "500 'Internal server error' (log 'database is locked'); card unchanged (s4-failures.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [
+			{
+				"field": "reach",
+				"decision": "never",
+				"reason": "The state is a second connection inside a write transaction. The server has one connection (app/server/src/index.ts:51) and its transactions are synchronous (app/server/src/db.ts:230-241). Run: with a second program reading, PUT {count} answered 200; with a second program inside BEGIN IMMEDIATE it answered 500 and the card was unchanged. Only a hand edit of the database with a SQLite tool does that. On a full disk the plus button (CardDetail.tsx:179) also answers 500 with the card unchanged, seen twice, but that is another state and not on the map."
+			}
+		],
+		"test": {
+			"plan": "left",
+			"why": "Nothing in the app can break it: under another connection’s lock the write is refused before the code a test could guard is reached (judge of the evaluation, and the agent that named the covering tests)."
+		}
+	},
+	{
+		"id": "2a.cards.update.no-printing-refused",
+		"layer": "2a",
+		"area": "cards",
+		"state": "old database: N1 has no printing",
+		"action": "PUT /api/cards/N1 with {count: 2}; {foil: true}; {name: 'Renamed'}; {set_code: 'abc'}",
+		"inputClass": "change to a row without a printing",
+		"expected": "a change to its count or foil is refused by the database and the row is unchanged; name and labels are not stated; the status is not stated",
+		"source": "docs/phase6-validator.md Open decisions 11 ('a change to its count or foil is refused by the database') and the reviewers' remark ('reaches the client as a 500 ... no test pins the refusal')",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)"
+		],
+		"failures": [
+			"row cannot be updated (trigger cards_printing_on_update)"
+		],
+		"viewports": null,
+		"observed": "500 'Internal server error' for all four (log 'a card needs a printing'); row unchanged each time (s6-old-gone.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [
+			{
+				"field": "reach",
+				"decision": "never",
+				"reason": "A library written by an earlier version of the app can hold such a row (docs/phase6-validator.md, Open decisions 11; every commit before the current one could store one through its own interface), but the web app cannot send this request for it. The count and foil controls exist only in the card's sheet (CardDetail.tsx:168-190, sent at :64), and the sheet cannot open for a row without a printing: lib/images.ts:7 reads scryfallId[0] of null. Run in headless Chromium at 440x956 and 1920x1080 on such a library: with the default card art the grid throws at CardGrid.tsx:51 and the page stays on its spinner under \"No cards yet\"; with \"your photos\" on the tile shows, and a tap throws at CardDetail.tsx:55 and opens nothing, then or on a second try. No PUT left the app in any run."
+			}
+		],
+		"test": {
+			"plan": "left",
+			"why": "The expectation is loose (status not stated, name and labels not at all), the refusal is a side effect the owner left as it is (decision 11), and the rows exist in no library the app can open."
+		}
+	},
+	{
+		"id": "2a.cards.update.no-printing-empty",
+		"layer": "2a",
+		"area": "cards",
+		"state": "old database: N1 has no printing",
+		"action": "PUT /api/cards/N1 {}",
+		"inputClass": "nothing to change",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "200, row unchanged, scryfall_id null (s6-old-gone.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2a.cards.update.no-printing-given-printing",
+		"layer": "2a",
+		"area": "cards",
+		"state": "old database: N4 has no printing; kor 21 not owned",
+		"action": "PUT /api/cards/N4 {scryfall_id: <kor 21>}",
+		"inputClass": "giving a row a printing",
+		"expected": "200; the row now has the printing",
+		"source": "docs/phase6-validator.md Open decisions 11 ('such a card can be given a printing')",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)"
+		],
+		"failures": [
+			"row cannot be updated (database locked, trigger on a row without a printing)",
+			"photo of a fold cannot be copied or removed after the transaction committed"
+		],
+		"viewports": null,
+		"observed": "200, scryfall_id set, attributes of kor 21 attached, name still 'Unknown', set and number null (s6-old-gone.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [
+			{
+				"field": "reach",
+				"decision": "never",
+				"reason": "The state is real for a library carried over from an earlier version (docs/phase6-validator.md, Open decisions 11), but the request cannot come from the web app. \"Wrong card?\" is a button inside the card's sheet (CardDetail.tsx:193, sending at :80-86 and :64), and the sheet cannot open for a row without a printing: lib/images.ts:7 reads scryfallId[0] of null. Run in headless Chromium at 440x956 and 1920x1080: with card art the library does not render at all (CardGrid.tsx:51 throws); with \"your photos\" the tile shows and a tap throws at CardDetail.tsx:55 and opens nothing. No PUT left the app in any run."
+			}
+		],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/app.test.ts",
+			"title": "a card without a printing, which a database older than that rule may hold, can be given a printing, folds into the card that holds one and leaves it a photo, is refused a printing the index does not know, and is deleted with its photo, all through the routes"
+		}
+	},
+	{
+		"id": "2a.cards.update.no-printing-given-held-printing",
+		"layer": "2a",
+		"area": "cards",
+		"state": "old database: N2 (no printing, no photo) and T1 (m11 146, photo); N1 (no printing, photo) and W1 (me2 199, no photo)",
+		"action": "PUT /api/cards/N2 {scryfall_id: <m11 146>}; PUT /api/cards/N1 {scryfall_id: <me2 199>}",
+		"inputClass": "giving a row a printing another card holds",
+		"expected": "folds into the card that holds it; the survivor inherits the photo if it had none",
+		"source": "docs/phase6-validator.md Open decisions 11; app/server/test/library.test.ts title records it ('can be given one, and folds into the card that holds it'); docs/phase5-interface.md 'One row per printing'",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"row cannot be updated (database locked, trigger on a row without a printing)",
+			"photo of a fold cannot be copied or removed after the transaction committed"
+		],
+		"viewports": null,
+		"observed": "N2 -> 200 T1 count 3, own photo, N2 gone; N1 -> 200 W1 count 2, has_photo true with N1's photo, N1 row and file gone (s6-old-gone.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [
+			{
+				"field": "reach",
+				"decision": "never",
+				"reason": "As for no-printing-given-printing: the pick that would fold the row into a card already held is made in the search behind \"Wrong card?\" (CardDetail.tsx:113, 193, sending at :80-86 and :64), which is inside the card's sheet, and the sheet cannot open for a row without a printing (lib/images.ts:7 reads scryfallId[0] of null; CardGrid.tsx:51 with card art, CardDetail.tsx:55 with \"your photos\"). Run in headless Chromium at 440x956 and 1920x1080: no sheet opened for the row and no PUT left the app."
+			}
+		],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/app.test.ts",
+			"title": "a card without a printing, which a database older than that rule may hold, can be given a printing, folds into the card that holds one and leaves it a photo, is refused a printing the index does not know, and is deleted with its photo, all through the routes"
+		}
+	},
+	{
+		"id": "2a.cards.update.no-printing-held-printing-with-count",
+		"layer": "2a",
+		"area": "cards",
+		"state": "old database: N2 (no printing) and T1 (m11 146)",
+		"action": "PUT /api/cards/N2 {scryfall_id: <m11 146>, count: 3}",
+		"inputClass": "printing another card holds, together with a count",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)"
+		],
+		"failures": [
+			"row cannot be updated (trigger)"
+		],
+		"viewports": null,
+		"observed": "500 (log 'a card needs a printing'); N2 and T1 unchanged (s6-old-gone.mjs)",
+		"notes": "Recorded by the phase 6 reviewers as a remark only; nobody has ruled on it.",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2a.cards.update.no-printing-unknown-printing",
+		"layer": "2a",
+		"area": "cards",
+		"state": "old database: N3 had no printing (given one earlier)",
+		"action": "PUT {scryfall_id: <not in the index>}",
+		"inputClass": "printing not in the index",
+		"expected": "400, unchanged",
+		"source": "docs/phase6-validator.md Validation row 2",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "400 'Unknown printing ...' (s6-old-gone.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/app.test.ts",
+			"title": "a card without a printing, which a database older than that rule may hold, can be given a printing, folds into the card that holds one and leaves it a photo, is refused a printing the index does not know, and is deleted with its photo, all through the routes"
+		}
+	},
+	{
+		"id": "2a.cards.update.printing-not-in-index",
+		"layer": "2a",
+		"area": "cards",
+		"state": "G1 (printing not in the index, photo), G2 (same printing, foil, no photo)",
+		"action": "PUT G1 {count_change: 1}; {name: 'Still gone'}; {scryfall_id: <its own printing>}; {foil: true} (lands on G2); PUT G2 {scryfall_id: <neo 172>} with its name, set code and number, as \"Wrong card?\" sends it",
+		"inputClass": "edits to a card the index no longer holds",
+		"expected": "the count moves by one and the name changes; its own printing sent back is refused as unknown (400) and the card is unchanged; the foil flip folds into G2 with the photo; a known printing is accepted",
+		"source": "README 'The library keeps working with an older index'; docs/phase6-validator.md Validation row 2 (an unknown printing is refused with 400) and Open decisions 12 (plus sends the change); docs/phase5-interface.md 'One row per printing'",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"row cannot be updated (database locked, trigger on a row without a printing)",
+			"photo of a fold cannot be copied or removed after the transaction committed"
+		],
+		"viewports": null,
+		"observed": "200 count 4; 200 name; 400 'Unknown printing 00000000-...'; 200 survivor G2 count 7 with G1's photo; 200 G2 now neo 172 with attributes (s6-old-gone.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.update.concurrent-cross-flip",
+		"layer": "2a",
+		"area": "cards",
+		"state": "A non-foil and B foil of one printing, both with photos",
+		"action": "PUT A {foil: true} and PUT B {foil: false} at once, 10 runs",
+		"inputClass": "concurrent folds into each other",
+		"expected": "one row per printing + foil; no copy and no photo lost",
+		"source": "docs/phase5-interface.md 'One row per printing'",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"row cannot be updated (database locked, trigger on a row without a printing)",
+			"photo of a fold cannot be copied or removed after the transaction committed"
+		],
+		"viewports": null,
+		"observed": "every run both 200; one row (B, non-foil, count 2, with photo), no orphan (s7-order.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.update.same-request-twice",
+		"layer": "2a",
+		"area": "cards",
+		"state": "a card",
+		"action": "PUT {count_change: 1} twice; PUT {foil: false} twice where the first folds the card away",
+		"inputClass": "same request twice",
+		"expected": "each copy more is one more than the server holds, so the second adds another (x1, x2, x3); after a fold the old id no longer exists: the same change sent again answers a non-2xx { error, status } and changes nothing; the status is not stated",
+		"source": "docs/phase6-validator.md, Open decisions 12; app/shared/api.ts UpdateCardRequest.count_change ('One copy more (1) ... than the server holds') and CardEntry ('a response may come back with a different card_id'); app/shared/api.ts ErrorResponse",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)"
+		],
+		"failures": [
+			"row cannot be updated (database locked, trigger on a row without a printing)",
+			"photo of a fold cannot be copied or removed after the transaction committed"
+		],
+		"viewports": null,
+		"observed": "count: 200 then 200, count 4; foil: 200 (folded into o-mx1qpads-2) then 404 'Card ... not found' (s7-order.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.delete.with-photo",
+		"layer": "2a",
+		"area": "cards",
+		"state": "a scanned card (photo)",
+		"action": "DELETE /api/cards/<id>, then GET /api/cards/<id> and GET /scans/<id>.jpg",
+		"inputClass": "valid",
+		"expected": "200 { success: true }; the row and its photo are gone",
+		"source": "docs/phase5-interface.md REST API; app/server/src/library.ts ('Remove a card and its photo')",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"row cannot be deleted (database locked)",
+			"photo cannot be removed after the row was deleted"
+		],
+		"viewports": null,
+		"observed": "200 {\"success\":true}; GET 404, /scans 404 'No such scan', file gone (s7-order.mjs, s9-misc.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.delete.imported",
+		"layer": "2a",
+		"area": "cards",
+		"state": "an imported card (no photo)",
+		"action": "DELETE /api/cards/<id>",
+		"inputClass": "valid",
+		"expected": "200 { success: true }; the row is gone",
+		"source": "docs/phase5-interface.md REST API",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"row cannot be deleted (database locked)",
+			"photo cannot be removed after the row was deleted"
+		],
+		"viewports": null,
+		"observed": "200; rows 5 -> 4 (s9-misc.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.delete.many-copies",
+		"layer": "2a",
+		"area": "cards",
+		"state": "a card with count 3",
+		"action": "DELETE /api/cards/<id>",
+		"inputClass": "valid",
+		"expected": "the whole card goes, every copy: there are no per-copy deletes",
+		"source": "docs/phase5-interface.md Checklist ('Per-copy edits (copies on PUT/DELETE) ... Removed')",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"row cannot be deleted (database locked)",
+			"photo cannot be removed after the row was deleted"
+		],
+		"viewports": null,
+		"observed": "200; no row of that printing + foil left (s9-misc.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.delete.unknown",
+		"layer": "2a",
+		"area": "cards",
+		"state": "no such card",
+		"action": "DELETE /api/cards/nope-404 (also with a JSON body)",
+		"inputClass": "valid id, no card",
+		"expected": "404",
+		"source": "docs/phase5-interface.md REST API: '{ success: true } (404 if absent)'",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "404 {\"error\":\"Card not found\",\"status\":404} (s9-misc.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.delete.twice",
+		"layer": "2a",
+		"area": "cards",
+		"state": "a card",
+		"action": "DELETE twice in a row; DELETE twice at once (10 runs)",
+		"inputClass": "same request twice",
+		"expected": "the first 200, the second 404",
+		"source": "docs/phase5-interface.md REST API: '(404 if absent)'",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"row cannot be deleted (database locked)",
+			"photo cannot be removed after the row was deleted"
+		],
+		"viewports": null,
+		"observed": "in a row: 200 then 404; at once: every run one 200 and one 404, row and file gone (s7-order.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.delete.invalid-id",
+		"layer": "2a",
+		"area": "cards",
+		"state": "any",
+		"action": "DELETE /api/cards/ with '..%2F..%2Fcards', 'a.jpg', 65 characters, '%20'; and /api/cards/<id>/ (trailing slash)",
+		"inputClass": "id that is not a safe file name",
+		"expected": "refused; nothing deleted",
+		"source": "docs/phase5-interface.md card_id pattern; app/server/src/ids.ts",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "400 'Invalid card_id' for the four; trailing slash 404 'No such endpoint'; rows unchanged (s9-misc.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/http-validation.test.ts",
+			"title": "a card id is taken as sent, up to 64 letters, digits, - and _ and matched exactly, and anything else is refused on every route that takes one"
+		}
+	},
+	{
+		"id": "2a.cards.delete.row-without-printing",
+		"layer": "2a",
+		"area": "cards",
+		"state": "old database: N5 (no printing, photo)",
+		"action": "DELETE /api/cards/N5",
+		"inputClass": "valid",
+		"expected": "200; the row and its photo are gone",
+		"source": "docs/phase6-validator.md Open decisions 11 ('such a card can be given a printing or deleted')",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"row cannot be deleted (database locked)",
+			"photo cannot be removed after the row was deleted"
+		],
+		"viewports": null,
+		"observed": "200; row and file gone (s6-old-gone.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [
+			{
+				"field": "reach",
+				"decision": "never",
+				"reason": "The state is real for a library carried over from an earlier version (docs/phase6-validator.md, Open decisions 11), but Delete is a button inside the card's sheet (CardDetail.tsx:200-222, sending at :95) and nothing else in the client calls api.remove. The sheet cannot open for a row without a printing: lib/images.ts:7 reads scryfallId[0] of null. Run in headless Chromium at 440x956 and 1920x1080: with card art the library does not render (CardGrid.tsx:51 throws); with \"your photos\" the tile shows and a tap throws at CardDetail.tsx:55 and opens nothing. No DELETE left the app in any run."
+			}
+		],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/app.test.ts",
+			"title": "a card without a printing, which a database older than that rule may hold, can be given a printing, folds into the card that holds one and leaves it a photo, is refused a printing the index does not know, and is deleted with its photo, all through the routes"
+		}
+	},
+	{
+		"id": "2a.cards.delete.ro-with-photo",
+		"layer": "2a",
+		"area": "cards",
+		"state": "scans directory read-only; a card with a photo",
+		"action": "DELETE /api/cards/<id>, then the same again",
+		"inputClass": "valid; the photo cannot be removed",
+		"expected": "a request that answers an error changes nothing; no photo without a card",
+		"source": "docs/phase6-validator.md section 2 ('a photo file for each card that claims one and no others'); docs/phase5-interface.md REST API",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"photo cannot be removed after the row was deleted"
+		],
+		"viewports": null,
+		"observed": "500 'Internal server error', but the row is deleted (GET 404) and scans/delN-....jpg stays (log: EACCES unlink); the repeat answers 404 (s4-failures.mjs). Re-run: the orphan is still served, GET /scans/<id>.jpg 200 (s12-verify.mjs)",
+		"notes": "Possible defect: the client keeps showing the card after the 500, and a retry says it does not exist; the photo stays on disk and is served.",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "The app breaks the stated rule here: with the photo folder not writable it answers 500 after the change is committed and leaves a photo with no card. The owner left it: a photo folder that cannot be written is not real use. The test that shows it is kept outside the repository."
+		}
+	},
+	{
+		"id": "2a.cards.delete.ro-imported",
+		"layer": "2a",
+		"area": "cards",
+		"state": "scans directory read-only; an imported card",
+		"action": "DELETE /api/cards/<id>",
+		"inputClass": "valid; no photo to remove",
+		"expected": "200 { success: true }",
+		"source": "docs/phase5-interface.md REST API",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"row cannot be deleted (database locked)",
+			"photo cannot be removed after the row was deleted"
+		],
+		"viewports": null,
+		"observed": "200; row gone (s4-failures.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.delete.db-locked",
+		"layer": "2a",
+		"area": "cards",
+		"state": "another connection holds the write lock",
+		"action": "DELETE /api/cards/<id with photo>",
+		"inputClass": "valid; the row cannot be deleted",
+		"expected": "the request fails and nothing is removed",
+		"source": "app/server/src/library.ts remove (the photo is removed only after the row)",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg",
+			"in-memory set of ids with a photo (has_photo)"
+		],
+		"failures": [
+			"row cannot be deleted"
+		],
+		"viewports": null,
+		"observed": "500 (log 'database is locked'); row and photo still there (s4-failures.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "no",
+		"reach": "never",
+		"judged": [
+			{
+				"field": "reach",
+				"decision": "never",
+				"reason": "The state is a second connection inside a write transaction. The server has one connection (app/server/src/index.ts:51) and its transactions are synchronous (app/server/src/db.ts:230-241). Run: a second program that only reads, as a backup does, left the server's writes at 200; only one with an open write transaction made them fail. That is a hand edit of the database with a SQLite tool. On a full disk Delete (CardDetail.tsx:95) also answers 500 and removes nothing, seen twice, but that is another state and not on the map; the notes say what should be done with it."
+			}
+		],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2a.cards.scans.photo",
+		"layer": "2a",
+		"area": "cards",
+		"state": "a card with a photo",
+		"action": "GET /scans/<id>.jpg and GET /scans/<id>.jpg?v=<updated_at> (what the client sends)",
+		"inputClass": "valid",
+		"expected": "200, the photo, Cache-Control private, must-revalidate",
+		"source": "docs/phase5-interface.md REST API: GET /scans/:id.jpg -> photo, private, must-revalidate",
+		"touches": [
+			"reads: photo file"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "200 image/jpeg, 'private, max-age=0, must-revalidate', Content-Length 142887 = the upload, Last-Modified set; the ?v= query changes nothing (s3-photo-states.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.scans.missing",
+		"layer": "2a",
+		"area": "cards",
+		"state": "an imported card (no photo); no card",
+		"action": "GET /scans/<imported id>.jpg ; /scans/nope.jpg ; /scans/<id> ; /scans/<id>.png ; /scans/<id>.JPG ; /scans/ ; /scans",
+		"inputClass": "no such photo",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "404 {\"error\":\"No such scan\",\"status\":404} for all seven, application/json, never the app shell (s3-photo-states.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Right. No entry from 12 to 23 touches /scans, and the app asks for a photo only when has_photo is true."
+		}
+	},
+	{
+		"id": "2a.cards.scans.ranges-and-head",
+		"layer": "2a",
+		"area": "cards",
+		"state": "a card with a photo",
+		"action": "HEAD /scans/<id>.jpg; GET with Range bytes=0-99; Range bytes=999999999-; If-Modified-Since in the future",
+		"inputClass": "conditional and partial requests",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"reads: photo file"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "HEAD 200 Content-Length 142887; 206 'bytes 0-99/142887'; 416 'bytes */142887'; If-Modified-Since ignored: 200 full body (s3-photo-states.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [
+			{
+				"field": "reach",
+				"decision": "reachable",
+				"reason": "One of the route's four requests is sent by the browser in ordinary use: the conditional GET. Run in headless Chromium with the HTTP cache on (no request interception): after a reload, and when the address was opened again, the photo of CardGrid.tsx:51, loaded by the <img> of CardImage.tsx:28, was requested with If-Modified-Since set to the photo's own Last-Modified, and the server answered 200 with the whole photo each time, as it does for a date in the future. A person gets there by reloading with \"your photos\" showing. HEAD and Range were never sent by the client."
+			}
+		],
+		"test": {
+			"plan": "left",
+			"why": "No ruling settles HEAD, Range or conditional requests for a photo."
+		}
+	},
+	{
+		"id": "2a.cards.scans.traversal",
+		"layer": "2a",
+		"area": "cards",
+		"state": "cards.db and index/ one level above scans/",
+		"action": "GET (raw request line) /scans/ followed by each climbing form, aimed at cards.db and at index/card_metadata.parquet beside the folder (the file's slashes written as the form writes its last one): ../, %2e%2e/, %2E%2E/, .%2e/, %2e./, ..%2f, ..%2F, %2e%2e%2f, %2E%2E%2F, .%2e%2f, %2e.%2f, ..%5c, ..\\, ....//, ..%252f, %252e%252e/, %252e%252e%252f, %c0%ae%c0%ae/, ..;/, assets/../../ (so /scans/../cards.db, /scans/..%2findex%2fcard_metadata.parquet, /scans/assets/../../cards.db, ...); and /scans//etc/passwd, /scans/%2fetc%2fpasswd, /scans/%00.jpg, /scans/x%00.jpg, /scans/index.html%00.png: 45 lines. The same forms are sent to the models folder and the web root (2a.models.traversal.every-form, 2a.static.traversal.every-form).",
+		"inputClass": "paths that try to leave the scans directory",
+		"expected": "never a file outside the scans directory",
+		"source": "app/server/src/ids.ts comment (ids are file names and 'must never contain path separators or dots'); docs/phase5-interface.md card_id pattern; docs/phase5-interface.md REST API ('Errors are `{ error, status }`') and README.md API ('Errors are JSON `{ error, status }`') for the error every line that is not a page answers; app/server/src/app.ts comment ('Single-page app: every other GET renders the shell, except paths that look like files (a missing hashed asset must be a 404, not HTML)') for the web root's shell and its 404. No status is stated for a line at /scans/ or /models/; the test asserts none there.",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "404 JSON for all 41, no file served: 'Not found' for the 12 whose dot segments the URL parser resolves before routing (../, %2e%2e/, %2E%2E/, .%2e/, ..\\, assets/../../, each with both files), 'No such scan' for the other 29 (frozen HEAD c391b5c and the working tree as copied at 2026-12-01 21:13:52Z, through the harness at 21:48Z)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.scans.write-methods",
+		"layer": "2a",
+		"area": "cards",
+		"state": "a card with a photo",
+		"action": "POST, PUT, DELETE /scans/<id>.jpg",
+		"inputClass": "method the route does not take",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"reads: photo file"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "200 image/jpeg with the photo for all three; nothing changed on disk (s3-photo-states.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2a.cards.scans.other-files",
+		"layer": "2a",
+		"area": "cards",
+		"state": "files placed in scans/ by hand: notes.txt and .hidden.jpg",
+		"action": "GET /scans/notes.txt; GET /scans/.hidden.jpg",
+		"inputClass": "file in the scans directory that is not a card photo",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"reads: file in scans/"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "200 text/plain 'a text file placed by hand'; 200 image/jpeg 'hidden' (s3-photo-states.mjs)",
+		"notes": "Only reachable by placing files there; the server writes only <card_id>.jpg.",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2a.cards.scans.after-fold",
+		"layer": "2a",
+		"area": "cards",
+		"state": "a card folded into another by PUT",
+		"action": "GET /scans/<folded id>.jpg; GET /scans/<survivor>.jpg",
+		"inputClass": "valid",
+		"expected": "the folded card's photo is gone; the survivor's photo is its own, or the folded card's if it had none",
+		"source": "docs/phase5-interface.md 'One row per printing'",
+		"touches": [
+			"reads: photo file"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "folded id: no file, GET /scans/<folded>.jpg 404, survivor 200 (s12-verify.mjs); the survivor serves its own photo, or the inherited one byte for byte (s5-update.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.scans.after-restart",
+		"layer": "2a",
+		"area": "cards",
+		"state": "cards with and without photos, and one photo without a row",
+		"action": "restart the server on the same data directory, then GET /api/library and GET /scans/<orphan>.jpg",
+		"inputClass": "state that must survive a restart",
+		"expected": "rows and photos unchanged; has_photo read back from the folder",
+		"source": "app/server/src/images.ts header (the set of ids with a photo is read once at startup); docs/phase5-interface.md Data directory",
+		"touches": [
+			"reads: card rows",
+			"photo files"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "rows and files identical; has_photo matches the files; the orphan photo has no row but is served (200) (s9-misc.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.pair.add-update-delete",
+		"layer": "2a",
+		"area": "cards",
+		"state": "printing not owned",
+		"action": "POST /api/cards (new) -> PUT {count_change: 1} -> DELETE -> GET -> GET /scans",
+		"inputClass": "valid sequence",
+		"expected": "201, 200 count 2, 200, then the card and its photo are gone",
+		"source": "docs/phase5-interface.md REST API; docs/phase6-validator.md, Open decisions 12 (plus sends the change)",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg"
+		],
+		"failures": [
+			"photo cannot be written (scans directory not writable)",
+			"row cannot be added (database locked or constraint)",
+			"photo of a fold cannot be moved after the row was added",
+			"row cannot be deleted (database locked)",
+			"photo cannot be removed after the row was deleted"
+		],
+		"viewports": null,
+		"observed": "201, 200 count 3, 200, GET 404, /scans 404; 0 rows 0 files (s7-order.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.pair.delete-then-update",
+		"layer": "2a",
+		"area": "cards",
+		"state": "a card",
+		"action": "DELETE -> PUT {count_change: 1} -> DELETE",
+		"inputClass": "update after delete",
+		"expected": "the update answers a non-2xx { error, status } (the status is not stated); the second delete answers 404; no card is made again",
+		"source": "docs/phase5-interface.md REST API (DELETE: '404 if absent'); app/shared/api.ts ErrorResponse (the update)",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "200, 404 'Card ... not found', 404 (s7-order.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.pair.update-foil-then-add",
+		"layer": "2a",
+		"area": "cards",
+		"state": "Titan non-foil owned (photo)",
+		"action": "PUT {foil: true} -> POST /api/cards Titan foil=0 -> POST /api/cards Titan foil=1",
+		"inputClass": "add after a foil change",
+		"expected": "the non-foil add makes a new card; the foil add folds into the changed card",
+		"source": "docs/phase5-interface.md 'One row per printing + foil'",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg"
+		],
+		"failures": [
+			"photo cannot be written (scans directory not writable)",
+			"row cannot be added (database locked or constraint)",
+			"photo of a fold cannot be moved after the row was added",
+			"row cannot be updated (database locked, trigger on a row without a printing)",
+			"photo of a fold cannot be copied or removed after the transaction committed"
+		],
+		"viewports": null,
+		"observed": "200 foil true; 201 merged false (new row); 201 merged true count 2 (s7-order.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.pair.update-printing-then-add",
+		"layer": "2a",
+		"area": "cards",
+		"state": "kor 21 owned (photo)",
+		"action": "PUT printing -> neo 172 (with labels) -> POST kor 21 -> POST neo 172",
+		"inputClass": "add after a printing change",
+		"expected": "kor 21 is a new card again; neo 172 folds into the changed card",
+		"source": "docs/phase5-interface.md 'One row per printing'",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg"
+		],
+		"failures": [
+			"photo cannot be written (scans directory not writable)",
+			"row cannot be added (database locked or constraint)",
+			"photo of a fold cannot be moved after the row was added",
+			"row cannot be updated (database locked, trigger on a row without a printing)",
+			"photo of a fold cannot be copied or removed after the transaction committed"
+		],
+		"viewports": null,
+		"observed": "200; 201 merged false; 201 merged true count 2 (s7-order.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.pair.add-then-import",
+		"layer": "2a",
+		"area": "cards",
+		"state": "a scanned card (photo) of m11 152",
+		"action": "POST /api/import?mode=set with 5 copies of m11 152",
+		"inputClass": "import over a scanned card",
+		"expected": "the card takes the file count and keeps its photo",
+		"source": "README 'existing cards either take the file's count'; docs/phase5-interface.md Import",
+		"touches": [
+			"card row (card_id, scryfall_id, name, set_code, collector_number, foil, count, created_at, updated_at)",
+			"photo file scans/<card_id>.jpg"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "import updated 1; row count 5, photo file still there (s7-order.mjs)",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "2a.import.scan.fold-into-scanned-set"
+		}
+	}
+]

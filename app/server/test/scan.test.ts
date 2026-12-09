@@ -22,44 +22,71 @@ test('classifyConfidence thresholds are inclusive', () => {
 	assert.equal(classifyConfidence(0), 'NO_MATCH');
 });
 
-test('identifyScan reports the top hit and every candidate without storing anything', async () => {
-	const s = await stores();
-	try {
-		const confident = await identifyScan(fixedIdentifier([{ card: meta(), similarity: 0.95 }]), FAKE_JPEG);
-		assert.deepEqual(
-			{ confidence: confident.confidence, similarity: confident.similarity, n: confident.candidates.length },
-			{ confidence: 'CONFIDENT', similarity: 0.95, n: 1 },
-		);
-		assert.equal(confident.candidates[0]?.name, 'Lightning Bolt');
+test('classifyConfidence: 0.70 and above is CONFIDENT, 0.40 and above AMBIGUOUS', () => {
+	// Literal scores, so the documented thresholds themselves are pinned.
+	assert.equal(classifyConfidence(0.7), 'CONFIDENT');
+	assert.equal(classifyConfidence(0.69), 'AMBIGUOUS');
+	assert.equal(classifyConfidence(0.4), 'AMBIGUOUS');
+	assert.equal(classifyConfidence(0.39), 'NO_MATCH');
+});
 
-		const ambiguous = await identifyScan(
-			fixedIdentifier([
-				{ card: meta({ scryfall_id: 'a', name: 'Card A' }), similarity: 0.55 },
-				{ card: meta({ scryfall_id: 'b', name: 'Card B' }), similarity: 0.5 },
-				{ card: meta({ scryfall_id: 'c', name: 'Card C' }), similarity: 0.45 },
-			]),
-			FAKE_JPEG,
-		);
-		assert.equal(ambiguous.confidence, 'AMBIGUOUS');
-		assert.deepEqual(
-			ambiguous.candidates.map((c) => c.scryfall_id),
-			['a', 'b', 'c'],
-		);
+// `identifyScan` is given no store, so "nothing is stored" cannot be shown
+// here; app.test.ts asserts it on `POST /api/identify` (no row, no photo).
+test('identifyScan reports the top hit and every candidate', async () => {
+	const confident = await identifyScan(fixedIdentifier([{ card: meta(), similarity: 0.95 }]), FAKE_JPEG);
+	assert.deepEqual(
+		{ confidence: confident.confidence, similarity: confident.similarity, n: confident.candidates.length },
+		{ confidence: 'CONFIDENT', similarity: 0.95, n: 1 },
+	);
+	assert.equal(confident.candidates[0]?.name, 'Lightning Bolt');
 
-		const weak = await identifyScan(
-			fixedIdentifier([{ card: meta({ name: 'Low' }), similarity: 0.3 }]),
-			FAKE_JPEG,
-		);
-		assert.equal(weak.confidence, 'NO_MATCH');
-		assert.equal(weak.candidates[0]?.name, 'Low', 'weak hits are still offered');
+	const ambiguous = await identifyScan(
+		fixedIdentifier([
+			{ card: meta({ scryfall_id: 'a', name: 'Card A' }), similarity: 0.55 },
+			{ card: meta({ scryfall_id: 'b', name: 'Card B' }), similarity: 0.5 },
+			{ card: meta({ scryfall_id: 'c', name: 'Card C' }), similarity: 0.45 },
+		]),
+		FAKE_JPEG,
+	);
+	assert.equal(ambiguous.confidence, 'AMBIGUOUS');
+	assert.deepEqual(
+		ambiguous.candidates.map((c) => c.scryfall_id),
+		['a', 'b', 'c'],
+	);
 
-		const nothing = await identifyScan(fixedIdentifier([]), FAKE_JPEG);
-		assert.deepEqual(nothing, { confidence: 'NO_MATCH', similarity: 0, candidates: [] });
+	const weak = await identifyScan(
+		fixedIdentifier([{ card: meta({ name: 'Low' }), similarity: 0.3 }]),
+		FAKE_JPEG,
+	);
+	assert.equal(weak.confidence, 'NO_MATCH');
+	assert.equal(weak.candidates[0]?.name, 'Low', 'weak hits are still offered');
 
-		assert.equal(s.cards.count(), 0);
-	} finally {
-		await s.cleanup();
-	}
+	const nothing = await identifyScan(fixedIdentifier([]), FAKE_JPEG);
+	assert.deepEqual(nothing, { confidence: 'NO_MATCH', similarity: 0, candidates: [] });
+});
+
+test('identifyScan offers the five best hits, each with its public fields only', async () => {
+	// Only the best hit is CONFIDENT (0.70 or more): any other hit, their mean or their median would
+	// make the scan AMBIGUOUS, so only the best one gives it its similarity and confidence.
+	const hits = [0.9, 0.6, 0.55, 0.5, 0.45, 0.4, 0.35].map((similarity, i) => ({
+		card: meta({ scryfall_id: `hit-${i}`, name: `Card ${i}`, filename: `hit-${i}.jpg` }),
+		similarity,
+	}));
+	const found = await identifyScan(fixedIdentifier(hits), FAKE_JPEG);
+	assert.equal(found.similarity, 0.9, 'the best hit');
+	assert.equal(found.confidence, 'CONFIDENT', 'from the best hit');
+	assert.deepEqual(
+		found.candidates.map((c) => c.scryfall_id),
+		['hit-0', 'hit-1', 'hit-2', 'hit-3', 'hit-4'],
+	);
+	assert.deepEqual(found.candidates[0], {
+		scryfall_id: 'hit-0',
+		name: 'Card 0',
+		set_code: 'm11',
+		collector_number: '146',
+		artist: 'Christopher Rush',
+		similarity: 0.9,
+	});
 });
 
 test('addScannedCard writes the confirmed printing with its photo, from the index', async () => {
@@ -80,25 +107,17 @@ test('addScannedCard writes the confirmed printing with its photo, from the inde
 		assert.equal(res.card.has_photo, true);
 		assert.deepEqual(new Uint8Array(await readFile(s.images.pathFor('new-1'))), FAKE_JPEG);
 
-		const placeholder = await addScannedCard(s, {
-			cardId: 'nm-1',
-			scryfallId: null,
-			foil: false,
-			image: FAKE_JPEG,
-		});
-		assert.equal(placeholder.card.scryfall_id, null);
-		assert.equal(placeholder.card.name, 'Unknown');
-		assert.ok(await s.images.exists('nm-1'));
-
+		// A printing the index does not hold is refused, and neither a row nor a photo is left.
 		await assert.rejects(
 			addScannedCard(s, { cardId: 'x', scryfallId: 'sf-nope', foil: false, image: FAKE_JPEG }),
-			(e: unknown) => e instanceof HttpError && e.status === 400,
+			(e: unknown) => e instanceof HttpError && e.status === 400 && e.message === 'Unknown printing sf-nope',
 		);
+		assert.equal(await s.images.exists('x'), false);
 		await assert.rejects(
 			addScannedCard(s, { cardId: 'new-1', scryfallId: 'sf-bolt', foil: false, image: FAKE_JPEG }),
 			(e: unknown) => e instanceof HttpError && e.status === 409,
 		);
-		assert.equal(s.cards.count(), 2);
+		assert.equal(s.cards.count(), 1);
 	} finally {
 		await s.cleanup();
 	}
@@ -145,7 +164,7 @@ test('a scan of a printing already owned folds into it; foil is a different card
 	}
 });
 
-test('rolls back the row when the photo cannot be written', async () => {
+test('adds no row when the photo cannot be written', async () => {
 	const s = await stores();
 	try {
 		const failing = new (class extends ImageStore {

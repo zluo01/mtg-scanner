@@ -192,6 +192,8 @@ app/dist/
 /data/
 # Data bundles (make bundle) are ~540 MB: share them as downloads, not in git
 /bundle/
+# The screenshot check's references (make ui) fit this machine's Chromium and fonts only
+/app/integ/ui/__screenshots__/
 *.db
 *.db-wal
 *.db-shm

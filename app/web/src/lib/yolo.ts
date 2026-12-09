@@ -35,12 +35,12 @@ export interface OrientedBox {
 	corners: Corners;
 }
 
-export interface DetectOptions {
+interface DetectOptions {
 	/** Minimum confidence to keep (default 0.35). */
 	confThreshold?: number;
 	/** IoU above which overlapping boxes are merged (default 0.5). */
 	iouThreshold?: number;
-	/** Cap on returned boxes (default 12: a binder page is 9). */
+	/** Cap on returned boxes (default 12). */
 	maxDetections?: number;
 }
 

@@ -46,7 +46,7 @@ export type StorePatch = UpdateCardRequest & { created_at?: string };
 
 interface Row {
 	card_id: string;
-	scryfall_id: string | null;
+	scryfall_id: string;
 	name: string;
 	set_code: string | null;
 	collector_number: string | null;
@@ -178,8 +178,8 @@ export class CardStore {
 
 	/**
 	 * Apply a partial update. Only keys present in `patch` are written (see
-	 * update.sql). Returns the updated row, or throws 404 if the card does
-	 * not exist.
+	 * update.sql). Returns the updated row; throws 400 if `count_change` would
+	 * take the count out of 1 to 9999, or 404 if the card does not exist.
 	 */
 	update(cardId: string, patch: StorePatch): StoredCard {
 		const fields = [
@@ -188,11 +188,10 @@ export class CardStore {
 			'set_code',
 			'collector_number',
 			'foil',
-			'count',
+			'count_change',
 			'created_at',
 		] as const;
 		if (fields.every((f) => patch[f] === undefined)) return this.#mustGet(cardId);
-		if (patch.count !== undefined) checkCount(patch.count);
 		const params: Record<string, string | number | null> = { card_id: cardId, updated_at: now() };
 		for (const f of fields) {
 			const v = patch[f];
@@ -200,7 +199,11 @@ export class CardStore {
 			params[f] = v === undefined ? null : typeof v === 'boolean' ? (v ? 1 : 0) : v;
 		}
 		const result = this.#db.prepare(SQL.update).run(params);
-		if (result.changes === 0) throw notFound(`Card ${cardId} not found`);
+		if (result.changes === 0) {
+			// update.sql matches no row when the card is missing, and when the count would leave its range.
+			if (!this.get(cardId)) throw notFound(`Card ${cardId} not found`);
+			throw badRequest('Copies must stay between 1 and 9999');
+		}
 		return this.#mustGet(cardId);
 	}
 

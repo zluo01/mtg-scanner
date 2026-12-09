@@ -35,5 +35,44 @@ test('degenerate corners are rejected', () => {
 		[2, 2],
 		[3, 3],
 	];
-	assert.throws(() => computeHomography(line, line));
+	assert.throws(() => computeHomography(line, line), /Degenerate corners/);
+	const cardRect: Quad = [
+		[0, 0],
+		[487, 0],
+		[487, 679],
+		[0, 679],
+	];
+	assert.throws(() => computeHomography(line, cardRect), /Degenerate corners/);
+	const twoCornersInOnePlace: Quad = [
+		[10, 10],
+		[10, 10],
+		[300, 400],
+		[10, 400],
+	];
+	assert.throws(() => computeHomography(twoCornersInOnePlace, cardRect), /Degenerate corners/);
+});
+
+test('invert3 rejects a singular matrix, which three corners in a line can produce', () => {
+	assert.throws(() => invert3([0, 0, 0, 0, 0, 0, 0, 0, 0]), /Singular homography/);
+	assert.throws(
+		() => invert3([1, 2, 3, 2, 4, 6, 0, 0, 1]),
+		/Singular homography/,
+		'second row is twice the first',
+	);
+
+	// The first three corners sit on one line. The solve goes through; the inverse must not.
+	const threeInLine: Quad = [
+		[100, 400],
+		[300, 300],
+		[500, 200],
+		[200, 100],
+	];
+	const cardRect: Quad = [
+		[0, 0],
+		[487, 0],
+		[487, 679],
+		[0, 679],
+	];
+	const H = computeHomography(threeInLine, cardRect);
+	assert.throws(() => invert3(H), /Singular homography/);
 });

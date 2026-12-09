@@ -4,7 +4,7 @@ import { Show } from 'solid-js';
 import { cn } from '~/lib/cn';
 
 export function CardImage(props: {
-	/** `null` when there is nothing to show (an unidentified card with no photo). */
+	/** `null` when there is nothing to show yet. */
 	src: string | null;
 	alt?: string;
 	class?: string;

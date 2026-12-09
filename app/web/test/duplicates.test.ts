@@ -21,6 +21,7 @@ const card = (id: string, o: Partial<CardEntry> = {}): CardEntry => ({
 	colors: null,
 	mana_value: null,
 	released_at: null,
+	face_names: null,
 	...o,
 });
 
@@ -29,5 +30,4 @@ test('findOwned matches printing + foil only', () => {
 	assert.equal(findOwned(cards, 'sf-bolt', false)?.card_id, 'a');
 	assert.equal(findOwned(cards, 'sf-bolt', true)?.card_id, 'b');
 	assert.equal(findOwned(cards, 'sf-none', false), null);
-	assert.equal(findOwned(cards, null, false), null);
 });

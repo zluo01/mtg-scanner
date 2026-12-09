@@ -4,7 +4,9 @@ import { dismiss, toasts } from '~/lib/toast';
 
 /**
  * Transient messages. Rendered as a manual popover so they sit in the
- * browser's top layer, above any open sheet.
+ * browser's top layer. The page has one layer and every open sheet another
+ * (Dialog.tsx), so that the notices are drawn above the sheet and a tap on
+ * one reaches it.
  */
 export function Toasts() {
 	let el!: HTMLDivElement;

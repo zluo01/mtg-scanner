@@ -10,8 +10,8 @@ machine: one Node process serves the app and does the identification, and
 the phone only needs a browser on the same network.
 
 - **Detection in the browser.** A YOLO oriented-box model (onnxruntime-web)
-  finds the card in the photo, including a whole binder page, and a
-  homography straightens each card before anything leaves the phone.
+  finds the card in the photo, and a homography straightens it before
+  anything leaves the phone. One photo is one card.
 - **Identification on the server.** A frozen SigLIP2 encoder
   (onnxruntime-node, CPU) turns the straightened card into a vector and a
   brute-force cosine search over about 112,000 Scryfall printings picks the
@@ -19,15 +19,18 @@ the phone only needs a browser on the same network.
 - **A library that stays consistent.** One row per printing and foil,
   enforced by the database itself with a unique index and an upsert: a
   second copy raises the count, a foil flip or a corrected printing folds
-  into the card you already have, imports add to what is there. No merge
+  into the card you already have, imports fold into what is there. No merge
   buttons.
 - **Filters and search.** Colour, mana value, rarity, type, printing, copies,
-  set and artist; text search over names, set codes and set names, or a set
-  code plus collector number, which works in any language.
+  set and artist; text search over names (accents, punctuation, word order
+  and a small typo do not matter), set codes and set names, or a set code
+  plus collector number, which works in any language.
 - **Moxfield in and out.** Import a Moxfield collection CSV (matched by set
   and collector number), export the library in Moxfield's own layout.
-- **Phone first.** Installable PWA, bottom sheets with swipe to close, works
-  over plain http on a LAN, light and dark themes.
+- **Phone first.** Add it to the home screen like an app, bottom sheets with
+  swipe to close, works over plain http on a LAN, light and dark themes.
+  Over plain http on the LAN (anywhere but `localhost`) the browser runs no
+  service worker, so the phone keeps no offline copy and needs the server.
 
 ## Screenshots
 
@@ -47,7 +50,8 @@ the phone only needs a browser on the same network.
 phone browser                                   server (Node 24)
 ──────────────                                  ────────────────
 photo ─► YOLO OBB detector ─► rectify (488×680) ─► POST /api/identify
-         onnxruntime-web        pure-TS homography     sharp resize 384×384
+         onnxruntime-web        pure-TS homography     in a scan worker thread:
+                                                       sharp resize 384×384
                                                        SigLIP2 → 768-d vector
                                                        cosine search, FAISS IndexFlatIP
                                                   ◄─ confidence + 5 candidates
@@ -69,8 +73,11 @@ app/            The application: a pnpm workspace, one install, one lockfile, on
   web/          Browser source (SolidJS, Vite, Tailwind v4) → compiled into app/dist
   server/       Hono API + static file server (TypeScript run natively by Node, no build step)
     src/sql/    Every SQL statement, one per file, loaded at startup
-  shared/       API types imported by both sides
+  shared/       API types, and the search rules both sides use
   scripts/      Headless-Chromium screenshot tool used for UI review
+  integ/        Integration tests on the real server and in Chromium (make integ)
+    perf/       Performance check against a saved run (make perf)
+    ui/         Screenshot check against references kept on this machine (make ui)
 training/       Python: Scryfall database, embedding index, detector training, ONNX exports
 docs/           Design history, experiments and decisions, by phase
 skills/         Step-by-step procedures (docs, UI verification, index refresh) for people and agents
@@ -83,8 +90,9 @@ Makefile        Every workflow below, from the repository root
 
 At runtime there is one process. It answers `/api/*`, serves scan photos
 and the browser-side models, and serves the compiled frontend from
-`app/dist`. `web/` and `server/` are separate folders only because one runs
-in the phone's browser and the other in Node.
+`app/dist`. A scan is worked on in a worker thread of that process, so it
+never holds up the rest. `web/` and `server/` are separate folders only
+because one runs in the phone's browser and the other in Node.
 
 ## Requirements
 
@@ -95,8 +103,9 @@ in the phone's browser and the other in Node.
 | Training pipeline (optional) | Python 3.11 in a conda environment with `faiss-gpu` from conda and `training/requirements.txt`; an NVIDIA GPU makes index builds take minutes instead of hours |
 | Phone | Any modern browser. iPhone Safari and Android Chrome are the tested targets |
 
-The server runs entirely on CPU and needs about 1.1 GB of memory, most of
-it the index and the encoder. It does not need a GPU.
+The server runs entirely on CPU and needs 2 to 2.5 GB of memory, most of
+it the index and two copies of the encoder, one for each of its two scan
+workers. It does not need a GPU.
 
 ## Quick start
 
@@ -182,37 +191,54 @@ Environment variables read by the server (`app/server/src/config.ts`):
 | `PORT` | `3000` | Listening port |
 | `HOST` | `0.0.0.0` | Bind address; use `127.0.0.1` to keep it local |
 | `WEB_DIST` | `app/dist` | Built frontend to serve; set to empty for API-only mode |
-| `SCAN_CONCURRENCY` | `2` | Concurrent encoder passes; each is CPU bound |
-| `EMBED_THREADS` | min(cores, 8) | Intra-op threads for the ONNX session |
 
 The server refuses to start, with a list of what is missing, if any
 required file is absent, and it logs one line per API request.
 
+A scan is worked on in one of two scan workers, threads of the server
+process each holding a copy of the encoder, so the server goes on
+answering everything else meanwhile. Two devices can scan at once; a
+third scan waits its turn. This is not a setting.
+
 ## Using the app
 
 - **Scan.** The camera button opens the scanner; the photo picker offers the
-  camera on phones and accepts drag-and-drop on desktop. One card goes
-  straight to review, a binder page becomes a batch. The review shows your
+  camera on phones and accepts drag-and-drop on desktop (a photo dropped
+  while another is being worked on is ignored). One card goes
+  straight to review; a photo in which more than one card is found is not
+  taken: the scanner says "More than one card found. Scan one card per
+  photo." and nothing is sent or stored. The review shows your
   photo beside the matched printing, tells you if you already own it, and
   lets you flip foil, pick another printing from the closest matches or a
-  search, or discard. Nothing is stored until you tap **Add**.
-- **Find.** The search box takes part of a name, a set code, part of a set
-  name, or `set number` such as `neo 172`. Filters cover colour, mana value,
-  rarity, type, foil, copies, cards that still need identifying, set and
-  artist. Sort by recently added, name, set, newest set, mana value or
+  search, or discard. A photo that matches nothing is added by searching
+  for the card, or by picking one of the closest guesses when there are
+  any. Nothing is stored until you tap **Add**. Closing the scanner
+  drops a photo it is still working on; a card whose **Add** was tapped is
+  still added.
+- **Find.** The search box takes part of a card name (accents, punctuation
+  and word order do not matter, a small typo is forgiven, and a two-faced
+  card answers to either face), a set code, part of a set name, or
+  `set number` such as `neo 172`. Filters cover colour, mana value,
+  rarity, type, foil, copies, set and artist. Sort by recently added, name, set, newest set, mana value or
   rarity. The whole view lives in the URL, so it survives reloads.
 - **Edit.** Tap a card for copies, foil, a different printing, or delete.
-  Cards that could not be identified are kept with their photo and appear
-  under the "Needs identifying" filter until you pick their printing.
+  Plus and minus add or take away one copy, so one device never undoes the
+  copies another added, and the library is loaded again whenever the app
+  comes back into view. A card another device has removed in the meantime
+  is named as already removed when you change or delete it, and leaves the
+  screen.
 - **Import and export.** In Settings: export the library as a Moxfield CSV
   that imports into Moxfield unchanged, or as the app's full CSV with
   rarity, colours, mana value and ids. Import a Moxfield collection export;
   cards are matched by set and collector number, and existing cards either
-  take the file's count (re-importing is a no-op) or gain its copies.
+  take the file's count (re-importing is a no-op) or gain its copies. A
+  row the index does not know is skipped and listed, so you can import the
+  file again after an index refresh. A file that is not a Moxfield
+  collection is refused, and nothing is stored.
 - **Appearance.** Settings also holds System, Light or Dark.
 
 Photos taken on iPhone are transcoded to JPEG by the picker, so HEIC is not
-an issue. Over plain http the live camera API is unavailable, which is why
+an issue. Over plain http on the LAN the live camera API is unavailable, which is why
 the scanner uses the photo picker; that is deliberate and works everywhere.
 
 ## Building the index and models
@@ -250,19 +276,21 @@ followed by `train_card_detector.py`; see `docs/phase2-card-detection.md`.
 
 ## Keeping it running
 
-- **Health.** `GET /api/health` returns `{ ok, cards_indexed, library_size }`.
+- **Health.** `GET /api/health` returns `{ ok, cards_indexed, library_size }`;
+  `cards_indexed` is the number of printings the index holds, not its rows.
 - **Backup.** The data directory is the whole state. `cards.db` (with its
   `-wal` and `-shm` files if present) and `scans/` are the irreplaceable
   parts; the index and models can be rebuilt.
-- **Footprint.** About 1.1 GB resident, flat over time; roughly 270 ms per
-  identification on a desktop CPU; startup under a second.
+- **Footprint.** About 2 to 2.5 GB resident (the index and two copies of
+  the encoder); roughly 270 ms per identification on a desktop CPU;
+  startup about 2 s.
 - **Updates.** Pull, `make install`, `make start`. Schema changes are
   applied to the database directly on start. A library written before the
   one-row-per-printing rule is folded once on the next start, logged, and
   then locked by the index; later starts do nothing.
 - **New sets.** Run the two build scripts, copy the two index files,
   restart. The library keeps working with an older index; cards from a set
-  it does not know can be added as unidentified and fixed later.
+  it does not know cannot be added until the index is refreshed.
 
 ## API
 
@@ -274,9 +302,9 @@ in `app/shared/api.ts`.
 | GET | `/api/health` | Liveness, index size, library size |
 | GET | `/api/library` | Every card with its printing attributes attached |
 | POST | `/api/identify` | Photo body → confidence and top-5 candidates; stores nothing |
-| POST | `/api/cards?card_id=&scryfall_id=&foil=` | Photo body → add the confirmed card (folds into an owned printing) |
-| GET / PUT / DELETE | `/api/cards/:id` | Read, partial update (count, foil, printing), delete |
-| GET | `/api/search?q=` | Name, or set code + collector number, over the reference index |
+| POST | `/api/cards?card_id=&scryfall_id=&foil=0\|1` | Photo body → add the confirmed card (folds into an owned printing); `foil` may be left out, any other value is refused |
+| GET / PUT / DELETE | `/api/cards/:id` | Read, partial update (a copy more or fewer, foil, printing), delete |
+| GET | `/api/search?q=` | A name (closest first, each printing once), or set code + collector number, over the reference index |
 | POST | `/api/import?mode=set\|add` | Moxfield CSV body |
 | GET | `/api/export?format=full\|moxfield` | CSV download |
 | GET | `/scans/:id.jpg`, `/models/*` | Scan photos, browser-side ONNX models |
@@ -287,8 +315,12 @@ Bodies are raw images or JSON, never base64. Errors are JSON
 ## Development
 
 ```sh
-make check      # typecheck + Biome lint/format + unit tests (server and web)
+make check      # typecheck + Biome lint/format + unit tests (server and web) with the coverage floor
 make test       # unit tests only, via node --test
+make coverage   # unit tests under coverage, compared with app/baselines/coverage.json
+make integ      # integration tests, about 30 minutes: the real server and Chromium on scratch data; needs DATA_DIR, Chromium, the learning env and the Scryfall images under training/_data (app/integ/README.md)
+make perf       # performance check against the saved baseline (UPDATE=1 saves a new one), about 40 minutes; needs what make integ needs (app/integ/perf/README.md)
+make ui         # screenshot check: every screen against this machine's references (UPDATE=1 saves them anew), about 2 minutes; needs what make integ needs (app/integ/ui/README.md)
 make parity     # Node preprocessing vs the Python-built index (needs training images on disk)
 make dev        # Vite + API server with reload
 make bundle     # pack data/ into bundle/mtg-scanner-data-<date>.tar.gz
@@ -298,8 +330,9 @@ make bundle     # pack data/ into bundle/mtg-scanner-data-<date>.tar.gz
 - The server has no build step: Node 24 runs the `.ts` files directly.
 - All SQL lives in `app/server/src/sql/`, one statement per file with
   named parameters; the store only binds parameters and maps rows.
-- Tests use the built-in `node --test`; the server tests run against an
+- Unit tests use the built-in `node --test`; the server's run against an
   in-memory SQLite and a fake identifier, so they need no data directory.
+  The integration tests (`make integ`) need `DATA_DIR`.
 - `pnpm screenshot` drives headless Chromium over the DevTools protocol for
   reviewing the UI at phone and desktop sizes, in both themes.
 - `AGENTS.md` sets out the rules of working here (verify before claiming,
@@ -325,8 +358,9 @@ local development behind small interfaces.
 | `import faiss` fails with a numpy error | A numpy 2 under `~/.local` is shadowing the environment's; run the scripts with `python -s` |
 | Scryfall download returns HTTP 400 | Scryfall requires a descriptive `User-Agent`; the pipeline sends one, so update if you are on an old checkout |
 | Phone shows "No card found" | Fill the frame and keep the card flat; the detector wants the whole card visible |
+| Phone shows "More than one card found" | One photo is one card: photograph each card on its own, a binder page card by card |
 | Scan lands on the wrong language or printing | Use "Wrong card" and type the set code and collector number from the card |
-| A card from a brand-new set is not recognised | The index predates the set; refresh it and identify the card from its detail view |
+| A card from a brand-new set is not recognised | The index predates the set; refresh it, then scan the card again |
 
 ## Documentation
 

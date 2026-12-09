@@ -1,0 +1,5040 @@
+[
+	{
+		"id": "2b.first-load.empty-library",
+		"layer": "2b",
+		"area": "first-load",
+		"state": "new browser context, empty library on the server",
+		"action": "open http://<lan-address>:3206/ (LAN, insecure context)",
+		"inputClass": "empty library",
+		"expected": "the empty state: \"Your collection starts here\" with \"Scan a card\" and \"Import from Moxfield\" (offered by the empty state); the toolbar reads \"No cards yet\"; no grid",
+		"source": "docs/phase5-interface.md, Import and export (\"also offered by the empty state\"); app/web/src/components/CardGrid.tsx EmptyLibrary; docs/phase6-validator.md category 4 screens (\"the library (empty, ...)\")",
+		"touches": [
+			"reads GET /api/library"
+		],
+		"failures": [],
+		"viewports": "phone 440x956, tablet 1032x1376, 1080p, 2K, 4K; identical except the search icon (phone) vs inline field (others)",
+		"observed": "Empty state as expected at all five viewports; the floating scan button is not rendered once the library is known to be empty. Requests: GET /, the css and js assets, GET /api/library 200, GET /icons/icon-192.png. localStorage empty; isSecureContext false; no caches API; no console errors. Header icons: search icon only below 640 px (phone), inline search field from 640 px.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.first-load.slow-library",
+		"layer": "2b",
+		"area": "first-load",
+		"state": "new context; GET /api/library held 3 s by request interception",
+		"action": "open the app",
+		"inputClass": "server slow to answer",
+		"expected": "While GET /api/library is held, the toolbar does not read \"No cards yet\" (a spinner fills the main area); once it answers with an empty library, the count reads \"No cards yet\" and the empty state shows.",
+		"source": "docs/phase6-validator.md, Open decisions, entry 20: 20: \"'No cards yet' is shown while the library is still loading\"",
+		"touches": [
+			"reads GET /api/library"
+		],
+		"failures": [],
+		"viewports": "phone, 1080p",
+		"observed": "While waiting: a spinner in main, toolbar \"No cards yet\", the floating scan button shown; Settings opens and works during the wait (focus on its Close button). Settled after ~3.07 s into the empty state, the scan button then removed.",
+		"notes": "Nothing documents a loading state; the scan button appearing then disappearing for an empty library is visible.",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		},
+		"ruling": "fix"
+	},
+	{
+		"id": "2b.first-load.library-fails.500-json",
+		"layer": "2b",
+		"area": "first-load",
+		"state": "new context; GET /api/library intercepted",
+		"action": "open the app",
+		"inputClass": "library request answers 500 with a JSON error body",
+		"expected": "the \"server unreachable\" library screen with a readable message (\"Internal server error\") and a way to try again",
+		"source": "docs/phase6-validator.md category 4 screens (\"the library (empty, grid, no matches, server unreachable)\"); docs/phase5-interface.md section 3 (client error messages: \"Internal server error\"); App.tsx fallback \"Can't reach the server\" / \"Try again\"",
+		"touches": [
+			"reads GET /api/library"
+		],
+		"failures": [],
+		"viewports": "phone, 1080p; same at both",
+		"observed": "POSSIBLE DEFECT. main shows only a spinner, forever; the toolbar reads \"No cards yet\"; the floating scan button is shown; no \"Can't reach the server\", no message, no \"Try again\". An uncaught page error \"Internal server error\" is thrown. Header and Settings still work.",
+		"notes": "Likely cause (not verified in code beyond reading): Solid's createResource read throws while the resource is in error, and library.cards() is read before library.error() is checked. See the recovery route.",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "The owner cut a failed first load of the library as not real use: the page itself comes from the same server."
+		}
+	},
+	{
+		"id": "2b.first-load.library-fails.500-text",
+		"layer": "2b",
+		"area": "first-load",
+		"state": "new context; GET /api/library intercepted",
+		"action": "open the app",
+		"inputClass": "library request answers 500 with a non-JSON body",
+		"expected": "the \"server unreachable\" library screen with a readable message (\"Request failed (500)\") and a way to try again",
+		"source": "docs/phase6-validator.md category 4 screens (\"the library (empty, grid, no matches, server unreachable)\"); docs/phase5-interface.md section 3 (client error messages: \"Request failed (500)\"); App.tsx fallback \"Can't reach the server\" / \"Try again\"",
+		"touches": [
+			"reads GET /api/library"
+		],
+		"failures": [],
+		"viewports": "phone, 1080p; same at both",
+		"observed": "POSSIBLE DEFECT. main shows only a spinner, forever; the toolbar reads \"No cards yet\"; the floating scan button is shown; no \"Can't reach the server\", no message, no \"Try again\". An uncaught page error \"Request failed (500)\" is thrown. Header and Settings still work.",
+		"notes": "Likely cause (not verified in code beyond reading): Solid's createResource read throws while the resource is in error, and library.cards() is read before library.error() is checked. See the recovery route.",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "The owner cut a failed first load of the library as not real use: the page itself comes from the same server."
+		}
+	},
+	{
+		"id": "2b.first-load.library-fails.network",
+		"layer": "2b",
+		"area": "first-load",
+		"state": "new context; GET /api/library intercepted",
+		"action": "open the app",
+		"inputClass": "library request fails at the network (connection refused)",
+		"expected": "the \"server unreachable\" library screen with a readable message (\"Network error. Is the server running?\") and a way to try again",
+		"source": "docs/phase6-validator.md category 4 screens (\"the library (empty, grid, no matches, server unreachable)\"); docs/phase5-interface.md section 3 (client error messages: \"Network error. Is the server running?\"); App.tsx fallback \"Can't reach the server\" / \"Try again\"",
+		"touches": [
+			"reads GET /api/library"
+		],
+		"failures": [],
+		"viewports": "phone 440x956, tablet 1032x1376, 1080p, 2K, 4K; same at all",
+		"observed": "POSSIBLE DEFECT. main shows only a spinner, forever; the toolbar reads \"No cards yet\"; the floating scan button is shown; no \"Can't reach the server\", no message, no \"Try again\". An uncaught page error \"Network error. Is the server running?\" is thrown. Header and Settings still work.",
+		"notes": "Likely cause (not verified in code beyond reading): Solid's createResource read throws while the resource is in error, and library.cards() is read before library.error() is checked. See the recovery route.",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "The owner cut a failed first load of the library as not real use: the page itself comes from the same server."
+		}
+	},
+	{
+		"id": "2b.first-load.library-fails.200-not-json",
+		"layer": "2b",
+		"area": "first-load",
+		"state": "new context; GET /api/library intercepted",
+		"action": "open the app",
+		"inputClass": "library request answers 200 with HTML (a proxy or sign-in page)",
+		"expected": "the \"server unreachable\" library screen with a readable message (\"Unexpected reply from the server\") and a way to try again",
+		"source": "docs/phase6-validator.md category 4 screens (\"the library (empty, grid, no matches, server unreachable)\"); docs/phase5-interface.md section 3 (client error messages: \"Unexpected reply from the server\"); App.tsx fallback \"Can't reach the server\" / \"Try again\"",
+		"touches": [
+			"reads GET /api/library"
+		],
+		"failures": [],
+		"viewports": "phone, 1080p; same at both",
+		"observed": "POSSIBLE DEFECT. main shows only a spinner, forever; the toolbar reads \"No cards yet\"; the floating scan button is shown; no \"Can't reach the server\", no message, no \"Try again\". An uncaught page error \"Unexpected reply from the server\" is thrown. Header and Settings still work.",
+		"notes": "Likely cause (not verified in code beyond reading): Solid's createResource read throws while the resource is in error, and library.cards() is read before library.error() is checked. See the recovery route.",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "The owner cut a failed first load of the library as not real use: the page itself comes from the same server."
+		}
+	},
+	{
+		"id": "2b.first-load.library-fails.then-succeeds",
+		"layer": "2b",
+		"area": "first-load",
+		"state": "the app after a failed GET /api/library (spinner screen)",
+		"action": "Settings > Choose CSV file > valid.csv (the import refetches the library, which now answers 200)",
+		"inputClass": "recovery without a reload",
+		"expected": "the library shows once a later library request succeeds (the library is refetched after an import)",
+		"source": "docs/phase5-interface.md, Import and export (\"the library is refetched\"); lib/library.ts",
+		"touches": [
+			"POST /api/import writes card rows",
+			"reads GET /api/library"
+		],
+		"failures": [
+			"import refused",
+			"library refetch fails"
+		],
+		"viewports": "phone, 1080p",
+		"observed": "POSSIBLE DEFECT. POST /api/import 200 then GET /api/library 200, but the screen stays on the spinner with \"No cards yet\"; only a reload shows the grid (reload then shows 4 cards).",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "The owner cut a failed first load of the library as not real use: the page itself comes from the same server."
+		}
+	},
+	{
+		"id": "2b.first-load.server-down.lan",
+		"layer": "2b",
+		"area": "first-load",
+		"state": "server stopped; LAN address (no service worker possible)",
+		"action": "open the app",
+		"inputClass": "server down",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [],
+		"failures": [],
+		"viewports": "phone, 1080p",
+		"observed": "Chromium error page \"This site can't be reached ... ERR_CONNECTION_REFUSED\"; nothing of the app loads (no service worker over the LAN address).",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Right. \"A stopped or unreachable server\" is cut."
+		}
+	},
+	{
+		"id": "2b.settings.open.gear",
+		"layer": "2b",
+		"area": "settings",
+		"state": "library screen, no sheet open (empty and 3,004-card libraries)",
+		"action": "activate the gear (Settings) in the header by tap, click, Enter or Space",
+		"inputClass": "pointer, touch, keyboard",
+		"expected": "the Settings sheet opens: a bottom sheet below 640 px, a centred modal from 640 px; the page behind is locked",
+		"source": "docs/phase5-interface.md, Import and export (\"in SettingsSheet behind the gear icon\"); Visual design (bottom sheets on phones, centred fit-content modals on wider screens); docs/phase6-validator.md category 4 Breakpoints",
+		"touches": [
+			"none stored"
+		],
+		"failures": [],
+		"viewports": "phone 440x956, tablet 1032x1376, 1080p, 2K, 4K",
+		"observed": "Opens at all viewports by every input. Phone: bottom sheet 440x623 at y=333, grab handle, top corners rounded. Tablet and desktop: centred modal 480x572, no handle. Root overflow hidden. Focus on the sheet's Close button. No request.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "2b.sheets.Settings.open"
+		}
+	},
+	{
+		"id": "2b.settings.open.empty-state",
+		"layer": "2b",
+		"area": "settings",
+		"state": "empty library, empty state shown",
+		"action": "Tab to \"Import from Moxfield\" in the empty state, then Enter; and again, Space",
+		"inputClass": "empty library, keyboard",
+		"expected": "the Settings sheet opens (import offered by the empty state)",
+		"source": "docs/phase5-interface.md, Import and export (\"also offered by the empty state\")",
+		"touches": [],
+		"failures": [],
+		"viewports": "phone 440x956, tablet 1032x1376, 1080p, 2K, 4K",
+		"observed": "Opens with the same geometry as from the gear; focus on Close; closing returns the focus to \"Import from Moxfield\".",
+		"notes": "Round 2 of U10: the route is kept for its keyboard half, which no test guarded (review A of U10). Its tap and click, the same statement on the same button, are tested by 2b.library.empty.import-button at all five viewports.",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.settings.export.moxfield.empty-library",
+		"layer": "2b",
+		"area": "settings",
+		"state": "Settings open, empty library",
+		"action": "activate \"Moxfield CSV\" (tap or click)",
+		"inputClass": "empty library",
+		"expected": "a CSV download in Moxfield's own layout; the sheet stays",
+		"source": "docs/phase5-interface.md, Import and export; README \"Import and export\"; app.ts GET /api/export (Content-Disposition)",
+		"touches": [
+			"reads the card rows (GET /api/export?format=moxfield)"
+		],
+		"failures": [
+			"server unreachable (see 2b.sw.export-offline)"
+		],
+		"viewports": "phone 440x956, tablet 1032x1376, 1080p, 2K, 4K",
+		"observed": "Download \"moxfield-2026-11-29.csv\" with the header line only (the 13 quoted Moxfield columns \"Count\",\"Tradelist Count\",\"Name\",\"Edition\",\"Condition\",\"Language\",\"Foil\",\"Tags\",\"Last Modified\",\"Collector Number\",\"Alter\",\"Proxy\",\"Purchase Price\"). The sheet stays open, the URL does not change. href is /api/export?format=moxfield. The request is a download, not logged as a page response.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.settings.export.moxfield.full-library",
+		"layer": "2b",
+		"area": "settings",
+		"state": "Settings open, library holding 4 imported cards (one foil, one double-faced)",
+		"action": "activate \"Moxfield CSV\"",
+		"inputClass": "library with cards",
+		"expected": "Moxfield's layout, importing straight into Moxfield; double-faced cards named \"Front // Back\"",
+		"source": "docs/phase5-interface.md, Import and export and Experiment 5; README \"Import and export\"",
+		"touches": [
+			"reads the card rows"
+		],
+		"failures": [],
+		"viewports": "phone 440x956, tablet 1032x1376, 1080p, 2K, 4K",
+		"observed": "5 lines: header plus one row per card, e.g. \"3\",\"3\",\"Azusa's Many Journeys // Likeness of the Seeker\",\"neo\",\"Near Mint\",\"English\",\"\",\"\",\"2026-11-29 11:08:19.150000\",\"172\",\"False\",\"False\",\"\"; the foil card has \"foil\". Sheet stays open.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.settings.export.full.empty-library",
+		"layer": "2b",
+		"area": "settings",
+		"state": "Settings open, empty library",
+		"action": "activate \"Full CSV\" (tap or click)",
+		"inputClass": "empty library",
+		"expected": "a CSV download in the app's full layout; the sheet stays",
+		"source": "docs/phase5-interface.md, Import and export; README \"Import and export\"; app.ts GET /api/export (Content-Disposition)",
+		"touches": [
+			"reads the card rows (GET /api/export)"
+		],
+		"failures": [
+			"server unreachable (see 2b.sw.export-offline)"
+		],
+		"viewports": "phone 440x956, tablet 1032x1376, 1080p, 2K, 4K",
+		"observed": "Download \"mtg-library-2026-11-29.csv\" with the header line only (name,set_code,set_name,collector_number,rarity,artist,colors,mana_value,foil,count,scryfall_id,card_id,created_at). The sheet stays open, the URL does not change. href is /api/export. The request is a download, not logged as a page response.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.settings.export.full.full-library",
+		"layer": "2b",
+		"area": "settings",
+		"state": "Settings open, library holding 4 imported cards (one foil, one double-faced)",
+		"action": "activate \"Full CSV\"",
+		"inputClass": "library with cards",
+		"expected": "the full file with rarity, colours, mana value and ids",
+		"source": "docs/phase5-interface.md, Import and export and Experiment 5; README \"Import and export\"",
+		"touches": [
+			"reads the card rows"
+		],
+		"failures": [],
+		"viewports": "phone 440x956, tablet 1032x1376, 1080p, 2K, 4K",
+		"observed": "5 lines, e.g. Azusa's Many Journeys,neo,Kamigawa: Neon Dynasty,172,uncommon,Lindsey Look,G,2,false,3,<scryfall_id>,<card_id>,<created_at>. Sheet stays open.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.settings.export-then-import.moxfield",
+		"layer": "2b",
+		"area": "settings",
+		"state": "Settings open, 4 cards",
+		"action": "download \"Moxfield CSV\", then choose that file with \"Use the file's count\"",
+		"inputClass": "pair: export then import, same stored rows",
+		"expected": "importing the app's own Moxfield export in \"set\" mode changes nothing",
+		"source": "docs/phase5-interface.md, Experiment 5 (second import in set mode confirms all, 0 added); README (\"re-importing is a no-op\")",
+		"touches": [
+			"card rows: count, created_at, updated_at"
+		],
+		"failures": [
+			"import refused",
+			"library refetch fails"
+		],
+		"viewports": "phone, 1080p",
+		"observed": "Sheet: \"Read 4 rows / 0 new cards / 4 cards already in your library, count set to the file's\". Every row's count and updated_at unchanged.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.settings.export-then-import.full",
+		"layer": "2b",
+		"area": "settings",
+		"state": "Settings open, 4 cards",
+		"action": "download \"Full CSV\", then choose that file",
+		"inputClass": "the app's own full export as an import",
+		"expected": "The app's own full export is not a Moxfield collection: chosen in the import, it is refused, the sheet shows the server's own message, and nothing is stored.",
+		"source": "docs/phase6-validator.md, Open decisions, entry 21: \"a file that is not a Moxfield collection being refused with a message and nothing stored\"; docs/phase5-interface.md, Import and export (\"import a Moxfield collection export\") and section 3 (the server's own error text)",
+		"touches": [
+			"none written"
+		],
+		"failures": [],
+		"viewports": "phone, 1080p",
+		"observed": "Refused: the sheet shows \"Not a Moxfield collection CSV: it needs Name, Edition and Collector Number columns\"; nothing changes.",
+		"notes": "The import only reads Moxfield files (documented); whether the app's own full export should re-import is not stated.",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.settings.import.valid.set.empty-library",
+		"layer": "2b",
+		"area": "settings",
+		"state": "Settings open, empty library, mode \"Use the file's count\"",
+		"action": "Choose CSV file > valid.csv (4 known rows, one foil)",
+		"inputClass": "valid file, all rows known, nothing owned",
+		"expected": "the file is posted as text/csv; the sheet reports rows read, new cards, existing cards updated, rows the index does not know; the library is refetched, and while it is fetched again the toolbar does not read \"No cards yet\"; once it has loaded the toolbar counts the cards (\"4 cards\")",
+		"source": "docs/phase5-interface.md, Import and export, and Layout (\"with no card in the list it is blank while the library is loading, and says 'No cards yet' only once it has loaded\"); docs/phase6-validator.md, Open decisions, entry 20; app/shared/api.ts ImportResponse; browser test B4 of the judge of the interface fixes (its second half)",
+		"touches": [
+			"card rows (POST /api/import)",
+			"reads GET /api/library after a success",
+			"sheet state: result / error (in memory)"
+		],
+		"failures": [
+			"server refuses the file (400)",
+			"body over 8 MB (413)",
+			"network error",
+			"non-JSON reply",
+			"library refetch fails"
+		],
+		"viewports": "phone 440x956, tablet 1032x1376, 1080p, 2K, 4K",
+		"observed": "Button turns \"Importing…\" and disabled, then: \"Read 4 rows / 4 new cards / 0 cards already in your library, count set to the file's\". Toast \"Imported 4 rows from valid.csv\" (about 3.7-4.0 s). Requests: POST /api/import?mode=set 200, GET /api/library 200. Toolbar \"4 cards\"; grid behind updated. Server: 4 rows, no photos. File input value reset to \"\".",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.settings.import.valid.set.again",
+		"layer": "2b",
+		"area": "settings",
+		"state": "Settings open, the 4 cards of valid.csv owned",
+		"action": "choose valid.csv again, mode \"Use the file's count\"",
+		"inputClass": "same file twice, set mode",
+		"expected": "existing cards take the file's count, so re-importing the same file changes nothing",
+		"source": "docs/phase5-interface.md, Import and export (\"the default, so re-importing the same file changes nothing\"); README",
+		"touches": [
+			"card rows (POST /api/import)",
+			"reads GET /api/library after a success",
+			"sheet state: result / error (in memory)"
+		],
+		"failures": [
+			"server refuses the file (400)",
+			"body over 8 MB (413)",
+			"network error",
+			"non-JSON reply",
+			"library refetch fails"
+		],
+		"viewports": "phone, 1080p (detailed); tablet, 2K, 4K for the valid file only",
+		"observed": "\"Read 4 rows / 0 new cards / 4 cards already in your library, count set to the file's\"; counts, created_at and updated_at unchanged; toast again; POST then GET /api/library.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.settings.import.valid.add",
+		"layer": "2b",
+		"area": "settings",
+		"state": "Settings open, valid.csv owned",
+		"action": "select \"Add its copies\", choose valid.csv",
+		"inputClass": "mode add, all rows owned",
+		"expected": "existing cards gain the file's copies",
+		"source": "docs/phase5-interface.md, Import and export (\"or gain its copies\"); api.ts ImportMode",
+		"touches": [
+			"card rows (POST /api/import)",
+			"reads GET /api/library after a success",
+			"sheet state: result / error (in memory)"
+		],
+		"failures": [
+			"server refuses the file (400)",
+			"body over 8 MB (413)",
+			"network error",
+			"non-JSON reply",
+			"library refetch fails"
+		],
+		"viewports": "phone, 1080p (detailed); tablet, 2K, 4K for the valid file only",
+		"observed": "POST /api/import?mode=add 200; \"0 new cards / 4 cards already in your library, copies added\"; counts 3+3, 1+1, 2+2, 1+1. Choosing it a second time adds again (neo 172 reached x9).",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.settings.import.set-after-add",
+		"layer": "2b",
+		"area": "settings",
+		"state": "counts raised by two add imports",
+		"action": "mode \"Use the file's count\", choose unknown.csv (m11 146 x1 plus two unknown rows)",
+		"inputClass": "pair: add then set on the same rows",
+		"expected": "the card takes the file's count",
+		"source": "docs/phase5-interface.md, Import and export",
+		"touches": [
+			"card rows (POST /api/import)",
+			"reads GET /api/library after a success",
+			"sheet state: result / error (in memory)"
+		],
+		"failures": [
+			"server refuses the file (400)",
+			"body over 8 MB (413)",
+			"network error",
+			"non-JSON reply",
+			"library refetch fails"
+		],
+		"viewports": "phone, 1080p (detailed); tablet, 2K, 4K for the valid file only",
+		"observed": "m11 146 went from x3 to x1; the other cards untouched.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.settings.import.unknown-rows",
+		"layer": "2b",
+		"area": "settings",
+		"state": "Settings open",
+		"action": "choose unknown.csv (1 known row, 2 rows the index does not know, one name containing a comma)",
+		"inputClass": "rows the index does not know",
+		"expected": "unknown rows are skipped and listed by name after the import; the known rows are imported",
+		"source": "docs/phase5-interface.md, Import and export (\"skipped and listed by name\"); README; api.ts ImportResponse.unmatched_names",
+		"touches": [
+			"card rows (POST /api/import)",
+			"reads GET /api/library after a success",
+			"sheet state: result / error (in memory)"
+		],
+		"failures": [
+			"server refuses the file (400)",
+			"body over 8 MB (413)",
+			"network error",
+			"non-JSON reply",
+			"library refetch fails"
+		],
+		"viewports": "phone, 1080p (detailed); tablet, 2K, 4K for the valid file only",
+		"observed": "\"Read 3 rows / 0 new cards / 1 card already in your library, count set to the file's / 2 rows not in the card index, skipped: Made Up Card, Another, Fake Card\". Toast \"Imported 3 rows from unknown.csv\". Nothing stored for the unknown rows.",
+		"notes": "Names are joined with \", \", so \"Another, Fake Card\" reads as two names (unspecified). The toast counts rows read, including skipped ones (unspecified).",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.settings.import.refused-columns",
+		"layer": "2b",
+		"area": "settings",
+		"state": "Settings open, a previous result shown",
+		"action": "choose refused-columns.csv",
+		"inputClass": "not a Moxfield file (no Name/Edition/Collector Number)",
+		"expected": "the server's own error text is shown; nothing is stored",
+		"source": "docs/phase5-interface.md section 3 (client error: the server's own error text); app.ts POST /api/import; moxfield.ts",
+		"touches": [
+			"card rows (POST /api/import)",
+			"reads GET /api/library after a success",
+			"sheet state: result / error (in memory)"
+		],
+		"failures": [
+			"server refuses the file (400)",
+			"body over 8 MB (413)",
+			"network error",
+			"non-JSON reply",
+			"library refetch fails"
+		],
+		"viewports": "phone, 1080p (detailed); tablet, 2K, 4K for the valid file only",
+		"observed": "POST /api/import?mode=set 400; the sheet shows \"Not a Moxfield collection CSV: it needs Name, Edition and Collector Number columns\" in red and the earlier result is cleared; no toast; no library refetch; server unchanged. The browser logs \"Failed to load resource: ... 400\" to the console.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.settings.import.refused-count",
+		"layer": "2b",
+		"area": "settings",
+		"state": "Settings open, a previous result shown",
+		"action": "choose refused-count.csv",
+		"inputClass": "a row with count 0",
+		"expected": "the server's own error text is shown; nothing is stored",
+		"source": "docs/phase5-interface.md section 3 (client error: the server's own error text); app.ts POST /api/import; moxfield.ts",
+		"touches": [
+			"card rows (POST /api/import)",
+			"reads GET /api/library after a success",
+			"sheet state: result / error (in memory)"
+		],
+		"failures": [
+			"server refuses the file (400)",
+			"body over 8 MB (413)",
+			"network error",
+			"non-JSON reply",
+			"library refetch fails"
+		],
+		"viewports": "phone, 1080p (detailed); tablet, 2K, 4K for the valid file only",
+		"observed": "POST /api/import?mode=set 400; the sheet shows \"Line 2: count must be a whole number between 1 and 9999\" in red and the earlier result is cleared; no toast; no library refetch; server unchanged. The browser logs \"Failed to load resource: ... 400\" to the console.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.settings.import.empty-file",
+		"layer": "2b",
+		"area": "settings",
+		"state": "Settings open, a previous result shown",
+		"action": "choose empty.csv",
+		"inputClass": "empty file (0 bytes)",
+		"expected": "the server's own error text is shown; nothing is stored",
+		"source": "docs/phase5-interface.md section 3 (client error: the server's own error text); app.ts POST /api/import; moxfield.ts",
+		"touches": [
+			"card rows (POST /api/import)",
+			"reads GET /api/library after a success",
+			"sheet state: result / error (in memory)"
+		],
+		"failures": [
+			"server refuses the file (400)",
+			"body over 8 MB (413)",
+			"network error",
+			"non-JSON reply",
+			"library refetch fails"
+		],
+		"viewports": "phone, 1080p (detailed); tablet, 2K, 4K for the valid file only",
+		"observed": "POST /api/import?mode=set 400; the sheet shows \"Empty file\" in red and the earlier result is cleared; no toast; no library refetch; server unchanged. The browser logs \"Failed to load resource: ... 400\" to the console.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.settings.import.header-only",
+		"layer": "2b",
+		"area": "settings",
+		"state": "Settings open, a previous result shown",
+		"action": "choose header-only.csv",
+		"inputClass": "header without rows",
+		"expected": "the server's own error text is shown; nothing is stored",
+		"source": "docs/phase5-interface.md section 3 (client error: the server's own error text); app.ts POST /api/import; moxfield.ts",
+		"touches": [
+			"card rows (POST /api/import)",
+			"reads GET /api/library after a success",
+			"sheet state: result / error (in memory)"
+		],
+		"failures": [
+			"server refuses the file (400)",
+			"body over 8 MB (413)",
+			"network error",
+			"non-JSON reply",
+			"library refetch fails"
+		],
+		"viewports": "phone, 1080p (detailed); tablet, 2K, 4K for the valid file only",
+		"observed": "POST /api/import?mode=set 400; the sheet shows \"No cards in the file\" in red and the earlier result is cleared; no toast; no library refetch; server unchanged. The browser logs \"Failed to load resource: ... 400\" to the console.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Open decision 27: a file with only its header line is refused with \"No cards in the file\"; left, with no test, since nobody imports an empty collection."
+		}
+	},
+	{
+		"id": "2b.settings.import.too-large",
+		"layer": "2b",
+		"area": "settings",
+		"state": "Settings open",
+		"action": "choose huge-9mb.csv (9.0 MB of valid rows)",
+		"inputClass": "file over the 8 MB limit",
+		"expected": "refused (CSV is capped at 8 MB); the sheet shows an error; nothing stored",
+		"source": "README API (\"CSV at 8 MB\"); docs/phase5-interface.md REST API (<= 8 MB)",
+		"touches": [
+			"card rows (POST /api/import)",
+			"reads GET /api/library after a success",
+			"sheet state: result / error (in memory)"
+		],
+		"failures": [
+			"server refuses the file (400)",
+			"body over 8 MB (413)",
+			"network error",
+			"non-JSON reply",
+			"library refetch fails"
+		],
+		"viewports": "phone, 1080p (detailed); tablet, 2K, 4K for the valid file only",
+		"observed": "POST /api/import?mode=set 413 after ~0.85-0.95 s; the sheet shows \"Request rejected\"; nothing stored.",
+		"notes": "The wording (\"Request rejected\", not that the file is too large) is not specified.",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.settings.import.large-valid",
+		"layer": "2b",
+		"area": "settings",
+		"state": "Settings open, 4 cards",
+		"action": "choose big-3000.csv (3,000 distinct real printings, 96 KB)",
+		"inputClass": "large valid file",
+		"expected": "imported; the sheet reports the counts; the library is refetched",
+		"source": "docs/phase5-interface.md, Import and export",
+		"touches": [
+			"card rows (POST /api/import)",
+			"reads GET /api/library after a success",
+			"sheet state: result / error (in memory)"
+		],
+		"failures": [
+			"server refuses the file (400)",
+			"body over 8 MB (413)",
+			"network error",
+			"non-JSON reply",
+			"library refetch fails"
+		],
+		"viewports": "phone, 1080p (detailed); tablet, 2K, 4K for the valid file only",
+		"observed": "\"Read 3000 rows / 3000 new cards / 0 cards already ...\" after ~250-275 ms; toast \"Imported 3000 rows from big-3000.csv\"; toolbar \"3004 cards\".",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.settings.import.network-error",
+		"layer": "2b",
+		"area": "settings",
+		"state": "Settings open",
+		"action": "choose valid.csv while POST /api/import fails at the network",
+		"inputClass": "server unreachable",
+		"expected": "\"Network error. Is the server running?\"",
+		"source": "docs/phase5-interface.md section 3",
+		"touches": [
+			"card rows (POST /api/import)",
+			"reads GET /api/library after a success",
+			"sheet state: result / error (in memory)"
+		],
+		"failures": [
+			"server refuses the file (400)",
+			"body over 8 MB (413)",
+			"network error",
+			"non-JSON reply",
+			"library refetch fails"
+		],
+		"viewports": "phone, 1080p (detailed); tablet, 2K, 4K for the valid file only",
+		"observed": "The sheet shows \"Network error. Is the server running?\"; no toast; nothing stored.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.settings.import.non-json-reply",
+		"layer": "2b",
+		"area": "settings",
+		"state": "Settings open",
+		"action": "choose valid.csv while something in between answers 200 text/html",
+		"inputClass": "non-JSON success",
+		"expected": "\"Unexpected reply from the server\"",
+		"source": "docs/phase5-interface.md section 3; docs/phase6-validator.md open decision 7",
+		"touches": [
+			"card rows (POST /api/import)",
+			"reads GET /api/library after a success",
+			"sheet state: result / error (in memory)"
+		],
+		"failures": [
+			"server refuses the file (400)",
+			"body over 8 MB (413)",
+			"network error",
+			"non-JSON reply",
+			"library refetch fails"
+		],
+		"viewports": "phone, 1080p (detailed); tablet, 2K, 4K for the valid file only",
+		"observed": "The sheet shows \"Unexpected reply from the server\"; no toast; no library refetch.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.settings.import.picker-cancelled",
+		"layer": "2b",
+		"area": "settings",
+		"state": "Settings open",
+		"action": "\"Choose CSV file\", then dismiss the system picker (a bubbling cancel event on the input)",
+		"inputClass": "picker cancelled",
+		"expected": "the sheet stays open; nothing is posted",
+		"source": "docs/phase5-interface.md plain-http operation (\"the sheet only reacts to its own cancel\"); Dialog.tsx onCancel comment",
+		"touches": [
+			"card rows (POST /api/import)",
+			"reads GET /api/library after a success",
+			"sheet state: result / error (in memory)"
+		],
+		"failures": [
+			"server refuses the file (400)",
+			"body over 8 MB (413)",
+			"network error",
+			"non-JSON reply",
+			"library refetch fails"
+		],
+		"viewports": "phone, 1080p (detailed); tablet, 2K, 4K for the valid file only",
+		"observed": "Sheet stays open, focus on \"Choose CSV file\", no request.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.settings.import.picker-empty-selection",
+		"layer": "2b",
+		"area": "settings",
+		"state": "Settings open",
+		"action": "\"Choose CSV file\", then an empty selection",
+		"inputClass": "no file chosen",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"card rows (POST /api/import)",
+			"reads GET /api/library after a success",
+			"sheet state: result / error (in memory)"
+		],
+		"failures": [
+			"server refuses the file (400)",
+			"body over 8 MB (413)",
+			"network error",
+			"non-JSON reply",
+			"library refetch fails"
+		],
+		"viewports": "phone, 1080p (detailed); tablet, 2K, 4K for the valid file only",
+		"observed": "Nothing happens: no request, sheet open.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "No ruling settles dismissing the file chooser without a file."
+		}
+	},
+	{
+		"id": "2b.settings.import.closed-midway",
+		"layer": "2b",
+		"area": "settings",
+		"state": "Settings open; POST /api/import held 2.5 s",
+		"action": "with \"Add its copies\" chosen, choose a file (late-import.csv) while POST /api/import is held, then close Settings with its Close before the answer",
+		"inputClass": "sheet closed during the import",
+		"expected": "Closing Settings while an import is under way (the button reads \"Importing…\" and is disabled) does not stop it: it completes, a notice naming the file appears, the library is fetched again and its card is on the grid. Opening Settings again shows the import section afresh: \"Use the file's count\" chosen, \"Choose CSV file\", no result.",
+		"source": "docs/phase6-validator.md, Open decisions, entry 21 (\"an import finishing after Settings is closed\") and entry 26 (the import result and the chosen mode are gone once Settings has been closed); browser test B9, step 4, in the fix report of entry 26",
+		"touches": [
+			"card rows (POST /api/import)",
+			"reads GET /api/library after a success",
+			"sheet state: result / error (in memory)"
+		],
+		"failures": [
+			"server refuses the file (400)",
+			"body over 8 MB (413)",
+			"network error",
+			"non-JSON reply",
+			"library refetch fails"
+		],
+		"viewports": "phone, 1080p (detailed); tablet, 2K, 4K for the valid file only",
+		"observed": "While waiting the button reads \"Importing…\" and is disabled. After closing, the import completes: toast \"Imported 4 rows from valid.csv\", GET /api/library; reopening Settings shows the result.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		},
+		"ruling": "accept"
+	},
+	{
+		"id": "2b.settings.import.result-follows-mode-control",
+		"layer": "2b",
+		"area": "settings",
+		"state": "Settings open, the result of an \"Add its copies\" import shown",
+		"action": "select \"Use the file's count\" without importing",
+		"inputClass": "mode changed after an import",
+		"expected": "The result keeps the wording of the import that produced it: after an \"Add its copies\" import of a card already held it says \"1 card already in your library, copies added\", and still does once \"Use the file's count\" is pressed; after a \"Use the file's count\" import it says \"count set to the file's\", and still does once \"Add its copies\" is pressed; and an import sent with \"Add its copies\", the control switched to \"Use the file's count\" while it is under way, says \"copies added\".",
+		"source": "docs/phase6-validator.md, Open decisions, entry 18; docs/phase5-interface.md, Import and export (\"The report is worded for the mode the import ran in ... whatever the control shows afterwards\"); browser test B3 of the judge of the interface fixes; the mode read when the file is chosen, the one sent with the request (choice 3 of the fix report of entry 18)",
+		"touches": [
+			"sheet state only"
+		],
+		"failures": [],
+		"viewports": "phone, 1080p (detailed); tablet, 2K, 4K for the valid file only",
+		"observed": "POSSIBLE DEFECT. The result line changes from \"copies added\" to \"count set to the file's\" though no import ran; the line reads the live mode control, not the mode the import used.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.settings.import.reopen-keeps-result",
+		"layer": "2b",
+		"area": "settings",
+		"state": "an import result shown",
+		"action": "close the sheet with its Close button and reopen it",
+		"inputClass": "sheet closed and reopened",
+		"expected": "Once Settings has been closed, opening it again shows the import section afresh: \"Use the file's count\" chosen, \"Choose CSV file\", no result of the import before (one run with \"Add its copies\") and no error of a file refused before.",
+		"source": "docs/phase6-validator.md, Open decisions, entry 26; browser test B9, steps 1 to 3, in the fix report of entry 26",
+		"touches": [
+			"sheet state (in memory)"
+		],
+		"failures": [],
+		"viewports": "phone, 1080p (detailed); tablet, 2K, 4K for the valid file only",
+		"observed": "The previous result and the chosen mode are still shown.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		},
+		"ruling": "fix"
+	},
+	{
+		"id": "2b.settings.import.reload-clears",
+		"layer": "2b",
+		"area": "settings",
+		"state": "an import result shown",
+		"action": "reload, reopen Settings",
+		"inputClass": "reload",
+		"expected": "After a reload, Settings shows no import result and no error, and the import mode is back at \"Use the file's count\".",
+		"source": "docs/phase6-validator.md, Open decisions, entry 21: \"what a reload keeps (the view in the address and the two preferences) and drops (open sheets, the scroll position)\"",
+		"touches": [
+			"sheet state (in memory)"
+		],
+		"failures": [],
+		"viewports": "phone, 1080p (detailed); tablet, 2K, 4K for the valid file only",
+		"observed": "No result, no error, mode back to \"Use the file's count\".",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		},
+		"ruling": "accept"
+	},
+	{
+		"id": "2b.settings.import.mode-select",
+		"layer": "2b",
+		"area": "settings",
+		"state": "Settings open",
+		"action": "select \"Add its copies\" / \"Use the file's count\" (tap, click, Space)",
+		"inputClass": "mode control",
+		"expected": "two modes: the file's count (default) or add its copies",
+		"source": "docs/phase5-interface.md, Import and export; README",
+		"touches": [
+			"sheet state (in memory)"
+		],
+		"failures": [],
+		"viewports": "phone, 1080p, 2K, 4K (keyboard at the three desktops)",
+		"observed": "aria-pressed moves; the next import posts mode=add or mode=set accordingly; default \"Use the file's count\".",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.theme.choose-light.os-light",
+		"layer": "2b",
+		"area": "theme",
+		"state": "Settings open, OS emulated light",
+		"action": "Appearance > Light",
+		"inputClass": "Light under a light OS",
+		"expected": "the light palette; localStorage mtg-theme=\"light\", data-theme=\"light\"; theme-color meta tracks the resolved palette",
+		"source": "docs/phase5-interface.md, Appearance; app/web/src/lib/theme.ts",
+		"touches": [
+			"localStorage mtg-theme",
+			"html data-theme",
+			"meta theme-color"
+		],
+		"failures": [
+			"localStorage blocked (see 2b.theme.storage-blocked)"
+		],
+		"viewports": "phone, 1080p",
+		"observed": "data-theme=light, mtg-theme=light, body rgb(240,242,245), color-scheme light, meta #f0f2f5, the segment pressed.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.theme.choose-light.os-dark",
+		"layer": "2b",
+		"area": "theme",
+		"state": "Settings open, OS emulated dark",
+		"action": "Appearance > Light",
+		"inputClass": "Light under a dark OS",
+		"expected": "the light palette; localStorage mtg-theme=\"light\", data-theme=\"light\"; theme-color meta tracks the resolved palette",
+		"source": "docs/phase5-interface.md, Appearance; app/web/src/lib/theme.ts",
+		"touches": [
+			"localStorage mtg-theme",
+			"html data-theme",
+			"meta theme-color"
+		],
+		"failures": [
+			"localStorage blocked (see 2b.theme.storage-blocked)"
+		],
+		"viewports": "phone 440x956, tablet 1032x1376, 1080p, 2K, 4K",
+		"observed": "data-theme=light, mtg-theme=light, body rgb(240,242,245), color-scheme light, meta #f0f2f5, the segment pressed.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.theme.choose-dark.os-light",
+		"layer": "2b",
+		"area": "theme",
+		"state": "Settings open, OS emulated light",
+		"action": "Appearance > Dark",
+		"inputClass": "Dark under a light OS",
+		"expected": "the dark palette; localStorage mtg-theme=\"dark\", data-theme=\"dark\"; theme-color meta tracks the resolved palette",
+		"source": "docs/phase5-interface.md, Appearance; app/web/src/lib/theme.ts",
+		"touches": [
+			"localStorage mtg-theme",
+			"html data-theme",
+			"meta theme-color"
+		],
+		"failures": [
+			"localStorage blocked (see 2b.theme.storage-blocked)"
+		],
+		"viewports": "phone, 1080p",
+		"observed": "data-theme=dark, mtg-theme=dark, body rgb(28,32,39), color-scheme dark, meta #1c2027, the segment pressed.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.theme.choose-dark.os-dark",
+		"layer": "2b",
+		"area": "theme",
+		"state": "Settings open, OS emulated dark",
+		"action": "Appearance > Dark",
+		"inputClass": "Dark under a dark OS",
+		"expected": "the dark palette; localStorage mtg-theme=\"dark\", data-theme=\"dark\"; theme-color meta tracks the resolved palette",
+		"source": "docs/phase5-interface.md, Appearance; app/web/src/lib/theme.ts",
+		"touches": [
+			"localStorage mtg-theme",
+			"html data-theme",
+			"meta theme-color"
+		],
+		"failures": [
+			"localStorage blocked (see 2b.theme.storage-blocked)"
+		],
+		"viewports": "phone 440x956, tablet 1032x1376, 1080p, 2K, 4K",
+		"observed": "data-theme=dark, mtg-theme=dark, body rgb(28,32,39), color-scheme dark, meta #1c2027, the segment pressed.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.theme.choose-system.os-light",
+		"layer": "2b",
+		"area": "theme",
+		"state": "Settings open, OS emulated light",
+		"action": "Appearance > System",
+		"inputClass": "System under a light OS",
+		"expected": "the light palette; the key removed, no data-theme; theme-color meta tracks the resolved palette",
+		"source": "docs/phase5-interface.md, Appearance; app/web/src/lib/theme.ts",
+		"touches": [
+			"localStorage mtg-theme",
+			"html data-theme",
+			"meta theme-color"
+		],
+		"failures": [
+			"localStorage blocked (see 2b.theme.storage-blocked)"
+		],
+		"viewports": "phone, 1080p",
+		"observed": "data-theme=none, mtg-theme=absent, body rgb(240,242,245), color-scheme light, meta #f0f2f5, the segment pressed.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.theme.choose-system.os-dark",
+		"layer": "2b",
+		"area": "theme",
+		"state": "Settings open, OS emulated dark",
+		"action": "Appearance > System",
+		"inputClass": "System under a dark OS",
+		"expected": "the dark palette; the key removed, no data-theme; theme-color meta tracks the resolved palette",
+		"source": "docs/phase5-interface.md, Appearance; app/web/src/lib/theme.ts",
+		"touches": [
+			"localStorage mtg-theme",
+			"html data-theme",
+			"meta theme-color"
+		],
+		"failures": [
+			"localStorage blocked (see 2b.theme.storage-blocked)"
+		],
+		"viewports": "phone 440x956, tablet 1032x1376, 1080p, 2K, 4K",
+		"observed": "data-theme=none, mtg-theme=absent, body rgb(28,32,39), color-scheme dark, meta #1c2027, the segment pressed.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.theme.reload.light",
+		"layer": "2b",
+		"area": "theme",
+		"state": "Light chosen",
+		"action": "reload",
+		"inputClass": "reload",
+		"expected": "the choice is kept (localStorage) and applied",
+		"source": "docs/phase5-interface.md, Appearance (\"kept in localStorage\"); README \"Using the app\"",
+		"touches": [
+			"localStorage mtg-theme",
+			"html data-theme",
+			"meta theme-color"
+		],
+		"failures": [],
+		"viewports": "all five (OS dark); phone and 1080p also with OS light",
+		"observed": "Kept, identical data-theme, background and meta after the reload, under both OS schemes.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.theme.new-tab.light",
+		"layer": "2b",
+		"area": "theme",
+		"state": "Light chosen",
+		"action": "open the app in a new tab of the same context",
+		"inputClass": "new tab",
+		"expected": "the choice applies (localStorage is shared by the origin)",
+		"source": "docs/phase5-interface.md, Appearance",
+		"touches": [
+			"localStorage mtg-theme",
+			"html data-theme",
+			"meta theme-color"
+		],
+		"failures": [],
+		"viewports": "all five (OS dark); phone and 1080p also with OS light",
+		"observed": "Applied in the new tab, identical to the first.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.theme.before-first-paint.light",
+		"layer": "2b",
+		"area": "theme",
+		"state": "Light chosen under a dark OS",
+		"action": "reload with the app script held back (CSS loaded, app not run), then let the app start",
+		"inputClass": "before the first paint",
+		"expected": "Before the first paint the stored choice applies, so the forced theme never flashes the other palette: with the app's script not yet run, the page is light (#F0F2F5, color-scheme light) and the root is marked data-theme=\"light\". Once the app has started, theme-color is the light palette's (#f0f2f5).",
+		"source": "docs/phase5-interface.md, Appearance (\"an inline script in index.html applies the stored value before first paint so a forced theme never flashes the other palette ... the theme-color meta tracks the resolved palette for the browser chrome\"); index.html comment; app/web/src/lib/theme.ts",
+		"touches": [
+			"localStorage mtg-theme",
+			"html data-theme",
+			"meta theme-color"
+		],
+		"failures": [],
+		"viewports": "phone, 1080p, OS light and dark",
+		"observed": "data-theme=\"light\" is already set and the body has the light background. The theme-color meta is \"#1c2027\" (dark) until the app script runs, whatever the choice or OS - POSSIBLE DEFECT (minor) when the resolved palette is light.",
+		"notes": "Left out, as the owner's decisions dropped it: the moment between the first paint and the start of the app's script. In that moment theme-color is still the dark colour written in index.html (#1c2027), whatever the palette, because only the app's script changes it.",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.theme.reload.dark",
+		"layer": "2b",
+		"area": "theme",
+		"state": "Dark chosen",
+		"action": "reload",
+		"inputClass": "reload",
+		"expected": "the choice is kept (localStorage) and applied",
+		"source": "docs/phase5-interface.md, Appearance (\"kept in localStorage\"); README \"Using the app\"",
+		"touches": [
+			"localStorage mtg-theme",
+			"html data-theme",
+			"meta theme-color"
+		],
+		"failures": [],
+		"viewports": "all five (OS dark); phone and 1080p also with OS light",
+		"observed": "Kept, identical data-theme, background and meta after the reload, under both OS schemes.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.theme.new-tab.dark",
+		"layer": "2b",
+		"area": "theme",
+		"state": "Dark chosen",
+		"action": "open the app in a new tab of the same context",
+		"inputClass": "new tab",
+		"expected": "the choice applies (localStorage is shared by the origin)",
+		"source": "docs/phase5-interface.md, Appearance",
+		"touches": [
+			"localStorage mtg-theme",
+			"html data-theme",
+			"meta theme-color"
+		],
+		"failures": [],
+		"viewports": "all five (OS dark); phone and 1080p also with OS light",
+		"observed": "Applied in the new tab, identical to the first.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.theme.before-first-paint.dark",
+		"layer": "2b",
+		"area": "theme",
+		"state": "Dark chosen",
+		"action": "reload with the app script held back (CSS loaded, app not run)",
+		"inputClass": "before the first paint",
+		"expected": "the stored choice applies before the first paint, so a forced theme never flashes the other palette; theme-color tracks the resolved palette",
+		"source": "docs/phase5-interface.md, Appearance (inline script in index.html); index.html comment",
+		"touches": [
+			"localStorage mtg-theme",
+			"html data-theme",
+			"meta theme-color"
+		],
+		"failures": [],
+		"viewports": "phone, 1080p, OS light and dark",
+		"observed": "data-theme=\"dark\" is already set and the body has the dark background. The theme-color meta is \"#1c2027\" (dark) until the app script runs, whatever the choice or OS.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.theme.reload.system",
+		"layer": "2b",
+		"area": "theme",
+		"state": "System chosen",
+		"action": "reload",
+		"inputClass": "reload",
+		"expected": "the choice is kept (localStorage) and applied",
+		"source": "docs/phase5-interface.md, Appearance (\"kept in localStorage\"); README \"Using the app\"",
+		"touches": [
+			"localStorage mtg-theme",
+			"html data-theme",
+			"meta theme-color"
+		],
+		"failures": [],
+		"viewports": "all five (OS dark); phone and 1080p also with OS light",
+		"observed": "Kept, identical data-theme, background and meta after the reload, under both OS schemes.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.theme.new-tab.system",
+		"layer": "2b",
+		"area": "theme",
+		"state": "System chosen",
+		"action": "open the app in a new tab of the same context",
+		"inputClass": "new tab",
+		"expected": "the choice applies (localStorage is shared by the origin)",
+		"source": "docs/phase5-interface.md, Appearance",
+		"touches": [
+			"localStorage mtg-theme",
+			"html data-theme",
+			"meta theme-color"
+		],
+		"failures": [],
+		"viewports": "all five (OS dark); phone and 1080p also with OS light",
+		"observed": "Applied in the new tab, identical to the first.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.theme.before-first-paint.system",
+		"layer": "2b",
+		"area": "theme",
+		"state": "System chosen (after Dark, so that the stored choice was removed) under a light OS",
+		"action": "reload with the app script held back (CSS loaded, app not run), then let the app start",
+		"inputClass": "before the first paint",
+		"expected": "Before the first paint nothing stored applies, so the page follows the OS and never flashes the other palette: with the app's script not yet run, the page is light (#F0F2F5, color-scheme light) and the root has no data-theme. Once the app has started, theme-color is the light palette's (#f0f2f5).",
+		"source": "docs/phase5-interface.md, Appearance (System follows the OS; the inline script applies only a stored Light or Dark before first paint; \"the theme-color meta tracks the resolved palette\"); index.html comment; app/web/src/lib/theme.ts",
+		"touches": [
+			"localStorage mtg-theme",
+			"html data-theme",
+			"meta theme-color"
+		],
+		"failures": [],
+		"viewports": "phone, 1080p, OS light and dark",
+		"observed": "No data-theme; the OS palette applies. The theme-color meta is \"#1c2027\" (dark) until the app script runs, whatever the choice or OS - POSSIBLE DEFECT (minor) when the resolved palette is light.",
+		"notes": "Left out, as the owner's decisions dropped it: the moment between the first paint and the start of the app's script. In that moment theme-color is still the dark colour written in index.html (#1c2027), whatever the palette, because only the app's script changes it.",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.theme.os-flip",
+		"layer": "2b",
+		"area": "theme",
+		"state": "each of System, Light, Dark chosen",
+		"action": "the OS scheme flips (emulated) and back",
+		"inputClass": "OS change while open",
+		"expected": "System follows the OS live, including the chrome colour; Light and Dark stay",
+		"source": "docs/phase5-interface.md, Appearance; theme.ts (\"Keep the chrome colour right when the OS flips while following it\")",
+		"touches": [
+			"html data-theme",
+			"meta theme-color"
+		],
+		"failures": [],
+		"viewports": "phone, 1080p",
+		"observed": "As expected: System switches palette and meta both ways; Light and Dark unchanged.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.theme.other-tab-open",
+		"layer": "2b",
+		"area": "theme",
+		"state": "two tabs open, Light chosen",
+		"action": "choose Dark in tab A; look at tab B without reloading",
+		"inputClass": "two tabs",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"localStorage mtg-theme",
+			"html data-theme",
+			"meta theme-color"
+		],
+		"failures": [],
+		"viewports": "1080p",
+		"observed": "Tab B stays light (storage says dark) until it is reloaded.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "No ruling settles a second tab following an appearance change without a reload."
+		}
+	},
+	{
+		"id": "2b.theme.bad-stored-value",
+		"layer": "2b",
+		"area": "theme",
+		"state": "localStorage mtg-theme=\"blue\"",
+		"action": "open the app and Settings",
+		"inputClass": "unknown stored value",
+		"expected": "treated as System",
+		"source": "theme.ts load() and isTheme; index.html inline script (only light/dark applied)",
+		"touches": [
+			"localStorage mtg-theme",
+			"html data-theme",
+			"meta theme-color"
+		],
+		"failures": [],
+		"viewports": "phone, 1080p",
+		"observed": "No data-theme; System pressed; the value \"blue\" is left in storage.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "no",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2b.theme.storage-blocked",
+		"layer": "2b",
+		"area": "theme",
+		"state": "localStorage throws on access",
+		"action": "open the app, choose Light, reload",
+		"inputClass": "storage blocked",
+		"expected": "follows the OS; a choice still applies in memory; nothing persists",
+		"source": "theme.ts comment (\"private mode etc.; the in-memory value still applies\"); index.html comment (\"storage blocked: follow the OS\")",
+		"touches": [
+			"localStorage mtg-theme",
+			"html data-theme",
+			"meta theme-color"
+		],
+		"failures": [],
+		"viewports": "phone, 1080p",
+		"observed": "Starts on System (OS dark), Light applies in memory, back to System after the reload; no page errors.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.image-pref.toggle",
+		"layer": "2b",
+		"area": "header",
+		"state": "library screen",
+		"action": "the photo/art icon in the header (tap, click, Enter, Space)",
+		"inputClass": "toggle",
+		"expected": "the preference flips and is persisted locally",
+		"source": "docs/phase5-interface.md decisions 1-17 (\"image toggle persisted locally\"); lib/image-pref.ts",
+		"touches": [
+			"localStorage mtg-show-user-images"
+		],
+		"failures": [
+			"storage blocked (not tried)"
+		],
+		"viewports": "1080p, 2K, 4K (click and keyboard); not tapped at the touch viewports",
+		"observed": "aria-pressed and the label flip (\"Showing card art. Switch to your photos\" <-> \"Showing your photos. Switch to card art\"); localStorage \"true\"/\"false\"; Enter and Space both work; kept across a reload.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "2b.library.image.toggle-on"
+		}
+	},
+	{
+		"id": "2b.image-pref.other-tab-open",
+		"layer": "2b",
+		"area": "header",
+		"state": "two tabs open",
+		"action": "toggle in tab A, look at tab B",
+		"inputClass": "two tabs",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"localStorage mtg-show-user-images"
+		],
+		"failures": [],
+		"viewports": "1080p",
+		"observed": "Tab B keeps the old value until reloaded.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "No ruling settles a second tab following the photo/art toggle without a reload."
+		}
+	},
+	{
+		"id": "2b.sheets.Scanner.close.x",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "Scanner open (page scrolled to 600 px first, 3,004 cards)",
+		"action": "the sheet's Close (X) button",
+		"inputClass": "close button",
+		"expected": "the sheet closes",
+		"source": "docs/phase5-interface.md (standard sheet header with close; sheets); Dialog.tsx SheetHeader",
+		"touches": [
+			"none"
+		],
+		"failures": [],
+		"viewports": "phone 440x956, tablet 1032x1376, 1080p, 2K, 4K",
+		"observed": "Closes; root overflow back to visible; scroll position kept (600); focus returns to the scan button.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.sheets.Scanner.close.backdrop",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "Scanner open",
+		"action": "tap or click the dimmed backdrop (12,12)",
+		"inputClass": "backdrop",
+		"expected": "the sheet closes",
+		"source": "Dialog.tsx (onClick: e.target === el closes; \"the click closes on backdrop only\")",
+		"touches": [
+			"none"
+		],
+		"failures": [],
+		"viewports": "phone 440x956, tablet 1032x1376, 1080p, 2K, 4K",
+		"observed": "Closes; focus returns to the scan button; scroll kept.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.sheets.Scanner.close.escape",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "Scanner open",
+		"action": "Escape",
+		"inputClass": "keyboard",
+		"expected": "the sheet closes (Escape comes from the native dialog)",
+		"source": "docs/phase5-interface.md Frontend (\"Escape ... from the browser\"); Dialog.tsx onCancel",
+		"touches": [
+			"none"
+		],
+		"failures": [],
+		"viewports": "phone 440x956, tablet 1032x1376, 1080p, 2K, 4K",
+		"observed": "Closes; focus returns to the scan button.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.sheets.Scanner.close.swipe-phone",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "Scanner open as a bottom sheet (below 640 px)",
+		"action": "a real touch swipe 300-320 px down from the sheet header (CDP Input.dispatchTouchEvent)",
+		"inputClass": "swipe past 96 px",
+		"expected": "the sheet follows the finger and closes when released past 96 px",
+		"source": "docs/phase5-interface.md Visual design (swipe to close); docs/phase6-validator.md Experiment 1",
+		"touches": [
+			"none"
+		],
+		"failures": [],
+		"viewports": "phone",
+		"observed": "Closes; focus to the scan button.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone"
+			]
+		}
+	},
+	{
+		"id": "2b.sheets.Scanner.swipe-tablet-inert",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "Scanner open as a centred modal at the tablet (1032 px, touch)",
+		"action": "the same 300 px swipe down from the header",
+		"inputClass": "swipe on a modal",
+		"expected": "the gesture is inert on centred modals; the sheet stays",
+		"source": "docs/phase5-interface.md Visual design (\"centred fit-content modals on wider screens where the gesture is inert\")",
+		"touches": [],
+		"failures": [],
+		"viewports": "tablet",
+		"observed": "Stays open, no transform.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"tablet"
+			]
+		}
+	},
+	{
+		"id": "2b.sheets.Scanner.open",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "library screen",
+		"action": "open by the floating scan button (or \"Scan a card\" in the empty state)",
+		"inputClass": "open",
+		"expected": "a bottom sheet below 640 px (content-sized up to 92 % of the height, handle, rounded top), a centred fit-content modal from 640 px; root overflow hidden while open",
+		"source": "docs/phase5-interface.md Visual design and the scroll-lock note; docs/phase6-validator.md category 4 Breakpoints",
+		"touches": [],
+		"failures": [],
+		"viewports": "phone 440x956, tablet 1032x1376, 1080p, 2K, 4K",
+		"observed": "Phone 440x425 bottom sheet; tablet and desktops centred 480x413. Root overflow hidden; page scroll kept at 600. Focus on open: the Close button.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.sheets.Sort.close.x",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "Sort open (page scrolled to 600 px first, 3,004 cards)",
+		"action": "the sheet's Close (X) button",
+		"inputClass": "close button",
+		"expected": "the sheet closes",
+		"source": "docs/phase5-interface.md (standard sheet header with close; sheets); Dialog.tsx SheetHeader",
+		"touches": [
+			"none"
+		],
+		"failures": [],
+		"viewports": "phone 440x956, tablet 1032x1376, 1080p, 2K, 4K",
+		"observed": "Closes; root overflow back to visible; scroll position kept (600); focus returns to the Sort button.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "2b.library.sheet.sort.close-button"
+		}
+	},
+	{
+		"id": "2b.sheets.Sort.close.backdrop",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "Sort open",
+		"action": "tap or click the dimmed backdrop (12,12)",
+		"inputClass": "backdrop",
+		"expected": "the sheet closes",
+		"source": "Dialog.tsx (onClick: e.target === el closes; \"the click closes on backdrop only\")",
+		"touches": [
+			"none"
+		],
+		"failures": [],
+		"viewports": "phone 440x956, tablet 1032x1376, 1080p, 2K, 4K",
+		"observed": "Closes; focus returns to the Sort button; scroll kept.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "2b.library.sheet.sort.backdrop"
+		}
+	},
+	{
+		"id": "2b.sheets.Sort.close.escape",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "Sort open",
+		"action": "Escape",
+		"inputClass": "keyboard",
+		"expected": "the sheet closes (Escape comes from the native dialog)",
+		"source": "docs/phase5-interface.md Frontend (\"Escape ... from the browser\"); Dialog.tsx onCancel",
+		"touches": [
+			"none"
+		],
+		"failures": [],
+		"viewports": "phone 440x956, tablet 1032x1376, 1080p, 2K, 4K",
+		"observed": "Closes; focus returns to the Sort button.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "2b.library.sheet.sort.escape"
+		}
+	},
+	{
+		"id": "2b.sheets.Sort.close.swipe-phone",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "Sort open as a bottom sheet (below 640 px)",
+		"action": "a real touch swipe 300-320 px down from the sheet header (CDP Input.dispatchTouchEvent)",
+		"inputClass": "swipe past 96 px",
+		"expected": "the sheet follows the finger and closes when released past 96 px",
+		"source": "docs/phase5-interface.md Visual design (swipe to close); docs/phase6-validator.md Experiment 1",
+		"touches": [
+			"none"
+		],
+		"failures": [],
+		"viewports": "phone",
+		"observed": "Closes; focus to the Sort button.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone"
+			]
+		}
+	},
+	{
+		"id": "2b.sheets.Sort.swipe-tablet-inert",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "Sort open as a centred modal at the tablet (1032 px, touch)",
+		"action": "the same 300 px swipe down from the header",
+		"inputClass": "swipe on a modal",
+		"expected": "the gesture is inert on centred modals; the sheet stays",
+		"source": "docs/phase5-interface.md Visual design (\"centred fit-content modals on wider screens where the gesture is inert\")",
+		"touches": [],
+		"failures": [],
+		"viewports": "tablet",
+		"observed": "Stays open, no transform.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "2b.library.sheet.sort.swipe-long"
+		}
+	},
+	{
+		"id": "2b.sheets.Sort.open",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "library screen",
+		"action": "open by the Sort toolbar button",
+		"inputClass": "open",
+		"expected": "a bottom sheet below 640 px (content-sized up to 92 % of the height, handle, rounded top), a centred fit-content modal from 640 px; root overflow hidden while open",
+		"source": "docs/phase5-interface.md Visual design and the scroll-lock note; docs/phase6-validator.md category 4 Breakpoints",
+		"touches": [],
+		"failures": [],
+		"viewports": "phone 440x956, tablet 1032x1376, 1080p, 2K, 4K",
+		"observed": "Phone 440x372; tablet and desktops centred 480x360. Root overflow hidden; page scroll kept at 600. Focus on open: the Close button.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.sheets.Filters.close.x",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "Filters open (page scrolled to 600 px first, 3,004 cards)",
+		"action": "the sheet's Close (X) button",
+		"inputClass": "close button",
+		"expected": "the sheet closes",
+		"source": "docs/phase5-interface.md (standard sheet header with close; sheets); Dialog.tsx SheetHeader",
+		"touches": [
+			"none"
+		],
+		"failures": [],
+		"viewports": "phone 440x956, tablet 1032x1376, 1080p, 2K, 4K",
+		"observed": "Closes; root overflow back to visible; scroll position kept (600); focus returns to the Filters button.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "2b.library.sheet.filters.close-button"
+		}
+	},
+	{
+		"id": "2b.sheets.Filters.close.backdrop",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "Filters open",
+		"action": "tap or click the dimmed backdrop (12,12)",
+		"inputClass": "backdrop",
+		"expected": "the sheet closes",
+		"source": "Dialog.tsx (onClick: e.target === el closes; \"the click closes on backdrop only\")",
+		"touches": [
+			"none"
+		],
+		"failures": [],
+		"viewports": "phone 440x956, tablet 1032x1376, 1080p, 2K, 4K",
+		"observed": "Closes; focus returns to the Filters button; scroll kept.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "2b.library.sheet.filters.backdrop"
+		}
+	},
+	{
+		"id": "2b.sheets.Filters.close.escape",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "Filters open",
+		"action": "Escape",
+		"inputClass": "keyboard",
+		"expected": "the sheet closes (Escape comes from the native dialog)",
+		"source": "docs/phase5-interface.md Frontend (\"Escape ... from the browser\"); Dialog.tsx onCancel",
+		"touches": [
+			"none"
+		],
+		"failures": [],
+		"viewports": "phone 440x956, tablet 1032x1376, 1080p, 2K, 4K",
+		"observed": "Closes; focus returns to the Filters button.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "2b.library.sheet.filters.escape"
+		}
+	},
+	{
+		"id": "2b.sheets.Filters.close.swipe-phone",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "Filters open as a bottom sheet (below 640 px)",
+		"action": "a real touch swipe 300-320 px down from the sheet header (CDP Input.dispatchTouchEvent)",
+		"inputClass": "swipe past 96 px",
+		"expected": "the sheet follows the finger and closes when released past 96 px",
+		"source": "docs/phase5-interface.md Visual design (swipe to close); docs/phase6-validator.md Experiment 1",
+		"touches": [
+			"none"
+		],
+		"failures": [],
+		"viewports": "phone",
+		"observed": "Closes; focus to the Filters button.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone"
+			]
+		}
+	},
+	{
+		"id": "2b.sheets.Filters.swipe-tablet-inert",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "Filters open as a centred modal at the tablet (1032 px, touch)",
+		"action": "the same 300 px swipe down from the header",
+		"inputClass": "swipe on a modal",
+		"expected": "the gesture is inert on centred modals; the sheet stays",
+		"source": "docs/phase5-interface.md Visual design (\"centred fit-content modals on wider screens where the gesture is inert\")",
+		"touches": [],
+		"failures": [],
+		"viewports": "tablet",
+		"observed": "Stays open, no transform.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "2b.library.sheet.filters.swipe-long"
+		}
+	},
+	{
+		"id": "2b.sheets.Filters.open",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "library screen",
+		"action": "open by the Filters toolbar button",
+		"inputClass": "open",
+		"expected": "a bottom sheet below 640 px (content-sized up to 92 % of the height, handle, rounded top), a centred fit-content modal from 640 px; root overflow hidden while open",
+		"source": "docs/phase5-interface.md Visual design and the scroll-lock note; docs/phase6-validator.md category 4 Breakpoints",
+		"touches": [],
+		"failures": [],
+		"viewports": "phone 440x956, tablet 1032x1376, 1080p, 2K, 4K",
+		"observed": "Phone 440x880 (92 % of the height); tablet and desktops centred 480x896. Root overflow hidden; page scroll kept at 600. Focus on open: the Close button.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.sheets.Settings.close.x",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "Settings open (page scrolled to 600 px first, 3,004 cards)",
+		"action": "the sheet's Close (X) button",
+		"inputClass": "close button",
+		"expected": "the sheet closes",
+		"source": "docs/phase5-interface.md (standard sheet header with close; sheets); Dialog.tsx SheetHeader",
+		"touches": [
+			"none"
+		],
+		"failures": [],
+		"viewports": "phone 440x956, tablet 1032x1376, 1080p, 2K, 4K",
+		"observed": "Closes; root overflow back to visible; scroll position kept (600); focus returns to the gear.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.sheets.Settings.close.backdrop",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "Settings open",
+		"action": "tap or click the dimmed backdrop (12,12)",
+		"inputClass": "backdrop",
+		"expected": "the sheet closes",
+		"source": "Dialog.tsx (onClick: e.target === el closes; \"the click closes on backdrop only\")",
+		"touches": [
+			"none"
+		],
+		"failures": [],
+		"viewports": "phone 440x956, tablet 1032x1376, 1080p, 2K, 4K",
+		"observed": "Closes; focus returns to the gear; scroll kept.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.sheets.Settings.close.escape",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "Settings open",
+		"action": "Escape",
+		"inputClass": "keyboard",
+		"expected": "the sheet closes (Escape comes from the native dialog)",
+		"source": "docs/phase5-interface.md Frontend (\"Escape ... from the browser\"); Dialog.tsx onCancel",
+		"touches": [
+			"none"
+		],
+		"failures": [],
+		"viewports": "phone 440x956, tablet 1032x1376, 1080p, 2K, 4K",
+		"observed": "Closes; focus returns to the gear.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.sheets.Settings.close.swipe-phone",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "Settings open as a bottom sheet (below 640 px)",
+		"action": "a real touch swipe 300-320 px down from the sheet header (CDP Input.dispatchTouchEvent)",
+		"inputClass": "swipe past 96 px",
+		"expected": "the sheet follows the finger and closes when released past 96 px",
+		"source": "docs/phase5-interface.md Visual design (swipe to close); docs/phase6-validator.md Experiment 1",
+		"touches": [
+			"none"
+		],
+		"failures": [],
+		"viewports": "phone",
+		"observed": "Closes; focus to the gear.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone"
+			]
+		}
+	},
+	{
+		"id": "2b.sheets.Settings.swipe-tablet-inert",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "Settings open as a centred modal at the tablet (1032 px, touch)",
+		"action": "the same 300 px swipe down from the header",
+		"inputClass": "swipe on a modal",
+		"expected": "the gesture is inert on centred modals; the sheet stays",
+		"source": "docs/phase5-interface.md Visual design (\"centred fit-content modals on wider screens where the gesture is inert\")",
+		"touches": [],
+		"failures": [],
+		"viewports": "tablet",
+		"observed": "Stays open, no transform.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"tablet"
+			]
+		}
+	},
+	{
+		"id": "2b.sheets.Settings.open",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "library screen",
+		"action": "open by the gear",
+		"inputClass": "open",
+		"expected": "a bottom sheet below 640 px (content-sized up to 92 % of the height, handle, rounded top), a centred fit-content modal from 640 px; root overflow hidden while open",
+		"source": "docs/phase5-interface.md Visual design and the scroll-lock note; docs/phase6-validator.md category 4 Breakpoints",
+		"touches": [],
+		"failures": [],
+		"viewports": "phone 440x956, tablet 1032x1376, 1080p, 2K, 4K",
+		"observed": "Phone 440x623; tablet and desktops centred 480x572. Root overflow hidden; page scroll kept at 600. Focus on open: the Close button.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.sheets.CardDetail.close.x",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "CardDetail open (page scrolled to 600 px first, 3,004 cards)",
+		"action": "the sheet's Close (X) button",
+		"inputClass": "close button",
+		"expected": "the sheet closes",
+		"source": "docs/phase5-interface.md (standard sheet header with close; sheets); Dialog.tsx SheetHeader",
+		"touches": [
+			"none"
+		],
+		"failures": [],
+		"viewports": "phone 440x956, tablet 1032x1376, 1080p, 2K, 4K",
+		"observed": "Closes; root overflow back to visible; scroll position kept (600); focus returns to the tile.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "2b.cards.detail.close.button"
+		}
+	},
+	{
+		"id": "2b.sheets.CardDetail.close.backdrop",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "CardDetail open",
+		"action": "tap or click the dimmed backdrop (12,12)",
+		"inputClass": "backdrop",
+		"expected": "the sheet closes",
+		"source": "Dialog.tsx (onClick: e.target === el closes; \"the click closes on backdrop only\")",
+		"touches": [
+			"none"
+		],
+		"failures": [],
+		"viewports": "phone 440x956, tablet 1032x1376, 1080p, 2K, 4K",
+		"observed": "Closes; focus returns to the tile; scroll kept.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "2b.cards.detail.close.backdrop"
+		}
+	},
+	{
+		"id": "2b.sheets.CardDetail.close.escape",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "CardDetail open",
+		"action": "Escape",
+		"inputClass": "keyboard",
+		"expected": "the sheet closes (Escape comes from the native dialog)",
+		"source": "docs/phase5-interface.md Frontend (\"Escape ... from the browser\"); Dialog.tsx onCancel",
+		"touches": [
+			"none"
+		],
+		"failures": [],
+		"viewports": "phone 440x956, tablet 1032x1376, 1080p, 2K, 4K",
+		"observed": "Closes; focus returns to the tile.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "2b.cards.detail.close.escape"
+		}
+	},
+	{
+		"id": "2b.sheets.CardDetail.close.swipe-phone",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "CardDetail open as a bottom sheet (below 640 px)",
+		"action": "a real touch swipe 300-320 px down from the sheet header (CDP Input.dispatchTouchEvent)",
+		"inputClass": "swipe past 96 px",
+		"expected": "the sheet follows the finger and closes when released past 96 px",
+		"source": "docs/phase5-interface.md Visual design (swipe to close); docs/phase6-validator.md Experiment 1",
+		"touches": [
+			"none"
+		],
+		"failures": [],
+		"viewports": "phone",
+		"observed": "Closes; focus to the tile.",
+		"notes": "Every sheet shares one swipe code (ui/Dialog.tsx), and the card detail passes it nothing of its own. Not covered by 2b.cards.detail.close.swipe, which is a flick (2.5 px/ms) and never meets the 96 px rule. Under a break in Dialog.tsx that lets a swipe past 96 px close only if it is also a flick, Scanner.close.swipe-phone (a slow 300 px swipe) fails.",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "2b.sheets.Scanner.close.swipe-phone"
+		}
+	},
+	{
+		"id": "2b.sheets.CardDetail.swipe-tablet-inert",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "CardDetail open as a centred modal at the tablet (1032 px, touch)",
+		"action": "the same 300 px swipe down from the header",
+		"inputClass": "swipe on a modal",
+		"expected": "the gesture is inert on centred modals; the sheet stays",
+		"source": "docs/phase5-interface.md Visual design (\"centred fit-content modals on wider screens where the gesture is inert\")",
+		"touches": [],
+		"failures": [],
+		"viewports": "tablet",
+		"observed": "Stays open, no transform.",
+		"notes": "Every sheet shares one swipe code (ui/Dialog.tsx), and the card detail passes it nothing of its own. Not covered by 2b.cards.detail.close.swipe, which looks once on the real clock. Under a break in Dialog.tsx that makes a centred modal fade out after a swipe and then close, Scanner.swipe-tablet-inert (the page's clock run out) fails.",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "2b.sheets.Scanner.swipe-tablet-inert"
+		}
+	},
+	{
+		"id": "2b.sheets.CardDetail.open",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "library screen",
+		"action": "open by a grid tile",
+		"inputClass": "open",
+		"expected": "a bottom sheet below 640 px (content-sized up to 92 % of the height, handle, rounded top), a centred fit-content modal from 640 px; root overflow hidden while open",
+		"source": "docs/phase5-interface.md Visual design and the scroll-lock note; docs/phase6-validator.md category 4 Breakpoints",
+		"touches": [],
+		"failures": [],
+		"viewports": "phone 440x956, tablet 1032x1376, 1080p, 2K, 4K",
+		"observed": "Phone 440x~820-840; tablet and desktops centred 480x809. Root overflow hidden; page scroll kept at 600. Focus on open: the Close button.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.sheets.ChangePrinting.close.x",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "ChangePrinting open (page scrolled to 600 px first, 3,004 cards)",
+		"action": "the sheet's Close (X) button",
+		"inputClass": "close button",
+		"expected": "the sheet closes",
+		"source": "docs/phase5-interface.md (standard sheet header with close; sheets); Dialog.tsx SheetHeader",
+		"touches": [
+			"none"
+		],
+		"failures": [],
+		"viewports": "phone 440x956, tablet 1032x1376, 1080p, 2K, 4K",
+		"observed": "Closes; root overflow back to visible; scroll position kept (600); focus returns to the tile.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "2b.cards.detail.wrong.close"
+		}
+	},
+	{
+		"id": "2b.sheets.ChangePrinting.close.backdrop",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "ChangePrinting open",
+		"action": "tap or click the dimmed backdrop (12,12)",
+		"inputClass": "backdrop",
+		"expected": "the sheet closes",
+		"source": "Dialog.tsx (onClick: e.target === el closes; \"the click closes on backdrop only\")",
+		"touches": [
+			"none"
+		],
+		"failures": [],
+		"viewports": "phone 440x956, tablet 1032x1376, 1080p, 2K, 4K",
+		"observed": "Closes; focus returns to the tile; scroll kept.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.sheets.ChangePrinting.close.escape",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "ChangePrinting open, the search field focused and filled with the card name",
+		"action": "Escape",
+		"inputClass": "keyboard",
+		"expected": "the sheet closes (Escape comes from the native dialog)",
+		"source": "docs/phase5-interface.md Frontend (\"Escape ... from the browser\"); Dialog.tsx onCancel",
+		"touches": [
+			"none"
+		],
+		"failures": [],
+		"viewports": "phone 440x956, tablet 1032x1376, 1080p, 2K, 4K",
+		"observed": "POSSIBLE DEFECT (minor). The first Escape only clears the search field (Chromium's type=search behaviour; the results go); a second Escape closes the sheet.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "The route's state has the focus in the card search field holding the card's name: there the first Escape only clears the field (Chromium's type=search) and the second closes the sheet. That is \"Escape needing two presses in a search field\", which the owner cut (as for 2b.library.sheet.filters.escape-in-find-box)."
+		}
+	},
+	{
+		"id": "2b.sheets.ChangePrinting.close.swipe-phone",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "ChangePrinting open as a bottom sheet (below 640 px)",
+		"action": "a real touch swipe 300-320 px down from the sheet header (CDP Input.dispatchTouchEvent)",
+		"inputClass": "swipe past 96 px",
+		"expected": "the sheet follows the finger and closes when released past 96 px",
+		"source": "docs/phase5-interface.md Visual design (swipe to close); docs/phase6-validator.md Experiment 1",
+		"touches": [
+			"none"
+		],
+		"failures": [],
+		"viewports": "phone",
+		"observed": "Closes; focus to the tile.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone"
+			]
+		}
+	},
+	{
+		"id": "2b.sheets.ChangePrinting.swipe-tablet-inert",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "ChangePrinting open as a centred modal at the tablet (1032 px, touch)",
+		"action": "the same 300 px swipe down from the header",
+		"inputClass": "swipe on a modal",
+		"expected": "the gesture is inert on centred modals; the sheet stays",
+		"source": "docs/phase5-interface.md Visual design (\"centred fit-content modals on wider screens where the gesture is inert\")",
+		"touches": [],
+		"failures": [],
+		"viewports": "tablet",
+		"observed": "Stays open, no transform.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"tablet"
+			]
+		}
+	},
+	{
+		"id": "2b.sheets.ChangePrinting.open",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "library screen",
+		"action": "open by a tile, then \"Wrong card?\"",
+		"inputClass": "open",
+		"expected": "a bottom sheet below 640 px (content-sized up to 92 % of the height, handle, rounded top), a centred fit-content modal from 640 px; root overflow hidden while open",
+		"source": "docs/phase5-interface.md Visual design and the scroll-lock note; docs/phase6-validator.md category 4 Breakpoints",
+		"touches": [],
+		"failures": [],
+		"viewports": "phone 440x956, tablet 1032x1376, 1080p, 2K, 4K",
+		"observed": "Phone 440x433; tablet and desktops centred 480x896 once results load. Root overflow hidden; page scroll kept at 600. Focus on open: the search input, name selected.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.sheets.ScanReview.close.x",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "ScanReview open (page scrolled to 600 px first, 3,004 cards)",
+		"action": "the sheet's Close (X) button",
+		"inputClass": "close button",
+		"expected": "the sheet closes and nothing is stored (closing the sheet before Add leaves nothing behind)",
+		"source": "docs/phase5-interface.md (standard sheet header with close; scan decision: \"Discarding or closing the sheet before that leaves nothing behind\"); Dialog.tsx SheetHeader",
+		"touches": [
+			"nothing stored"
+		],
+		"failures": [],
+		"viewports": "phone, 1080p",
+		"observed": "Closes; root overflow back to visible; scroll position kept (600); focus returns to the scan button. Library count unchanged.",
+		"notes": "The review's own close.button presses the same Close of the same sheet and asserts the sheet closed, the review abandoned and nothing sent or stored. Under a break that takes a review back to the pick step instead of closing (Scanner.tsx close), close.button fails at the sheet closing.",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "2b.cards.review.close.button"
+		}
+	},
+	{
+		"id": "2b.sheets.ScanReview.close.backdrop",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "ScanReview open",
+		"action": "tap or click the dimmed backdrop (12,12)",
+		"inputClass": "backdrop",
+		"expected": "the sheet closes",
+		"source": "Dialog.tsx (onClick: e.target === el closes; \"the click closes on backdrop only\")",
+		"touches": [
+			"nothing stored"
+		],
+		"failures": [],
+		"viewports": "phone, 1080p",
+		"observed": "Closes; focus returns to the scan button; scroll kept.",
+		"notes": "The review's own close.backdrop presses the dimmed backdrop above the same sheet (where it lands does not matter to the app: the dialog's own click) and asserts the sheet closed, the review abandoned and nothing sent or stored. Under a break that takes a review back to the pick step instead of closing (Scanner.tsx close), close.backdrop fails at the sheet closing.",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "2b.cards.review.close.backdrop"
+		}
+	},
+	{
+		"id": "2b.sheets.ScanReview.close.escape",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "ScanReview open",
+		"action": "Escape",
+		"inputClass": "keyboard",
+		"expected": "the sheet closes (Escape comes from the native dialog)",
+		"source": "docs/phase5-interface.md Frontend (\"Escape ... from the browser\"); Dialog.tsx onCancel",
+		"touches": [
+			"nothing stored"
+		],
+		"failures": [],
+		"viewports": "phone, 1080p",
+		"observed": "Closes; focus returns to the scan button.",
+		"notes": "The review's own close.escape presses Escape on the same sheet and asserts the sheet closed, the review abandoned (the scanner opens again at its pick step) and nothing sent or stored. Under a break that takes a review back to the pick step instead of closing (Scanner.tsx close), close.escape fails at the sheet closing.",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "2b.cards.review.close.escape"
+		}
+	},
+	{
+		"id": "2b.sheets.ScanReview.close.swipe-phone",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "ScanReview open as a bottom sheet (below 640 px)",
+		"action": "a real touch swipe 300-320 px down from the sheet header (CDP Input.dispatchTouchEvent)",
+		"inputClass": "swipe past 96 px",
+		"expected": "the sheet follows the finger and closes when released past 96 px",
+		"source": "docs/phase5-interface.md Visual design (swipe to close); docs/phase6-validator.md Experiment 1",
+		"touches": [
+			"nothing stored"
+		],
+		"failures": [],
+		"viewports": "phone",
+		"observed": "Closes; focus to the scan button. Nothing stored.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone"
+			]
+		}
+	},
+	{
+		"id": "2b.sheets.ScanReview.open",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "library screen",
+		"action": "open by a scan of single-*.jpg reaching \"Match found\"",
+		"inputClass": "open",
+		"expected": "a bottom sheet below 640 px (content-sized up to 92 % of the height, handle, rounded top), a centred fit-content modal from 640 px; root overflow hidden while open",
+		"source": "docs/phase5-interface.md Visual design and the scroll-lock note; docs/phase6-validator.md category 4 Breakpoints",
+		"touches": [],
+		"failures": [],
+		"viewports": "phone, 1080p",
+		"observed": "Phone bottom sheet; tablet and desktops centred modal. Root overflow hidden; page scroll kept at 600. Focus on open: body (focus is not inside the sheet; the element that had it was replaced).",
+		"notes": "Focus outside an open modal is not specified; listed for the owner.",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.sheets.focus-on-close",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "any sheet open",
+		"action": "close it by X, backdrop, Escape or swipe",
+		"inputClass": "focus return",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [],
+		"failures": [],
+		"viewports": "1080p, 2K, 4K (keyboard); phone and tablet for the touch closes",
+		"observed": "Focus returns to the control that opened it (native dialog behaviour) in every case tried, except when that control was re-rendered meanwhile: after editing (+/−, foil) or deleting the card in the card detail the focus lands on body; after a scan review the focus is on body while the review is open, and returns to the scan button on close.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "No ruling settles where focus goes when a sheet closes."
+		}
+	},
+	{
+		"id": "2b.sheets.back-button",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "Settings open, the app opened from about:blank",
+		"action": "browser Back",
+		"inputClass": "history",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"URL"
+		],
+		"failures": [],
+		"viewports": "phone 440x956, tablet 1032x1376, 1080p, 2K, 4K",
+		"observed": "Back leaves the app (about:blank); history.length is 2, sheets push no entries. Forward loads the app again from scratch (no bfcache restore) with no sheet open.",
+		"notes": "Only Settings was tried; no sheet adds a history entry (url-state uses replaceState), so the same is expected of the others.",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Browser Back with Settings open."
+		}
+	},
+	{
+		"id": "2b.sheets.reload-while-open",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "Settings open",
+		"action": "reload",
+		"inputClass": "reload",
+		"expected": "Reloading with Settings open brings the app back with no sheet open, fetching / and /api/library again.",
+		"source": "docs/phase6-validator.md, Open decisions, entry 21: \"what a reload keeps (the view in the address and the two preferences) and drops (open sheets, the scroll position)\"",
+		"touches": [
+			"URL"
+		],
+		"failures": [],
+		"viewports": "phone 440x956, tablet 1032x1376, 1080p, 2K, 4K",
+		"observed": "The app reloads with no sheet open; GET / and GET /api/library again.",
+		"notes": "Sheet state is not in the URL; only Settings was tried.",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		},
+		"ruling": "accept"
+	},
+	{
+		"id": "2b.sheets.page-behind.wheel-and-keys",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "page scrolled to 600, any sheet open",
+		"action": "mouse wheel over the backdrop; End key",
+		"inputClass": "scroll behind",
+		"expected": "the page behind does not scroll while a sheet is open (root overflow hidden), and the layout does not jump",
+		"source": "docs/phase5-interface.md Frontend (scroll lock note); styles.css :root:has(dialog.sheet[open])",
+		"touches": [
+			"page scroll position"
+		],
+		"failures": [],
+		"viewports": "1080p, 2K, 4K",
+		"observed": "scrollY stays 600 under a 700 px wheel over the backdrop at 1080p/2K/4K, for all six sheets; End does nothing. Control: with no sheet the same wheel scrolls 0 -> 700.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.sheets.page-behind.touch",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "page scrolled to 400, Filters open",
+		"action": "a touch swipe on the backdrop",
+		"inputClass": "touch behind",
+		"expected": "a move on the backdrop is prevented; the page does not move",
+		"source": "docs/phase5-interface.md Frontend (touch guard)",
+		"touches": [
+			"page scroll position"
+		],
+		"failures": [],
+		"viewports": "phone, tablet",
+		"observed": "scrollY stays 400 at the phone (swipe down above the sheet) and the tablet (swipe up beside the modal). Control: a swipe on the grid with no sheet scrolls the page (0 -> 441 at the phone).",
+		"notes": "lock-touch makes the same moves on the backdrop of an open sheet over a scrolled page and asserts every move prevented and the page not moved, and more. Under a break that registers the sheet's touchmove handler as passive (Dialog.tsx), lock-touch fails.",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "2b.library.sheet.lock-touch"
+		}
+	},
+	{
+		"id": "2b.sheets.scroll-inside.touch",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "Filters open (its body scrolls)",
+		"action": "swipe up inside the body, then down inside the scrolled body",
+		"inputClass": "scrolling inside a sheet",
+		"expected": "the body scrolls; a downward move on a scrolled body scrolls it instead of dragging the sheet; the page behind stays",
+		"source": "docs/phase5-interface.md Visual design (\"the sheet follows the finger when the touch starts on anything that cannot scroll up\") and the touch guard",
+		"touches": [
+			"sheet body scroll"
+		],
+		"failures": [],
+		"viewports": "phone, tablet",
+		"observed": "Body scrollTop 0 -> 642 (phone) / 614 (tablet); then back to 363 / 214 without any transform on the sheet; page stays at 400.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet"
+			]
+		}
+	},
+	{
+		"id": "2b.sheets.swipe-short-springs-back",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "Settings or Sort open at the phone",
+		"action": "drag down 60 px slowly (6 moves, 80 ms apart) or 90 px (9 moves)",
+		"inputClass": "drag under 96 px",
+		"expected": "springs back",
+		"source": "docs/phase5-interface.md Visual design (\"anything less springs back\")",
+		"touches": [],
+		"failures": [],
+		"viewports": "phone",
+		"observed": "Stays open, transform cleared.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone"
+			]
+		}
+	},
+	{
+		"id": "2b.sheets.swipe-flick",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "Sort open at the phone",
+		"action": "a quick flick: 60 px in 2 moves (84 ms as the page timed it) and 40 px in 2 moves (78 ms)",
+		"inputClass": "flick",
+		"expected": "a flick over 0.6 px/ms (and past 24 px) closes; slower stays",
+		"source": "docs/phase5-interface.md Visual design; Dialog.tsx CLOSE_VELOCITY",
+		"touches": [],
+		"failures": [],
+		"viewports": "phone",
+		"observed": "60 px / 84 ms (0.71 px/ms): closed. 40 px / 78 ms (0.51 px/ms): stayed. 100 px in 10 moves: closed; 90 px in 9 moves: stayed.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone"
+			]
+		}
+	},
+	{
+		"id": "2b.sheets.swipe-horizontal",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "Filters open",
+		"action": "a horizontal touch move along the header",
+		"inputClass": "sideways",
+		"expected": "On the phone, a level sideways touch move along the filter sheet's header leaves the sheet in place (no transform, still open) and does not move the page behind; on the tablet the gesture does nothing.",
+		"source": "docs/phase6-validator.md, Open decisions, the stated part: docs/phase5-interface.md, Visual design",
+		"touches": [],
+		"failures": [],
+		"viewports": "phone, tablet",
+		"observed": "Stays, no transform.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "differently",
+		"reach": "reachable",
+		"judged": [
+			{
+				"field": "stated",
+				"decision": "differently",
+				"reason": "The documents say which move drags the sheet and what happens to a move on the header; they do not give the rule the map gives. docs/phase5-interface.md, Visual design: \"swipe down to close: the sheet follows the finger when the touch starts on anything that cannot scroll up\", then \"moves on the backdrop, the header and an exhausted body are prevented, a move on a body with room is allowed, and a downward move on a part that cannot scroll drags the sheet\", and for the tablet \"centred `fit-content` modals on wider screens where the gesture is inert\". So a sideways move on the header is stated to be kept from the page, and only a downward move is stated to drag. \"dy > |dx|\" (how far off vertical still counts as downward) is only the condition in app/web/src/components/ui/Dialog.tsx:127, and the map's source is that code. A test may assert that a level sideways move leaves the sheet in place and the page still; it must not pin the dy > |dx| boundary."
+			}
+		],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet"
+			]
+		},
+		"ruling": "stated-part"
+	},
+	{
+		"id": "2b.sheets.click-behind",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "Settings open",
+		"action": "tap or click where the Filters toolbar button is, behind the backdrop",
+		"inputClass": "two sheets at once",
+		"expected": "the page behind a modal sheet cannot be used; a click outside the sheet is a backdrop click",
+		"source": "Dialog.tsx (native modal dialog; backdrop click closes)",
+		"touches": [],
+		"failures": [],
+		"viewports": "phone 440x956, tablet 1032x1376, 1080p, 2K, 4K",
+		"observed": "Settings closes; Filters does not open. No way was found to open two sheets at once (the page is inert behind a modal; Tab never leaves the open sheet except to the browser chrome).",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.keyboard.tab-order.library",
+		"layer": "2b",
+		"area": "keyboard",
+		"state": "library with 4 cards, nothing focused",
+		"action": "Tab repeatedly",
+		"inputClass": "Tab order",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [],
+		"failures": [],
+		"viewports": "1080p, 2K, 4K (identical)",
+		"observed": "Image toggle, Settings, search field, Sort, Filters, each grid tile in order, the floating scan button, then the browser chrome, then round again. The scan button comes after every tile (with 3,004 cards that is 3,004 stops before it: inferred from the DOM order, not tabbed through). Header buttons show the browser focus outline; tiles draw their ring on the card image (group-focus-visible, not measured).",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "No ruling settles the keyboard tab order."
+		}
+	},
+	{
+		"id": "2b.keyboard.tab-order.empty",
+		"layer": "2b",
+		"area": "keyboard",
+		"state": "empty library",
+		"action": "Tab repeatedly",
+		"inputClass": "Tab order",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [],
+		"failures": [],
+		"viewports": "1080p, 2K, 4K",
+		"observed": "Image toggle, Settings, search field, Sort, Filters, \"Scan a card\", \"Import from Moxfield\", browser chrome. Enter on \"Import from Moxfield\" opens Settings; Space on \"Scan a card\" opens the scanner.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "No ruling settles the keyboard tab order."
+		}
+	},
+	{
+		"id": "2b.keyboard.enter-space.openers",
+		"layer": "2b",
+		"area": "keyboard",
+		"state": "library screen",
+		"action": "Enter, and separately Space, on Settings, Sort, Filters, the scan button and a tile",
+		"inputClass": "button activation",
+		"expected": "each control opens its sheet; Escape closes it",
+		"source": "docs/phase5-interface.md (native dialog, Escape from the browser); native button activation",
+		"touches": [],
+		"failures": [],
+		"viewports": "1080p, 2K, 4K",
+		"observed": "Every one opens its sheet by both keys; focus on the sheet's Close; Escape returns the focus to the control.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.keyboard.tab-order.sheets",
+		"layer": "2b",
+		"area": "keyboard",
+		"state": "each sheet open",
+		"action": "Tab repeatedly",
+		"inputClass": "Tab inside a sheet",
+		"expected": "focus stays in the sheet (focus trapping from the native dialog)",
+		"source": "docs/phase5-interface.md Frontend; Dialog.tsx header comment",
+		"touches": [],
+		"failures": [],
+		"viewports": "1080p, 2K, 4K",
+		"observed": "Settings: Close, System, Light, Dark, Moxfield CSV, Full CSV, Use the file's count, Add its copies, Choose CSV file, browser chrome, Close... Sort: Close, six options. Filters: Close, 7 colours, 7 mana values, 6 rarities, 9 types, Any/Foil/Not foil, More than one copy, set checkboxes... Scanner: Close, Not foil, Choose a photo. Card detail: Close, One fewer copy, One more copy, Not foil, Wrong card?, Delete from library. Focus never reaches the page behind.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.keyboard.settings-controls",
+		"layer": "2b",
+		"area": "keyboard",
+		"state": "Settings open",
+		"action": "Enter/Space on the Appearance segments, on the export links, on \"Choose CSV file\", Space on \"Add its copies\"",
+		"inputClass": "keys on each control kind",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"localStorage mtg-theme"
+		],
+		"failures": [],
+		"viewports": "1080p, 2K, 4K",
+		"observed": "Enter on Light applies light; Space on System applies System; Enter on \"Full CSV\" downloads mtg-library-<date>.csv, Space on the link does nothing (native link behaviour); Enter and Space on \"Choose CSV file\" open the file chooser; Space selects \"Add its copies\".",
+		"notes": "Space not activating a link is browser behaviour; whether the export links should answer Space is not stated.",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "No ruling settles keys on Settings' controls."
+		}
+	},
+	{
+		"id": "2b.keyboard.sort-and-filters",
+		"layer": "2b",
+		"area": "keyboard",
+		"state": "Sort / Filters open",
+		"action": "Enter on \"Name\"; Space on the Rare chip; Space on a set checkbox; Enter on \"Show N cards\"",
+		"inputClass": "keys in sheets",
+		"expected": "Sort: one selection selects and closes; Filters: changes apply immediately, the footer button only closes; the view goes to the URL",
+		"source": "docs/phase5-interface.md (sort sheet, filter sheet, URL keys); SortSheet.tsx and FilterSheet.tsx header comments",
+		"touches": [
+			"URL"
+		],
+		"failures": [],
+		"viewports": "1080p, 2K, 4K",
+		"observed": "Enter on Name: sheet closes, URL ?sort=name, focus on \"Sort: Name\". Space on Rare: ?sort=name&rarity=rare; Space on the first set: &set=neo; Enter on the footer closes, focus on \"Filters, 2 active\".",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.keyboard.search-escape",
+		"layer": "2b",
+		"area": "keyboard",
+		"state": "header search field focused, \"titan\" typed (URL ?q=titan)",
+		"action": "Escape",
+		"inputClass": "Escape in the library search",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"URL"
+		],
+		"failures": [],
+		"viewports": "1080p, 2K, 4K",
+		"observed": "The field clears (Chromium type=search), the query leaves the URL, all cards show again.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "No ruling settles Escape in the library's search field (Chromium clears it)."
+		}
+	},
+	{
+		"id": "2b.keyboard.escape-nothing-open",
+		"layer": "2b",
+		"area": "keyboard",
+		"state": "library screen, no sheet",
+		"action": "Escape",
+		"inputClass": "Escape with nothing open",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [],
+		"failures": [],
+		"viewports": "1080p, 2K, 4K",
+		"observed": "Nothing happens.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "No ruling settles Escape with nothing open."
+		}
+	},
+	{
+		"id": "2b.keyboard.card-detail-copies",
+		"layer": "2b",
+		"area": "keyboard",
+		"state": "card detail open",
+		"action": "Enter on \"One more copy\", Space on \"One fewer copy\"",
+		"inputClass": "keys on count buttons",
+		"expected": "Enter on \"One more copy\" and Space on \"One fewer copy\" each send a change of one copy ({\"count_change\": 1}, then {\"count_change\": -1}), never a total; the count shown and stored goes 3, 4, 3.",
+		"source": "docs/phase6-validator.md, Open decisions, entry 12 (plus and minus send the change, not the total); app/shared/api.ts UpdateCardRequest.count_change; docs/phase5-interface.md (card detail: optimistic count)",
+		"touches": [
+			"card row: count, updated_at"
+		],
+		"failures": [
+			"PUT refused (see 2b.toasts.error-update)"
+		],
+		"viewports": "1080p, 2K, 4K",
+		"observed": "PUT /api/cards/:id 200 each; count 3 -> 4 -> 3. Closing afterwards leaves the focus on body (the tile was re-rendered).",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.touch.tap-controls",
+		"layer": "2b",
+		"area": "touch",
+		"state": "library screen and each sheet",
+		"action": "tap the header icons, Sort, Filters, the scan button, tiles, sheet Close buttons, the Settings controls (segments, links, file button, mode)",
+		"inputClass": "tap",
+		"expected": "each control acts on a tap",
+		"source": "docs/phase5-interface.md (phone first)",
+		"touches": [],
+		"failures": [],
+		"viewports": "phone, tablet",
+		"observed": "Every tapped control acted as its click does.",
+		"notes": "Controls inside the Sort, Filters, card detail and scan sheets belong to other agents' areas; here only their open/close controls were tapped.",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet"
+			]
+		}
+	},
+	{
+		"id": "2b.touch.long-press",
+		"layer": "2b",
+		"area": "touch",
+		"state": "library screen, page still",
+		"action": "touch and hold 900 ms on a tile, and on the scan button, then release",
+		"inputClass": "long press",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [],
+		"failures": [],
+		"viewports": "phone, tablet",
+		"observed": "Acts as a tap: the card detail opens; the scanner opens. No context menu in headless Chromium.",
+		"notes": "At the tablet a first try during a running fling did nothing; with the page still it opened the detail.",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "No ruling settles a long press."
+		}
+	},
+	{
+		"id": "2b.vv.change-printing.keyboard-up",
+		"layer": "2b",
+		"area": "on-screen-keyboard",
+		"state": "card detail > Wrong card? (\"Change printing\"), its search field tapped",
+		"action": "the on-screen keyboard comes up (visual viewport reported round(0.586 x height) px from offsetTop 0, resize: 560 px at the phone); then panned (offsetTop 100, scroll); then gone (resize); in a second pass a letter typed with the keyboard up",
+		"inputClass": "keyboard up",
+		"expected": "With the keyboard up, at every viewport, the sheet lies inside the visible area and the search field just tapped is wholly in sight there, keeps the focus and takes a typed letter, still wholly in sight; below 640 px the sheet sits on the bottom of the visible area (bottom 956 - 560 = 396 px at the phone) and is at most 92 % of it (515 px). Panned, the sheet moves with the visible area by the pan; the keyboard gone, it is back where it was.",
+		"source": "docs/phase6-validator.md, Open decisions, entry 19: \"The tablet is one of the viewports, and every viewport is supported\"; /tmp/mtg-cat2/review-judge-web.md, B7 (the card detail's \"Change printing\" field); docs/phase5-interface.md, the on-screen keyboard paragraph (\"the sheet moved up by 372 px, its panel capped at 515 px\"); lib/sheet-fit.ts",
+		"touches": [
+			"dialog inline bottom",
+			"dialog --sheet-max"
+		],
+		"failures": [],
+		"viewports": "phone",
+		"observed": "bottom 396px, --sheet-max 515px, sheet 282-560, field 362-406 inside the visible area.",
+		"notes": "No real on-screen keyboard can be raised in headless Chromium; visualViewport.height/offsetTop were overridden in the page and resize/scroll dispatched, as Phase 5 did.",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.vv.filters-find.keyboard-up",
+		"layer": "2b",
+		"area": "on-screen-keyboard",
+		"state": "Filters open at the phone (ten sets, eleven artists), \"Find a set\" or \"Find an artist\" tapped where it has just come wholly into sight at the bottom of the sheet's scrolling area, or with the sheet scrolled to its end",
+		"action": "visual viewport 560 px (offsetTop 0, resize); then panned (offsetTop 100, scroll); then 956 again (resize); in a second pass a letter typed with the keyboard up",
+		"inputClass": "keyboard up, tall sheet",
+		"expected": "bottom 396 px (the sheet on the bottom of the visible area), the sheet at most 92 % of it (515 px), and the find box just tapped wholly in sight, inside the visible area, the sheet and its scrolling area, wherever it was tapped; it keeps the focus and takes a typed letter, still wholly in sight. Panned, the sheet moves with the visible area by the pan, its own scroll position kept; the keyboard gone, it is back where it was.",
+		"source": "docs/phase5-interface.md, the on-screen keyboard paragraph; lib/sheet-fit.ts; docs/phase6-validator.md, Open decisions, entry 19 (\"every viewport is supported\"), as /tmp/mtg-cat2/review-judge-web.md, B7, applies it to the phone (\"the same field is lost the same way there\")",
+		"touches": [
+			"dialog inline bottom",
+			"dialog --sheet-max"
+		],
+		"failures": [],
+		"viewports": "phone",
+		"observed": "bottom 396px, max 515px, sheet 45-560 (515 high, was 880), field 464-504 visible.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone"
+			]
+		}
+	},
+	{
+		"id": "2b.vv.settings.keyboard-up",
+		"layer": "2b",
+		"area": "on-screen-keyboard",
+		"state": "Settings open at the phone (no text field)",
+		"action": "visual viewport 560 px",
+		"inputClass": "keyboard up, sheet without a field",
+		"expected": "the same fit applies to every bottom sheet",
+		"source": "docs/phase5-interface.md sheet-fit note (\"on every viewport resize/scroll while a bottom sheet is open\")",
+		"touches": [
+			"dialog inline bottom",
+			"dialog --sheet-max"
+		],
+		"failures": [],
+		"viewports": "phone",
+		"observed": "bottom 396px, sheet capped from 623 to 515.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone"
+			]
+		}
+	},
+	{
+		"id": "2b.vv.panned",
+		"layer": "2b",
+		"area": "on-screen-keyboard",
+		"state": "a bottom sheet open, keyboard up",
+		"action": "visual viewport panned (offsetTop 150) and scroll fired",
+		"inputClass": "iOS-style pan",
+		"expected": "the sheet follows the visible area: bottom = 956 - (150 + 560) = 246 px",
+		"source": "lib/sheet-fit.ts; Dialog.tsx",
+		"touches": [
+			"dialog inline bottom",
+			"dialog --sheet-max"
+		],
+		"failures": [],
+		"viewports": "phone",
+		"observed": "bottom 246px for all three sheets; sheet top and the field inside the visible area.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "2b.vv.filters-find.keyboard-up"
+		}
+	},
+	{
+		"id": "2b.vv.reopen-keyboard-up",
+		"layer": "2b",
+		"area": "on-screen-keyboard",
+		"state": "keyboard still up, sheet closed",
+		"action": "close the sheet, then reopen it",
+		"inputClass": "open while the keyboard is up",
+		"expected": "the fit applied again on open, with no new event: below 640 px the bottom sheet on the bottom of the visible area and at most 92 % of it; from 640 px the centred sheet inside the visible band and centred in it",
+		"source": "docs/phase5-interface.md, the sheet-fit passage (\"`Dialog.tsx` applies that as an inline `bottom` and a `--sheet-max` variable on every viewport resize/scroll while a bottom sheet is open\"; \"A centred sheet (640 px and wider, the tablet among them) is placed in the visible band too\"); docs/phase6-validator.md, Open decisions, entry 19 (the centred sheet fitted to the visible band too)",
+		"touches": [
+			"dialog inline bottom",
+			"dialog --sheet-max"
+		],
+		"failures": [],
+		"viewports": "phone",
+		"observed": "No sheet keeps an inline bottom while closed; the reopened sheet takes bottom 246px at once.",
+		"notes": "At every viewport, with the keyboard up at Phase 5's phone ratio (58.6 % of the screen left visible) and the page panned 150 px. Reviews review-A-U12 (6) and review-B-U12 (6): since decision 19 the centred sheet is fitted on open too, and a fit on opening limited to bottom sheets passed every test.",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.vv.keyboard-down",
+		"layer": "2b",
+		"area": "on-screen-keyboard",
+		"state": "sheet fitted to the keyboard",
+		"action": "visual viewport back to 956",
+		"inputClass": "keyboard down",
+		"expected": "the sheet back on the edge",
+		"source": "docs/phase5-interface.md sheet-fit note (\"restoring the height put the sheet back on the edge\")",
+		"touches": [
+			"dialog inline bottom",
+			"dialog --sheet-max"
+		],
+		"failures": [],
+		"viewports": "phone",
+		"observed": "bottom 0px, --sheet-max 880px, original geometry.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "2b.library.viewport.keyboard-up"
+		}
+	},
+	{
+		"id": "2b.vv.modal-not-fitted",
+		"layer": "2b",
+		"area": "on-screen-keyboard",
+		"state": "Filters open as a centred sheet (the tablet with touch, and the desktops; ten sets, eleven artists), \"Find a set\" or \"Find an artist\" tapped where it has just come wholly into sight at the bottom of the sheet's scrolling area, or with the sheet scrolled to its end",
+		"action": "visual viewport reduced to round(0.586 x height) px (offsetTop 0, resize); then panned (offsetTop 100, scroll); then restored (resize); in a second pass a letter typed with the keyboard up",
+		"inputClass": "keyboard on a modal",
+		"expected": "Ruling 19: the centred sheet is placed inside the visible area and the find box just tapped is wholly in sight, inside the visible area, the sheet and its scrolling area, wherever it was tapped; it keeps the focus and takes a typed letter, still wholly in sight. Panned, the sheet moves with the visible area by the pan, its own scroll position kept; restored, it is back where it was.",
+		"source": "docs/phase6-validator.md, Open decisions, entry 19: \"On a tablet the filter sheet's 'Find a set' field ends up under the on-screen keyboard (seen with the keyboard simulated). Decided: fix. The tablet is one of the viewports, and every viewport is supported.\"; /tmp/mtg-cat2/review-judge-web.md, B7",
+		"touches": [
+			"dialog inline bottom",
+			"dialog --sheet-max"
+		],
+		"failures": [],
+		"viewports": "tablet, 1080p, 2K, 4K",
+		"observed": "No inline style at any width from 640 px. At the tablet the \"Find a set\" field (1027-1067) lies below the reduced visible area (806 px): it would be under an iPad keyboard unless the browser pans.",
+		"notes": "For the owner: a touch tablet gets a centred modal, which the keyboard fit does not cover.",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.vv.real-pinch",
+		"layer": "2b",
+		"area": "on-screen-keyboard",
+		"state": "Wrong card? open at the touch viewports",
+		"action": "Input.synthesizePinchGesture scale 2 through the DevTools session",
+		"inputClass": "a real visual-viewport change",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"dialog inline bottom",
+			"dialog --sheet-max"
+		],
+		"failures": [],
+		"viewports": "phone, tablet",
+		"observed": "not reached: the command answered but the visual viewport stayed at scale 1 and full height in headless Chromium.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "No ruling settles a pinch zoom, and the route was not reached."
+		}
+	},
+	{
+		"id": "2b.window.resize.grid-columns",
+		"layer": "2b",
+		"area": "window",
+		"state": "library with 4 cards, no sheet",
+		"action": "resize the window through 380, 399, 400, 639, 640, 1023, 1024, 1279, 1280, 1920 and back to 400",
+		"inputClass": "breakpoints",
+		"expected": "two columns below 400 px, three to 639, four from 640 to 1023, five from 1024 (tablet), six from 1280; no horizontal scroll",
+		"source": "docs/phase6-validator.md Configuration, Viewports (column counts and the two layouts outside the matrix); CardGrid.tsx classes",
+		"touches": [],
+		"failures": [],
+		"viewports": "desktop context resized (mouse)",
+		"observed": "2,2,3,3,4,4,5,5,6,6 and 3 again; no horizontal scroll at any width.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.window.resize.search-field",
+		"layer": "2b",
+		"area": "window",
+		"state": "no sheet",
+		"action": "the same sweep",
+		"inputClass": "breakpoints",
+		"expected": "the search icon below 640 px, the inline field from 640 px",
+		"source": "docs/phase6-validator.md category 4 Breakpoints (\"the search icon or the inline field\")",
+		"touches": [],
+		"failures": [],
+		"viewports": "desktop context resized",
+		"observed": "Icon below 640, inline field from 640, at every step.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.window.resize.with-Settings-open",
+		"layer": "2b",
+		"area": "window",
+		"state": "Settings open",
+		"action": "resize from 1280 down to 380 and up to 1920 and back to 400 while it stays open",
+		"inputClass": "resize with a sheet open",
+		"expected": "a bottom sheet below 640 px and a centred modal from 640 px, switching live; inside the viewport; footer visible; the body scrolls when short",
+		"source": "docs/phase6-validator.md category 4 Breakpoints and Sheets; docs/phase5-interface.md Visual design",
+		"touches": [],
+		"failures": [],
+		"viewports": "desktop context resized",
+		"observed": "Switches at 639/640 both ways; inside the viewport at every width; the keyboard-fit inline bottom is 0px below 640 and cleared from 640.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.window.resize.with-Filters-open",
+		"layer": "2b",
+		"area": "window",
+		"state": "Filters open",
+		"action": "resize from 1280 down to 380 and up to 1920 and back to 400 while it stays open",
+		"inputClass": "resize with a sheet open",
+		"expected": "a bottom sheet below 640 px and a centred modal from 640 px, switching live; inside the viewport; footer visible; the body scrolls when short",
+		"source": "docs/phase6-validator.md category 4 Breakpoints and Sheets; docs/phase5-interface.md Visual design",
+		"touches": [],
+		"failures": [],
+		"viewports": "desktop context resized",
+		"observed": "Switches at 639/640 both ways; inside the viewport at every width; the keyboard-fit inline bottom is 0px below 640 and cleared from 640. Footer visible; body scrolls.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.window.resize.with-Sort-open",
+		"layer": "2b",
+		"area": "window",
+		"state": "Sort open",
+		"action": "resize from 1280 down to 380 and up to 1920 and back to 400 while it stays open",
+		"inputClass": "resize with a sheet open",
+		"expected": "a bottom sheet below 640 px and a centred modal from 640 px, switching live; inside the viewport; footer visible; the body scrolls when short",
+		"source": "docs/phase6-validator.md category 4 Breakpoints and Sheets; docs/phase5-interface.md Visual design",
+		"touches": [],
+		"failures": [],
+		"viewports": "desktop context resized",
+		"observed": "Switches at 639/640 both ways; inside the viewport at every width; the keyboard-fit inline bottom is 0px below 640 and cleared from 640.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.window.resize.with-Scanner-open",
+		"layer": "2b",
+		"area": "window",
+		"state": "Scanner open",
+		"action": "resize from 1280 down to 380 and up to 1920 and back to 400 while it stays open",
+		"inputClass": "resize with a sheet open",
+		"expected": "a bottom sheet below 640 px and a centred modal from 640 px, switching live; inside the viewport; footer visible; the body scrolls when short",
+		"source": "docs/phase6-validator.md category 4 Breakpoints and Sheets; docs/phase5-interface.md Visual design",
+		"touches": [],
+		"failures": [],
+		"viewports": "desktop context resized",
+		"observed": "Switches at 639/640 both ways; inside the viewport at every width; the keyboard-fit inline bottom is 0px below 640 and cleared from 640.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.window.resize.with-CardDetail-open",
+		"layer": "2b",
+		"area": "window",
+		"state": "CardDetail open",
+		"action": "resize from 1280 down to 380 and up to 1920 and back to 400 while it stays open",
+		"inputClass": "resize with a sheet open",
+		"expected": "a bottom sheet below 640 px and a centred modal from 640 px, switching live; inside the viewport; footer visible; the body scrolls when short",
+		"source": "docs/phase6-validator.md category 4 Breakpoints and Sheets; docs/phase5-interface.md Visual design",
+		"touches": [],
+		"failures": [],
+		"viewports": "desktop context resized",
+		"observed": "Switches at 639/640 both ways; inside the viewport at every width; the keyboard-fit inline bottom is 0px below 640 and cleared from 640.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.window.resize.phone-search-open-widened",
+		"layer": "2b",
+		"area": "window",
+		"state": "width 440, the search opened from the icon, \"ti\" typed",
+		"action": "widen to 1024 (as a phone rotating to landscape, 956 px), then narrow to 440",
+		"inputClass": "resize with the phone search open",
+		"expected": "from 640 px the toolbar holds the inline search field, the count, the Sort and the Filters buttons",
+		"source": "docs/phase5-interface.md Visual design (\"a slim toolbar holding the count once, a sort button ..., and a filters button\"); docs/phase6-validator.md category 4 Breakpoints",
+		"touches": [
+			"URL ?q="
+		],
+		"failures": [],
+		"viewports": "desktop context resized",
+		"observed": "POSSIBLE DEFECT. At 1024 the toolbar shows only the search field and \"Cancel\": the count, Sort and Filters are gone until Cancel is pressed (screenshot resize-search-open-1024.png). The query stays in the URL.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "The owner cut the search left open while the width changes: the phone is used upright, and the five viewports are fixed widths."
+		}
+	},
+	{
+		"id": "2b.window.rotate.phone",
+		"layer": "2b",
+		"area": "window",
+		"state": "each of: no sheet, Settings, Filters, Sort, Scanner, card detail open",
+		"action": "rotate 440x956 -> 956x440 and back",
+		"inputClass": "rotation",
+		"expected": "landscape (956 px) gets the centred modal and four columns; the sheet stays inside the viewport with its footer visible and its body scrolling when short",
+		"source": "docs/phase6-validator.md category 4 Breakpoints and Sheets",
+		"touches": [],
+		"failures": [],
+		"viewports": "phone",
+		"observed": "Landscape: 4 columns, inline search; every sheet becomes a 480-wide modal capped at 408 px, inside the viewport; Settings, Filters and the card detail scroll; Filters footer visible. The scanner's pick view (413 px of content, no scroll region) is cut to 408 px. Back to portrait: bottom sheets as before.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "The app is used upright: the owner cut a phone or tablet on its side."
+		}
+	},
+	{
+		"id": "2b.window.rotate.tablet",
+		"layer": "2b",
+		"area": "window",
+		"state": "each of: no sheet, Settings, Filters, Sort, Scanner, card detail open",
+		"action": "rotate 1032x1376 -> 1376x1032 and back",
+		"inputClass": "rotation",
+		"expected": "centred modal throughout; six columns in landscape",
+		"source": "docs/phase6-validator.md category 4 Breakpoints and Sheets",
+		"touches": [],
+		"failures": [],
+		"viewports": "tablet",
+		"observed": "Columns 5 -> 6; modals re-centred, same sizes.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "The app is used upright: the owner cut a phone or tablet on its side."
+		}
+	},
+	{
+		"id": "2b.toasts.import",
+		"layer": "2b",
+		"area": "toasts",
+		"state": "Settings open",
+		"action": "a successful import of three-rows.csv: three rows, two of them printings the index does not know (zzz 999, qqq 1)",
+		"inputClass": "info toast",
+		"expected": "a transient notice \"Imported 1 row from three-rows.csv\" (it counts the rows that went in), drawn on top of the open sheet (the topmost thing at its centre, at its own colour), gone after 4 s",
+		"source": "docs/phase6-validator.md, Open decisions, entry 20 (\"the import notice counts skipped rows as imported ... Decided: fix\") and entry 17 (\"A notice is always on top\"); /tmp/mtg-cat2/review-judge-web.md, B6; lib/toast.ts (ttl 4000 ms)",
+		"touches": [
+			"toast list (in memory)"
+		],
+		"failures": [],
+		"viewports": "phone 440x956, tablet 1032x1376, 1080p, 2K, 4K",
+		"observed": "\"Imported N rows from <file>\", info style (ink background: a light toast in the dark theme), at the bottom centre; gone after ~3.7-4.0 s. At the phone it covers the end of the import result for those 4 s.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.toasts.added",
+		"layer": "2b",
+		"area": "toasts",
+		"state": "scan review, Match found",
+		"action": "Add",
+		"inputClass": "info toast",
+		"expected": "a transient notice; the scanner goes back to picking",
+		"source": "lib/toast.ts; Scanner.tsx added()",
+		"touches": [
+			"card row",
+			"photo file"
+		],
+		"failures": [],
+		"viewports": "phone, 1080p",
+		"observed": "\"Added Inferno Titan, now ×2\" (the scan folded into the imported card, which gained the photo); POST /api/cards 201; the sheet returns to \"Scan\" with focus on body.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "no",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "Right. Entry 17 rules on where a notice is drawn and what a tap does, not on which notices appear or what they say."
+		}
+	},
+	{
+		"id": "2b.toasts.removed",
+		"layer": "2b",
+		"area": "toasts",
+		"state": "card detail, delete confirmed",
+		"action": "Delete",
+		"inputClass": "info toast",
+		"expected": "a transient notice; the sheet closes",
+		"source": "lib/toast.ts; CardDetail.tsx remove()",
+		"touches": [
+			"card row deleted"
+		],
+		"failures": [],
+		"viewports": "phone, 1080p",
+		"observed": "\"Removed Wings of Aesthir\"; DELETE 200; sheet closed; focus on body.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "no",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "No ruling settles the \"Removed ...\" notice or the sheet closing after Delete."
+		}
+	},
+	{
+		"id": "2b.toasts.joined",
+		"layer": "2b",
+		"area": "toasts",
+		"state": "card detail of the non-foil copy, a foil copy owned",
+		"action": "the foil toggle",
+		"inputClass": "info toast on a fold",
+		"expected": "the card folds into the one already held and the detail follows it",
+		"source": "docs/phase5-interface.md (\"The card detail follows the card if a change folds it into another\"); CardDetail.tsx",
+		"touches": [
+			"card rows folded"
+		],
+		"failures": [],
+		"viewports": "phone, 1080p",
+		"observed": "\"Joined the Kor Outfitter you already had: now ×2\", ~3.98 s; the detail now shows the surviving card.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "2b.cards.detail.foil.join"
+		}
+	},
+	{
+		"id": "2b.toasts.error-update.several",
+		"layer": "2b",
+		"area": "toasts",
+		"state": "card detail; PUT answers 500",
+		"action": "\"One more copy\" three times, 250 ms apart",
+		"inputClass": "error toasts, several at once",
+		"expected": "each failure shows the server's message; the optimistic count is put back",
+		"source": "docs/phase5-interface.md section 3 (readable error messages); CardDetail.tsx update()",
+		"touches": [
+			"card row: count (not written)"
+		],
+		"failures": [],
+		"viewports": "phone, 1080p",
+		"observed": "Three red \"Internal server error\" toasts stacked upwards (48 px apart); count back to 1; each gone after ~4 s.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.toasts.error-delete",
+		"layer": "2b",
+		"area": "toasts",
+		"state": "card detail; DELETE fails at the network",
+		"action": "Delete from library > Delete",
+		"inputClass": "error toast",
+		"expected": "\"Network error. Is the server running?\"",
+		"source": "docs/phase5-interface.md section 3",
+		"touches": [
+			"card row (not deleted)"
+		],
+		"failures": [],
+		"viewports": "phone, 1080p",
+		"observed": "Red toast \"Network error. Is the server running?\"; the sheet stays with the confirmation row.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "2b.cards.detail.delete.fail.network"
+		}
+	},
+	{
+		"id": "2b.toasts.error-add",
+		"layer": "2b",
+		"area": "toasts",
+		"state": "scan review; POST /api/cards answers 500",
+		"action": "Add",
+		"inputClass": "error toast",
+		"expected": "the server's message; nothing stored",
+		"source": "docs/phase5-interface.md section 3; ScanReview.tsx add()",
+		"touches": [
+			"card row, photo (not written)"
+		],
+		"failures": [],
+		"viewports": "phone, 1080p",
+		"observed": "Red \"Internal server error\"; the review stays on \"Match found\"; library count unchanged.",
+		"notes": "add.fail.500 makes the same Add fail with the server's own 500 and asserts the server's message in the open scanner and nothing stored (every row compared at its end). The review's Add has no branch on whether the card is owned. Under a break that shows a fixed message in place of the server's (ScanReview.tsx catch), add.fail.500 fails at the notice.",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "2b.cards.review.add.fail.500"
+		}
+	},
+	{
+		"id": "2b.toasts.tap-dismiss",
+		"layer": "2b",
+		"area": "toasts",
+		"state": "a toast shown, no sheet open",
+		"action": "tap or click the toast",
+		"inputClass": "dismiss",
+		"expected": "With no sheet open, a tap or click on a notice dismisses it at once and does nothing else.",
+		"source": "docs/phase6-validator.md, Open decisions, entry 17: 17: \"A notice is always on top, and a tap on it only dismisses it.\"",
+		"touches": [
+			"toast list (in memory)"
+		],
+		"failures": [],
+		"viewports": "phone, 1080p",
+		"observed": "Gone at once (313-353 ms after it appeared in the run).",
+		"notes": "Toasts.tsx dismisses on click; no document says so.",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		},
+		"ruling": "fix"
+	},
+	{
+		"id": "2b.toasts.tap-over-sheet",
+		"layer": "2b",
+		"area": "toasts",
+		"state": "a library of several cards; in each theme in turn: a card's detail opened while the notice of another card's deletion shows; then Settings; then the scanner after a card is added",
+		"action": "a notice shown before the sheet opened and one raised while it is open (a refused change); tap or click the latter at its centre; in Settings, tap or click the import's notice; in the scanner, tap or click the notice of the card added (it lies over \"Choose a photo\" on the phone)",
+		"inputClass": "toast above a sheet",
+		"expected": "Entry 17, in both themes at all five viewports: a notice is drawn on top of the open sheet (the topmost thing at its centre, at its own colour), whether it was shown before the sheet opened or while it is open; a tap or click on it dismisses that notice only, the sheet (the card detail, Settings, the scanner) stays open and unchanged, and nothing under the notice is pressed (no file chooser opens, the backdrop does not close the sheet).",
+		"source": "docs/phase6-validator.md, Open decisions, entry 17: \"A notice already showing is hidden under a sheet opened after it. A tap on a notice that lies over a sheet goes through it ... Decided: fix. A notice is always on top, and a tap on it only dismisses it.\"; /tmp/mtg-cat2/review-judge-web.md, B2",
+		"touches": [
+			"toast list (in memory)"
+		],
+		"failures": [],
+		"viewports": "phone 440x956, tablet 1032x1376, 1080p, 2K, 4K",
+		"observed": "POSSIBLE DEFECT. The toast is drawn above but is not hit-testable while the modal is open. Phone: the tap lands on the sheet content under it (here the result list), the toast stays. Tablet, 1080p, 2K, 4K: the toast sits outside the centred sheet, the click reaches the dialog backdrop and the Settings sheet closes; the toast stays.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "no",
+		"reach": "reachable",
+		"judged": [
+			{
+				"field": "stated",
+				"decision": "no",
+				"reason": "Neither sentence the map cites says what a click on a toast does. docs/phase5-interface.md, Visual design, \"Toasts are a manual popover so they sit in the top layer above open sheets\" (Toasts.tsx:5-8 says the same) is about where the toast is drawn, and it holds in this route. app/web/src/components/ui/Dialog.tsx:174, \"the click closes on backdrop only\", describes the sheet's own click handler (Dialog.tsx:186-188, the target is the dialog element), and it holds too: outside a centred sheet the browser delivers the click to the dialog. That a click on a toast \"is not a click on the backdrop\" is the map's inference from the two. Nothing states that a toast can be clicked at all: the same tap with no sheet open is 2b.toasts.tap-dismiss, which the map and both verifiers mark unspecified. The half that is stated (drawn above the open sheet) is already route 2b.toasts.import."
+			}
+		],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		},
+		"ruling": "fix"
+	},
+	{
+		"id": "2b.toasts.over-scan-button",
+		"layer": "2b",
+		"area": "toasts",
+		"state": "phone, no sheet",
+		"action": "a toast wider than ~270 px is shown (the \"Joined ...\" toast, or a long error)",
+		"inputClass": "toast beside the floating button",
+		"expected": "On the phone (440 px), where a wide notice overlaps the floating scan button, the notice is drawn above the button and a tap on the overlap only dismisses the notice; the scanner does not open.",
+		"source": "docs/phase6-validator.md, Open decisions, entry 17: 17: \"A notice is always on top, and a tap on it only dismisses it.\"",
+		"touches": [
+			"toast list (in memory)"
+		],
+		"failures": [],
+		"viewports": "phone, 1080p",
+		"observed": "At 440 px the toast overlaps the floating scan button (bottom right); elementFromPoint at the button centre is the toast, so a tap there dismisses the toast instead of opening the scanner. No overlap at 1080p.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone"
+			]
+		},
+		"ruling": "fix"
+	},
+	{
+		"id": "2b.toasts.reload",
+		"layer": "2b",
+		"area": "toasts",
+		"state": "toasts shown",
+		"action": "reload",
+		"inputClass": "reload",
+		"expected": "A notice showing when the page is reloaded is not shown after the reload. The reload has to come inside the four seconds a notice lasts, or the test shows nothing.",
+		"source": "docs/phase6-validator.md, Open decisions, entry 21: \"what a reload keeps (the view in the address and the two preferences) and drops (open sheets, the scroll position)\"",
+		"touches": [
+			"toast list (in memory)"
+		],
+		"failures": [],
+		"viewports": "phone, 1080p",
+		"observed": "No toast after the reload (in memory only).",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		},
+		"ruling": "accept"
+	},
+	{
+		"id": "2b.sw.lan-insecure",
+		"layer": "2b",
+		"area": "service-worker",
+		"state": "new context",
+		"action": "open the app over http://<lan-address>:3206",
+		"inputClass": "insecure context",
+		"expected": "no service worker (the LAN address is an insecure context); the app works without it",
+		"source": "docs/phase6-validator.md Configuration (origin); sw-register.ts (\"serviceWorker\" in navigator)",
+		"touches": [
+			"none"
+		],
+		"failures": [],
+		"viewports": "phone 440x956, tablet 1032x1376, 1080p, 2K, 4K",
+		"observed": "isSecureContext false; \"serviceWorker\" not in navigator; no caches API; no registration request. The app loads from the network each time.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.sw.register",
+		"layer": "2b",
+		"area": "service-worker",
+		"state": "new context",
+		"action": "open http://127.0.0.1:3206/ (secure context)",
+		"inputClass": "first load",
+		"expected": "the worker registers after load and precaches the shell; /api and /scans are never cached, on a load through the worker too (a scan photo shown under the worker included)",
+		"source": "docs/phase5-interface.md PWA (three buckets); sw.js; sw-register.ts",
+		"touches": [
+			"service worker registration",
+			"cache mtg-scanner-app-v2"
+		],
+		"failures": [],
+		"viewports": "phone, 1080p (identical)",
+		"observed": "Registered, scope \"/\", script /sw.js; ready while \"activating\"; the page is controlled on the first load (clients.claim). Cache mtg-scanner-app-v2: \"/\" (text/html) and \"/manifest.webmanifest\". Requests: GET /sw.js, then GET / and GET /manifest.webmanifest from the worker.",
+		"notes": "The page is loaded again once the worker is active, with photos preferred, so that /api and /scans are asked for through the worker; the registration is noted from an init script (no call to register before load). Reviews review-A-U12 (3) and review-B-U12 (1).",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.sw.second-load",
+		"layer": "2b",
+		"area": "service-worker",
+		"state": "registered",
+		"action": "reload",
+		"inputClass": "stale-while-revalidate",
+		"expected": "the shell and hashed assets come from the cache and are refreshed in the background",
+		"source": "docs/phase5-interface.md PWA (\"app shell stale-while-revalidate\"); sw.js",
+		"touches": [
+			"cache mtg-scanner-app-v2"
+		],
+		"failures": [],
+		"viewports": "phone, 1080p (identical)",
+		"observed": "GET / 200 from the service worker plus a background GET /; css, js and the icon cached and served by the worker; GET /api/library goes to the network.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.sw.scanner-models",
+		"layer": "2b",
+		"area": "service-worker",
+		"state": "registered",
+		"action": "open the scanner",
+		"inputClass": "model cache",
+		"expected": "the detector model and the wasm are cached (cache-first)",
+		"source": "docs/phase5-interface.md PWA (\"/models/* and wasm cache-first\"); sw.js",
+		"touches": [
+			"cache mtg-scanner-models-v2",
+			"cache mtg-scanner-app-v2"
+		],
+		"failures": [],
+		"viewports": "phone, 1080p (identical)",
+		"observed": "mtg-scanner-models-v2: /assets/ort-wasm-simd-threaded-*.wasm and /models/card-detector.onnx; the ort .mjs loader goes to the app cache.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.sw.reload-offline",
+		"layer": "2b",
+		"area": "service-worker",
+		"state": "registered and cached; server stopped",
+		"action": "reload (with ?q=ti) and open a new tab of the same context",
+		"inputClass": "server down, cached shell",
+		"expected": "the cached shell opens; the library request fails with \"Network error. Is the server running?\" on the server-unreachable screen",
+		"source": "docs/phase5-interface.md PWA and section 3; docs/phase6-validator.md category 4 (\"server unreachable\")",
+		"touches": [
+			"reads the caches"
+		],
+		"failures": [],
+		"viewports": "phone, 1080p (identical)",
+		"observed": "POSSIBLE DEFECT (same as 2b.first-load.library-fails.*). The shell and assets come from the worker; GET /api/library fails; the screen is a spinner with \"No cards yet\" forever and an uncaught \"Network error. Is the server running?\". The new tab is the same.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "The owner cut a failed first load of the library as not real use: with the server unreachable the page shows its spinner and never the server-unreachable screen."
+		}
+	},
+	{
+		"id": "2b.sw.export-offline",
+		"layer": "2b",
+		"area": "service-worker",
+		"state": "cached shell, server stopped, Settings open",
+		"action": "\"Full CSV\"",
+		"inputClass": "export with the server down",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"none"
+		],
+		"failures": [],
+		"viewports": "phone, 1080p (identical)",
+		"observed": "A download starts and fails (\"canceled\"); the sheet shows nothing.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "An export with the server stopped."
+		}
+	},
+	{
+		"id": "2b.sw.reload-server-back",
+		"layer": "2b",
+		"area": "service-worker",
+		"state": "offline screen; server started again",
+		"action": "reload",
+		"inputClass": "server back",
+		"expected": "the app works again",
+		"source": "docs/phase5-interface.md PWA",
+		"touches": [
+			"cache mtg-scanner-app-v2"
+		],
+		"failures": [],
+		"viewports": "phone, 1080p (identical)",
+		"observed": "The cached shell plus a background refresh; GET /api/library 200; the grid shows the 4 cards.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [
+			{
+				"field": "stated",
+				"decision": "yes",
+				"reason": "A reload with the server back is an ordinary load under the worker, and the documents say what serves each part of it. docs/phase5-interface.md, PWA: \"`manifest.webmanifest` + `sw.js` with three buckets (app shell stale-while-revalidate, `/models/*` and wasm cache-first, `/api` and `/scans` network-only)\"; app/web/public/sw.js:5-7: \"app - the SPA shell + hashed assets: stale-while-revalidate\" and \"never - /api/* and /scans/* always go to the network\". So the shell comes from the cache and is refreshed, and the library request goes to the server, which now answers: that is what \"the app works again\" means here, and it is what was observed. Both verifiers accept the same sentence for the same reload in 2b.sw.second-load. Nothing was written to the cache while the server was down (sw.js:67-72 stores only an answer that is ok), so the earlier state adds nothing a statement would have to cover. A test should assert those three things (shell from the worker, GET /api/library from the network, the grid showing it), not the words \"works again\"."
+			}
+		],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.sw.tab-opens.manifest",
+		"layer": "2b",
+		"area": "service-worker",
+		"state": "registered, cached shell is the HTML",
+		"action": "open /manifest.webmanifest in a new tab of the same context, then load the app again (twice)",
+		"inputClass": "navigation to the manifest",
+		"expected": "the cached app shell stays the SPA shell (\"Navigations all resolve to the SPA shell\"); the app opens normally afterwards",
+		"source": "sw.js (fetch handler comment); docs/phase5-interface.md PWA (\"app shell stale-while-revalidate\"); docs/phase6-validator.md open decision 10 (suspected; left for layer 2b)",
+		"touches": [
+			"cache mtg-scanner-app-v2 entry \"/\""
+		],
+		"failures": [
+			"server unreachable after the replacement (see 2b.sw.manifest-then-offline)"
+		],
+		"viewports": "phone, 1080p (identical)",
+		"observed": "POSSIBLE DEFECT, CONFIRMED. The tab shows the app (the cached shell), not the manifest. The worker's background fetch then stores the manifest under \"/\": the cache entry \"/\" becomes application/manifest+json. The next app load shows the raw JSON instead of the app; the load after that is the app again (the stale entry is refreshed).",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [
+			{
+				"field": "reach",
+				"decision": "never",
+				"reason": "Nothing in the app opens /manifest.webmanifest as a page. The page names it only in <link rel=\"manifest\"> (app/web/index.html:23), which the browser fetches as a file. The app's only links are the two export links to /api/export (SettingsSheet.tsx:74,78), which the worker leaves alone (sw.js:40), and the path in the address bar never changes (url-state.ts:9-11). In my run under the worker a session of ordinary use made one page request, for \"/\". A browser shows this file as a page only from its source view or developer tools, or from the address typed in full by hand, and the worker exists only at localhost on the server's own machine or behind https (sw-register.ts:3; at the LAN address there is no worker). That is a hand-made request the web client never sends."
+			}
+		],
+		"test": {
+			"plan": "left",
+			"why": "Stated, but no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2b.sw.tab-opens.sw",
+		"layer": "2b",
+		"area": "service-worker",
+		"state": "registered, cached shell is the HTML",
+		"action": "open /sw.js in a new tab of the same context, then load the app again (twice)",
+		"inputClass": "navigation to the worker script",
+		"expected": "the cached app shell stays the SPA shell (\"Navigations all resolve to the SPA shell\"); the app opens normally afterwards",
+		"source": "sw.js (fetch handler comment); docs/phase5-interface.md PWA (\"app shell stale-while-revalidate\"); docs/phase6-validator.md open decision 10 (suspected; left for layer 2b)",
+		"touches": [
+			"cache mtg-scanner-app-v2 entry \"/\""
+		],
+		"failures": [
+			"server unreachable after the replacement (see 2b.sw.manifest-then-offline)"
+		],
+		"viewports": "phone, 1080p (identical)",
+		"observed": "POSSIBLE DEFECT, CONFIRMED. The tab shows the app (the cached shell), not the worker script. The worker's background fetch then stores the worker script under \"/\": the cache entry \"/\" becomes text/javascript. The next app load shows the raw JavaScript instead of the app; the load after that is the app again (the stale entry is refreshed).",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [
+			{
+				"field": "reach",
+				"decision": "never",
+				"reason": "Nothing opens /sw.js as a page: it is loaded only by navigator.serviceWorker.register('/sw.js') (app/web/src/lib/sw-register.ts:5), a script request. No link, control or address the app shows leads to it; only its address typed in full, or the browser's developer tools, on an origin where the worker runs (localhost or https, never the LAN address). The reasoning is that of 2b.sw.tab-opens.manifest."
+			}
+		],
+		"test": {
+			"plan": "left",
+			"why": "Stated, but no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2b.sw.tab-opens.asset",
+		"layer": "2b",
+		"area": "service-worker",
+		"state": "registered, cached shell is the HTML",
+		"action": "open /assets/index-Ddv70_mu.js in a new tab of the same context, then load the app again (twice)",
+		"inputClass": "navigation to a hashed asset",
+		"expected": "the cached app shell stays the SPA shell (\"Navigations all resolve to the SPA shell\"); the app opens normally afterwards",
+		"source": "sw.js (fetch handler comment); docs/phase5-interface.md PWA (\"app shell stale-while-revalidate\"); docs/phase6-validator.md open decision 10 (suspected; left for layer 2b)",
+		"touches": [
+			"cache mtg-scanner-app-v2 entry \"/\""
+		],
+		"failures": [
+			"server unreachable after the replacement (see 2b.sw.manifest-then-offline)"
+		],
+		"viewports": "phone, 1080p (identical)",
+		"observed": "POSSIBLE DEFECT, CONFIRMED. The tab shows the app (the cached shell), not a hashed asset. The worker's background fetch then stores a hashed asset under \"/\": the cache entry \"/\" becomes text/javascript. The next app load shows the raw JavaScript instead of the app; the load after that is the app again (the stale entry is refreshed).",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [
+			{
+				"field": "reach",
+				"decision": "never",
+				"reason": "Nothing opens a built asset as a page: /assets/index-*.js and .css are loaded by the <script> and <link rel=\"stylesheet\"> of the built app/dist/index.html, the onnxruntime loader and wasm by app/web/src/lib/yolo.ts:54-55. The file name carries a build hash, so it cannot be guessed: it has to be copied out of the page source or the developer tools and typed. A hand-made request on a localhost or https origin. The reasoning is that of 2b.sw.tab-opens.manifest."
+			}
+		],
+		"test": {
+			"plan": "left",
+			"why": "Stated, but no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2b.sw.tab-opens.icon",
+		"layer": "2b",
+		"area": "service-worker",
+		"state": "registered, cached shell is the HTML",
+		"action": "open /icons/icon-192.png in a new tab of the same context, then load the app again (twice)",
+		"inputClass": "navigation to an icon",
+		"expected": "the cached app shell stays the SPA shell (\"Navigations all resolve to the SPA shell\"); the app opens normally afterwards",
+		"source": "sw.js (fetch handler comment); docs/phase5-interface.md PWA (\"app shell stale-while-revalidate\"); docs/phase6-validator.md open decision 10 (suspected; left for layer 2b)",
+		"touches": [
+			"cache mtg-scanner-app-v2 entry \"/\""
+		],
+		"failures": [
+			"server unreachable after the replacement (see 2b.sw.manifest-then-offline)"
+		],
+		"viewports": "phone, 1080p (identical)",
+		"observed": "POSSIBLE DEFECT, CONFIRMED. The tab shows the app (the cached shell), not an icon. The worker's background fetch then stores an icon under \"/\": the cache entry \"/\" becomes image/png. The next app load shows the raw PNG instead of the app; the load after that is the app again (the stale entry is refreshed).",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [
+			{
+				"field": "reach",
+				"decision": "never",
+				"reason": "Nothing opens /icons/icon-192.png as a page: it is the tab icon and the home-screen icon (app/web/index.html:24-25, manifest.webmanifest:11-30), fetched by the browser as a file. No picture in the app uses it, so a browser's \"open image in new tab\" cannot reach it: the app's pictures are /scans/ photos, which the worker leaves alone (sw.js:40), card art from another site, and previews held in memory. Only the address typed in full gets there. The reasoning is that of 2b.sw.tab-opens.manifest."
+			}
+		],
+		"test": {
+			"plan": "left",
+			"why": "Stated, but no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2b.sw.tab-opens.model",
+		"layer": "2b",
+		"area": "service-worker",
+		"state": "registered, model cached",
+		"action": "open /models/card-detector.onnx in a new tab",
+		"inputClass": "navigation to a model file",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"cache mtg-scanner-models-v2"
+		],
+		"failures": [],
+		"viewports": "phone, 1080p (identical)",
+		"observed": "A download; the model cache gains a \"/\" entry holding the ONNX (application/octet-stream). The app shell is untouched.",
+		"notes": "Same cause as the shell replacement (navigations keyed as \"/\"); harmless to the shell but a stray entry.",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "never",
+		"judged": [
+			{
+				"field": "reach",
+				"decision": "never",
+				"reason": "Nothing opens /models/card-detector.onnx as a page: the detector fetches it as a file (app/web/src/lib/yolo.ts:22,55). No link or control leads to it; only its address typed in full on an origin where the worker runs. A hand-made request. The reasoning is that of 2b.sw.tab-opens.manifest."
+			}
+		],
+		"test": {
+			"plan": "left",
+			"why": "Nothing states it and no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2b.sw.tab-opens.unknown-path",
+		"layer": "2b",
+		"area": "service-worker",
+		"state": "registered",
+		"action": "open /unknown/path and /unknown.txt in a new tab",
+		"inputClass": "unknown path",
+		"expected": "On the localhost origin, with the service worker active and the shell in its cache, opening /unknown/path or /unknown.txt in a new tab shows the app.",
+		"source": "docs/phase6-validator.md, Open decisions, the stated part: app/web/public/sw.js:56; app.ts:306-307",
+		"touches": [
+			"cache mtg-scanner-app-v2"
+		],
+		"failures": [],
+		"viewports": "phone, 1080p (identical)",
+		"observed": "Both show the app; the cache \"/\" entry stays the HTML. /unknown.txt is a 404 from the server but the worker answers the navigation with the shell.",
+		"notes": "app.ts says a path that looks like a file must be a 404, not HTML; under the worker a navigation to one shows the app. Unclear whether that rule covers navigations.",
+		"repeats": "yes",
+		"stated": "differently",
+		"reach": "reachable",
+		"judged": [
+			{
+				"field": "reach",
+				"decision": "reachable",
+				"reason": "Unlike the app's own files, a path the app does not have needs no exact address: a slip gives one. A person opens the app on the server's machine by its address (README: \"serves app + API on http://localhost:3000\"), and the app keeps its view in that address (README: \"The whole view lives in the URL\"). A mistyped or hand-edited address (the ? dropped, as in /q=titan), or one the browser remembers from something else that ran on the same host and port, lands on a path that does not exist, and the path then stays (url-state.ts:9-11 keeps the pathname). The worker answers it at sw.js:57. Unusual but real: it is a person's slip, the kind the verify brief counts as rare (a mistake when starting the server), not a request made up to probe the app. Nothing in the app links to such a path. The half that looks like a file (/unknown.txt) needs a slip that ends in a dot and letters and is the less likely of the two. The cached shell is not at risk here: in my run both paths showed the app and the \"/\" entry stayed text/html."
+			}
+		],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		},
+		"ruling": "stated-part"
+	},
+	{
+		"id": "2b.sw.tab-opens.api-and-scans",
+		"layer": "2b",
+		"area": "service-worker",
+		"state": "registered",
+		"action": "open /api/health and /scans/nope.jpg in a new tab",
+		"inputClass": "network-only paths",
+		"expected": "/api and /scans always go to the network",
+		"source": "docs/phase5-interface.md PWA; sw.js route()",
+		"touches": [
+			"none"
+		],
+		"failures": [],
+		"viewports": "phone, 1080p (identical)",
+		"observed": "/api/health: JSON from the network; /scans/nope.jpg: 404 JSON from the network; cache untouched.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.sw.manifest-then-offline",
+		"layer": "2b",
+		"area": "service-worker",
+		"state": "manifest opened in a tab (cache \"/\" now the manifest)",
+		"action": "stop the server, load the app twice; start it, load twice",
+		"inputClass": "replacement while offline",
+		"expected": "the installed app opens to its shell offline",
+		"source": "docs/phase5-interface.md PWA; docs/phase6-validator.md Validation (\"app shell cached\")",
+		"touches": [
+			"cache mtg-scanner-app-v2 entry \"/\""
+		],
+		"failures": [],
+		"viewports": "phone, 1080p (identical)",
+		"observed": "POSSIBLE DEFECT. Offline, every load shows the manifest JSON. With the server back, the first load still shows the JSON, the second the app.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [
+			{
+				"field": "reach",
+				"decision": "never",
+				"reason": "The state can only be made by first opening /manifest.webmanifest as a page, which no person using the app does (see 2b.sw.tab-opens.manifest). Stopping the server afterwards is ordinary, but it does not make this state: with the cached shell intact, the stopped server is route 2b.sw.reload-offline."
+			}
+		],
+		"test": {
+			"plan": "left",
+			"why": "Stated, but no person using the app can meet it."
+		}
+	},
+	{
+		"id": "2b.history.view-changes",
+		"layer": "2b",
+		"area": "history",
+		"state": "opened from about:blank",
+		"action": "type a search, pick a sort, tick a filter",
+		"inputClass": "view changes",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"URL"
+		],
+		"failures": [],
+		"viewports": "1080p",
+		"observed": "URL /?q=titan&sort=name&rarity=mythic; history.length stays 2 (replaceState).",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "No ruling settles that view changes replace the history entry instead of adding one."
+		}
+	},
+	{
+		"id": "2b.history.reload-keeps-view",
+		"layer": "2b",
+		"area": "history",
+		"state": "URL /?q=titan&sort=name&rarity=mythic",
+		"action": "reload",
+		"inputClass": "reload",
+		"expected": "the whole view lives in the URL, so it survives reloads",
+		"source": "README \"Using the app\" (Find); url-state.ts",
+		"touches": [
+			"URL"
+		],
+		"failures": [],
+		"viewports": "1080p",
+		"observed": "Same URL; field \"titan\", \"Sort: Name\", \"Filters, 1 active\", grid Inferno Titan only.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "2b.library.url.reload-keeps-view"
+		}
+	},
+	{
+		"id": "2b.history.back-forward",
+		"layer": "2b",
+		"area": "history",
+		"state": "view in the URL",
+		"action": "Back, then Forward",
+		"inputClass": "history",
+		"expected": "unspecified",
+		"source": "none",
+		"touches": [
+			"URL"
+		],
+		"failures": [],
+		"viewports": "1080p (and all five with Settings open, see 2b.sheets.back-button)",
+		"observed": "Back goes to about:blank (the page before the app); Forward reloads the app with the view restored from the URL.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "left",
+			"why": "No ruling settles Back and Forward with no sheet open."
+		}
+	},
+	{
+		"id": "2b.history.reload-phone-query",
+		"layer": "2b",
+		"area": "history",
+		"state": "phone, URL /?q=titan",
+		"action": "reload; then the search icon; then Cancel",
+		"inputClass": "query hidden behind the icon",
+		"expected": "The view survives the reload: the search stays in the address and applies, behind the Search button, which opens on the field holding it; Cancel then clears the search.",
+		"source": "README \"Using the app\" (Find: \"The whole view lives in the URL, so it survives reloads\"); docs/phase6-validator.md, Open decisions, entry 21 (\"the phone's Cancel clearing the search\")",
+		"touches": [
+			"URL"
+		],
+		"failures": [],
+		"viewports": "phone",
+		"observed": "The query applies (toolbar \"1 of 4\") with the field closed behind the icon; the icon opens the field holding \"titan\"; Cancel clears it and the URL.",
+		"notes": "",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone"
+			]
+		}
+	},
+	{
+		"id": "2b.scanner.closed-while-processing",
+		"layer": "2b",
+		"area": "sheets",
+		"state": "scanner open, a photo chosen, \"Working on it\"",
+		"action": "Escape while it says \"Finding cards\" (the detector model held back), reopen at once, then the model let through and another photo chosen; and Escape while it says \"Identifying\" (the identify answer held), reopen at once, then the answer let through",
+		"inputClass": "sheet closed during processing",
+		"expected": "Escape while the scanner is working on a photo abandons that photo: opening the scanner again, also after the identification would have finished, shows the pick step (\"Scan\", Choose a photo) and no review of that photo; nothing is stored.",
+		"source": "docs/phase6-validator.md, Open decisions, entry 13: 13: \"Closing abandons the photo.\"",
+		"touches": [
+			"nothing stored"
+		],
+		"failures": [],
+		"viewports": "phone, 1080p",
+		"observed": "POST /api/identify still runs; reopening shows \"Match found\" for the photo the user had closed on. Nothing stored.",
+		"notes": "Nothing is stored, as documented; whether the review should come back after closing is not stated.",
+		"repeats": "yes",
+		"stated": "unspecified",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"1080p",
+				"2k",
+				"4k"
+			]
+		},
+		"ruling": "fix"
+	},
+	{
+		"id": "2b.vv.find-the-card.keyboard-up",
+		"layer": "2b",
+		"area": "on-screen-keyboard",
+		"state": "scan review of single-zen-21.jpg > Wrong card > Search instead (\"Find the card\"), its search field tapped",
+		"action": "the on-screen keyboard comes up (visual viewport reported round(0.586 x height) px from offsetTop 0, resize); then panned (offsetTop 100, scroll); then gone (resize); in a second pass a letter typed with the keyboard up",
+		"inputClass": "keyboard up, card search in the scanner",
+		"expected": "With the keyboard up, at every viewport, the sheet lies inside the visible area and the search field just tapped is wholly in sight there, keeps the focus and takes a typed letter, still wholly in sight; below 640 px the sheet sits on the bottom of the visible area and is at most 92 % of it. Panned, the sheet moves with the visible area by the pan; the keyboard gone, it is back where it was.",
+		"source": "docs/phase6-validator.md, Open decisions, entry 19: \"The tablet is one of the viewports, and every viewport is supported\"; /tmp/mtg-cat2/review-judge-web.md, B7 (the scan review's \"Find the card\" field); docs/phase5-interface.md, the on-screen keyboard paragraph; lib/sheet-fit.ts",
+		"touches": [
+			"dialog inline top, bottom",
+			"dialog --sheet-max, --sheet-visible"
+		],
+		"failures": [],
+		"viewports": "phone, tablet, 1080p, 2K, 4K",
+		"observed": "Added by the writer of chunk U12 for B7. Seen on the tree: the field wholly in sight at every viewport with the keyboard up and after a letter; the sheet follows a 100 px pan and returns when the keyboard goes.",
+		"notes": "B7 names this field; no route on the maps stated it. The verdicts below are the writer's, from its own runs; no verify group has seen the route.",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.vv.pinch.centred-sheet",
+		"layer": "2b",
+		"area": "on-screen-keyboard",
+		"state": "Filters open as a centred sheet (640 px and wider), \"Find a set\" just come into sight at the bottom of the sheet's scrolling area and tapped",
+		"action": "Input.synthesizePinchGesture (source mouse) to twice the size, aimed at the page's (100, 150) on the tablet and 100 px right of the sheet's title, 10 px below its top, elsewhere; a wheel pan (Input.synthesizeScrollGesture, source mouse) of 150 px down and back; a pinch of 0.5",
+		"inputClass": "pinch-zoom with a text field focused",
+		"expected": "A pinch on a screen wider than the phone behaves as in the committed code: at every stage the sheet's box, the scroll position of its scrolling area and the field's box are as before the pinch, no fit is set on the sheet while zoomed (no inline top, no --sheet-visible), and the view stays where the gestures put it (zoomed, the visual viewport starts at half the aim's coordinates; the pan moves it by 150 px and back; zoomed out, scale 1 at 0, 0).",
+		"source": "/tmp/mtg-cat2/fix-web-2.md to fix-web-4.md, B7 step 10, the owner's precision on entry 19 (\"a pinch on a screen wider than the phone behaves as in the committed code\"), with /tmp/mtg-cat2/fix-web-4-corrections.md (offsets within 1 px); lib/sheet-fit.ts (modalFit, keyboardRose: \"A pinch-zoom also shrinks the visible area, and is left alone\")",
+		"touches": [
+			"dialog inline top, bottom",
+			"dialog --sheet-visible",
+			"the sheet body's scrollTop"
+		],
+		"failures": [],
+		"viewports": "tablet, 1080p, 2K, 4K",
+		"observed": "Added by the writer of chunk U12 for B7 step 10. Seen on the tree: nothing moves; the view at half the aim, panned by 150 and back, zoomed out to 0, 0.",
+		"notes": "B7 step 10 also names the tablet on its side, which the owner has cut (2b.window.rotate.* are left). 2b.vv.real-pinch, left, is the phone and the tablet with the card search and the touch kind of pinch, which does nothing in headless Chromium. The verdicts below are the writer's.",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
+		"id": "2b.window.resize.filters-chip-focused",
+		"layer": "2b",
+		"area": "window",
+		"state": "Filters open, the \"White\" chip pressed twice (it keeps the focus; no filter set), the sheet's body scrolled to its end",
+		"action": "resize the window to 1600 x 900 and back",
+		"inputClass": "resize with a chip focused",
+		"expected": "Nothing inside the sheet scrolls by itself when the window is resized while the focus is on something that is not a text field: the body's scroll position is the same after the resize and back, and the chip keeps the focus.",
+		"source": "/tmp/mtg-cat2/review-judge-web.md, Entry 19, \"What must not change\", item 3, and B7 step 9; docs/phase6-validator.md, Open decisions, entry 19; Dialog.tsx comment (\"a chip or a checkbox keeps the focus after a press, and the sheet must not jump to it when the window is resized\")",
+		"touches": [
+			"the sheet body's scrollTop"
+		],
+		"failures": [],
+		"viewports": "1080p, 2K, 4K",
+		"observed": "Added by the writer of chunk U12 for B7 step 9. Seen on the tree: the scroll position kept.",
+		"notes": "B7 step 9 also turns the phone and the tablet, which the owner has cut (2b.window.rotate.* are left); a window is resized only at the three viewports with a mouse. The verdicts below are the writer's.",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	}
+]

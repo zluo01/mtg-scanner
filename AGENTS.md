@@ -23,13 +23,23 @@ decision and experiment and are kept current.
 
 - `app/` is one pnpm workspace: `web/` (SolidJS, Vite, Tailwind), `server/`
   (Hono on Node 24, TypeScript run natively, no build step), `shared/`
-  (API types). One `node_modules`, one lockfile, one `tsconfig.json`, one
+  (API types, and the set + number and name rules both searches use). One
+  `node_modules`, one lockfile, one `tsconfig.json`, one
   Biome config. Use pnpm, never npm.
 - `training/` is Python, run from the `learning` conda environment with
   `python -s` (a user-level numpy would otherwise shadow the one faiss was
   built against).
 - All workflows are Makefile targets at the root: `make check`, `make dev`,
-  `make start`, `make parity`, `make docker-build`.
+  `make start`, `make parity`, `make docker-build`, `make integ` (the
+  integration tests of Phase 6: the real server on
+  scratch data linked to `DATA_DIR`'s index and models, and the interface in
+  the installed Chromium; needs `DATA_DIR`, Chromium, the `learning`
+  environment and the Scryfall images under `training/_data`, is not part
+  of `make check`; manual: `app/integ/README.md`), `make perf` (the
+  performance check of Phase 6, against a saved baseline; not part of
+  `make check`; manual: `app/integ/perf/README.md`), and `make ui` (the
+  screenshot check of Phase 6, against references kept on this machine;
+  not part of `make check`; manual: `app/integ/ui/README.md`).
 
 ## Rules that are not negotiable
 
@@ -67,8 +77,8 @@ decision and experiment and are kept current.
 ## Conventions
 
 - Tabs, single quotes, 110-column lines; Biome enforces them.
-- Tests use `node --test`; server tests run on in-memory SQLite and need
-  no data directory.
+- Unit tests use `node --test`; server unit tests run on in-memory SQLite
+  and need no data directory.
 - Copy in the interface is sentence case, plain verbs, and says what
   happens ("Add", "Discard"), never "Submit".
 - The reference to a card is always its Scryfall id; set code and

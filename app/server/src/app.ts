@@ -58,7 +58,7 @@ const MAX_SCAN_BYTES = 12 * 1024 * 1024;
 const MAX_JSON_BYTES = 64 * 1024;
 /** A Moxfield export is ~120 bytes per row; this allows ~70K rows. */
 const MAX_CSV_BYTES = 8 * 1024 * 1024;
-const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'application/octet-stream']);
+const IMAGE_TYPES = new Set(['image/jpeg', 'image/png']);
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
 	typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -88,7 +88,11 @@ function optionalNullableString(
 /** Validate a `PUT /api/cards/:id` body into a typed partial update. */
 export function parseUpdateRequest(body: Record<string, unknown>): UpdateCardRequest {
 	const out: Record<string, unknown> = {};
-	optionalNullableString(body, 'scryfall_id', out);
+	if ('scryfall_id' in body) {
+		const id = body.scryfall_id;
+		if (typeof id !== 'string' || id === '') throw badRequest('scryfall_id must be a non-empty string');
+		out.scryfall_id = id;
+	}
 	optionalNullableString(body, 'set_code', out);
 	optionalNullableString(body, 'collector_number', out);
 	if ('name' in body) {
@@ -100,18 +104,12 @@ export function parseUpdateRequest(body: Record<string, unknown>): UpdateCardReq
 		if (typeof body.foil !== 'boolean') throw badRequest('foil must be a boolean');
 		out.foil = body.foil;
 	}
-	if ('count' in body) {
-		const count = body.count;
-		if (typeof count !== 'number' || !Number.isInteger(count) || count < 1 || count > 9999) {
-			throw badRequest('count must be an integer between 1 and 9999');
-		}
-		out.count = count;
+	if ('count_change' in body) {
+		const change = body.count_change;
+		if (change !== 1 && change !== -1) throw badRequest('count_change must be 1 or -1');
+		out.count_change = change;
 	}
 	return out as UpdateCardRequest;
-}
-
-function parseBool(value: string | undefined): boolean {
-	return value === '1' || value === 'true';
 }
 
 /** The raw image body of a scan request (JPEG or PNG, non-empty). */
@@ -193,8 +191,13 @@ export function createApp(deps: AppDeps): Hono {
 	// Step two: the user has confirmed the printing and foil; store the card with its photo.
 	app.post('/api/cards', bodyLimit({ maxSize: MAX_SCAN_BYTES }), async (c) => {
 		const cardId = assertCardId(c.req.query('card_id'));
-		const scryfallId = c.req.query('scryfall_id') || null;
-		const foil = parseBool(c.req.query('foil'));
+		const scryfallId = c.req.query('scryfall_id');
+		if (!scryfallId) throw badRequest('scryfall_id is required');
+		const foilParam = c.req.query('foil');
+		if (foilParam !== undefined && foilParam !== '0' && foilParam !== '1') {
+			throw badRequest('foil must be "0" or "1"');
+		}
+		const foil = foilParam === '1';
 		const image = await readImage(c);
 		const body: AddCardResponse = await addScannedCard(
 			{ library, catalog },
@@ -213,6 +216,9 @@ export function createApp(deps: AppDeps): Hono {
 	app.put('/api/cards/:id', bodyLimit({ maxSize: MAX_JSON_BYTES }), async (c) => {
 		const id = assertCardId(c.req.param('id'));
 		const patch = parseUpdateRequest(await readJson(c));
+		if (patch.scryfall_id && !catalog.get(patch.scryfall_id)) {
+			throw badRequest(`Unknown printing ${patch.scryfall_id}`);
+		}
 		const body: CardResponse = { card: enrich(await library.change(id, patch)) };
 		return c.json(body);
 	});
@@ -294,7 +300,7 @@ export function createApp(deps: AppDeps): Hono {
 		// forever; everything else (index.html, sw.js, manifest) revalidates.
 		app.use(
 			'/*',
-			cacheControl((p) => (p.startsWith('/assets/') || p.endsWith('.wasm') ? IMMUTABLE : NO_CACHE)),
+			cacheControl((p) => (p.startsWith('/assets/') ? IMMUTABLE : NO_CACHE)),
 			serveStatic({ root: webDist }),
 		);
 		// Single-page app: every other GET renders the shell, except paths that

@@ -47,8 +47,10 @@ run both themes for anything with colour.
 - Behaviour that a screenshot cannot show: dispatch synthetic events from
   `--eval` (cancellable `TouchEvent`s for gestures, `Event('resize')` on
   `visualViewport` for the keyboard) and log what the code decided.
-  Headless Chromium does not answer CDP gesture synthesis, so real swipes
-  and wheel input cannot be exercised; say so when that is the gap.
+  A real swipe or wheel is not made this way: the integration harness
+  sends one through the DevTools session (Phase 6, Experiment 1;
+  `app/integ/README.md`), so write or run an integration test when a real
+  gesture is the question.
 - A stray headless browser from a hung run holds nothing important; find
   it by its `--headless=new` argument and kill it.
 

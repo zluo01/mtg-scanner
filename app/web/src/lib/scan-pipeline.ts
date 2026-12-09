@@ -1,10 +1,10 @@
 /**
- * Camera frame or uploaded photo -> detected, rectified, JPEG-encoded cards
- * ready for `POST /api/scan`.
+ * Camera frame or uploaded photo -> the card found in it, rectified and
+ * JPEG-encoded, ready for `POST /api/identify`.
  */
 import { newCardId } from './ids.ts';
 import { canvasToJpeg, rectifyCard } from './rectify.ts';
-import { type DetectOptions, detectCards, type ImageSource, type OrientedBox } from './yolo.ts';
+import { detectCards, type ImageSource, type OrientedBox } from './yolo.ts';
 
 /** Longest side a photo is reduced to before detection (plenty for a 488x680 crop). */
 const MAX_PHOTO_SIDE = 2048;
@@ -15,25 +15,28 @@ export interface DetectedCard {
 	box: OrientedBox;
 	/** Rectified 488x680 JPEG. */
 	jpeg: Blob;
-	/** Object URL of `jpeg` for previews. Release with `releaseDetections`. */
+	/** Object URL of `jpeg` for previews. Release with `releaseDetection`. */
 	previewUrl: string;
 }
 
+/**
+ * How many cards the photo holds, and the card cut out of it when it holds
+ * exactly one. One photo is one card (Phase 6, decision 30): a photo with
+ * none or several is not taken, so nothing of it is cut out.
+ */
 export async function detectAndRectify(
 	source: ImageSource,
-	options?: DetectOptions,
-): Promise<DetectedCard[]> {
-	const boxes = await detectCards(source, options);
-	const cards: DetectedCard[] = [];
-	for (const box of boxes) {
-		const jpeg = await canvasToJpeg(rectifyCard(source, box.corners), 0.9);
-		cards.push({ cardId: newCardId(), box, jpeg, previewUrl: URL.createObjectURL(jpeg) });
-	}
-	return cards;
+	detect: (source: ImageSource) => Promise<OrientedBox[]> = detectCards,
+): Promise<{ found: number; card: DetectedCard | null }> {
+	const boxes = await detect(source);
+	if (boxes.length !== 1) return { found: boxes.length, card: null };
+	const box = boxes[0]!;
+	const jpeg = await canvasToJpeg(rectifyCard(source, box.corners), 0.9);
+	return { found: 1, card: { cardId: newCardId(), box, jpeg, previewUrl: URL.createObjectURL(jpeg) } };
 }
 
-export function releaseDetections(cards: DetectedCard[]): void {
-	for (const c of cards) URL.revokeObjectURL(c.previewUrl);
+export function releaseDetection(card: DetectedCard): void {
+	URL.revokeObjectURL(card.previewUrl);
 }
 
 /**

@@ -21,6 +21,6 @@
 			"@shared/*": ["./shared/*"]
 		}
 	},
-	"include": ["web", "server", "shared"],
+	"include": ["web", "server", "shared", "integ"],
 	"exclude": ["node_modules", "dist"]
 }

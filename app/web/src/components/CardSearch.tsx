@@ -6,6 +6,7 @@ import { CardImage } from '~/components/ui/CardImage';
 import { Spinner } from '~/components/ui/Spinner';
 import { api, errorMessage } from '~/lib/api';
 import { scryfallImageUrl } from '~/lib/images';
+import { markPainted } from '~/lib/marks';
 
 const DEBOUNCE_MS = 300;
 const MIN_CHARS = 2;
@@ -15,6 +16,8 @@ export function CardSearch(props: { initialQuery?: string; onSelect: (card: Scry
 	const [results, setResults] = createSignal<ScryfallCard[]>([]);
 	const [loading, setLoading] = createSignal(false);
 	const [error, setError] = createSignal<string | null>(null);
+	/** The text of the last search that came back: "No printings found" waits for its own search. */
+	const [searched, setSearched] = createSignal<string | null>(null);
 	let input: HTMLInputElement | undefined;
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let inflight: AbortController | undefined;
@@ -27,7 +30,10 @@ export function CardSearch(props: { initialQuery?: string; onSelect: (card: Scry
 		setError(null);
 		try {
 			const res = await api.search(value, controller.signal);
-			if (!controller.signal.aborted) setResults(res.cards);
+			if (!controller.signal.aborted) {
+				setResults(res.cards);
+				setSearched(value);
+			}
 		} catch (err) {
 			if (!controller.signal.aborted) {
 				setResults([]);
@@ -35,15 +41,18 @@ export function CardSearch(props: { initialQuery?: string; onSelect: (card: Scry
 			}
 		} finally {
 			if (!controller.signal.aborted) setLoading(false);
+			if (!controller.signal.aborted) markPainted('card-search:shown');
 		}
 	};
 
 	const onInput = (value: string) => {
+		performance.mark('card-search:typed');
 		setQuery(value);
 		clearTimeout(timer);
 		if (value.trim().length < MIN_CHARS) {
 			inflight?.abort();
 			setResults([]);
+			setSearched(null);
 			setLoading(false);
 			return;
 		}
@@ -89,7 +98,7 @@ export function CardSearch(props: { initialQuery?: string; onSelect: (card: Scry
 						<span class="text-ink">neo 172</span>. That works in any language.
 					</p>
 				</Show>
-				<Show when={!loading() && !error() && query().trim().length >= MIN_CHARS && results().length === 0}>
+				<Show when={!loading() && !error() && searched() === query().trim() && results().length === 0}>
 					<p class="px-4 py-6 text-center text-[14px] text-muted">
 						No printings found for “{query().trim()}”.
 					</p>

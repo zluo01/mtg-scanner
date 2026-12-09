@@ -10,8 +10,8 @@
  *
  * The first nine fields are what SQLite stores. The rest describe the
  * printing and are attached by the server from the index metadata on every
- * response, keyed by `scryfall_id`; they are all `null` for unidentified
- * placeholders. Nothing about the printing is stored twice.
+ * response, keyed by `scryfall_id`; they are all `null` when the index no
+ * longer holds the printing. Nothing about the printing is stored twice.
  *
  * One row holds every copy of a printing + foil. The server keeps that
  * true on every write: a scan of a card already owned, a foil flip, a
@@ -22,9 +22,8 @@
 export interface CardEntry {
 	/** Client-generated UUID. Primary key. */
 	card_id: string;
-	/** Scryfall printing id. `null` for unidentified placeholders. */
-	scryfall_id: string | null;
-	/** Card name. `"Unknown"` for placeholders. */
+	/** Scryfall printing id. Every card has one. */
+	scryfall_id: string;
 	name: string;
 	set_code: string | null;
 	collector_number: string | null;
@@ -48,6 +47,13 @@ export interface CardEntry {
 	mana_value: number | null;
 	/** Set release date, `YYYY-MM-DD`. */
 	released_at: string | null;
+	/**
+	 * The names of the printing's faces, front first, when the index holds it as one row per face (a
+	 * two-faced card: Delver of Secrets, Insectile Aberration). `null` for a printing of one face, a
+	 * split card held as one row named "Fire // Ice" among them. The library search reads them (Phase 6,
+	 * decision 28); `name` stays the name shown.
+	 */
+	face_names: string[] | null;
 }
 
 export type Confidence = 'CONFIDENT' | 'AMBIGUOUS' | 'NO_MATCH';
@@ -81,8 +87,8 @@ export interface IdentifyResponse {
 
 /**
  * `POST /api/cards?card_id=&scryfall_id=&foil=` with the photo as body:
- * add the scanned card as the user confirmed it. `scryfall_id` empty means
- * unidentified. The printing's name, set and number come from the index.
+ * add the scanned card as the user confirmed it. `scryfall_id` must be a
+ * printing in the index; its name, set and number come from there.
  */
 export interface AddCardResponse {
 	/**
@@ -101,12 +107,17 @@ export interface AddCardResponse {
  * the response is that card.
  */
 export interface UpdateCardRequest {
-	scryfall_id?: string | null;
+	scryfall_id?: string;
 	name?: string;
 	set_code?: string | null;
 	collector_number?: string | null;
 	foil?: boolean;
-	count?: number;
+	/**
+	 * One copy more (1) or one fewer (-1) than the server holds. The count is never sent whole, so a
+	 * screen showing an older count cannot undo copies added elsewhere. Refused when the count would
+	 * go below 1 or above 9999.
+	 */
+	count_change?: 1 | -1;
 }
 
 export interface LibraryResponse {
@@ -128,7 +139,7 @@ export interface ImportResponse {
 	added: number;
 	/** Existing library cards whose count the file changed or confirmed. */
 	updated: number;
-	/** Rows whose printing is not in the index; kept as unidentified cards. */
+	/** Rows whose printing is not in the index; they are skipped. */
 	unmatched: number;
 	/** Distinct names of unmatched rows, first 50. */
 	unmatched_names: string[];

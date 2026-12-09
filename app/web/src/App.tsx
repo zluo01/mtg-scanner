@@ -46,6 +46,7 @@ export function App() {
 					setName={(code) => setNames().get(code) ?? code.toUpperCase()}
 					total={library.cards().length}
 					visible={visible().length}
+					loading={library.loading()}
 				/>
 
 				<main class="mx-auto w-full max-w-6xl flex-1 px-4 pt-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))]">

@@ -44,7 +44,12 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 		}
 		throw new ApiError(res.status, message);
 	}
-	return (await res.json()) as T;
+	try {
+		return (await res.json()) as T;
+	} catch {
+		// The server always answers JSON, so this came from something in between (a proxy, a network sign-in page).
+		throw new ApiError(res.status, 'Unexpected reply from the server');
+	}
 }
 
 const JSON_HEADERS = { 'content-type': 'application/json' };
@@ -61,9 +66,9 @@ export const api = {
 		}),
 
 	/** Add the scanned card as confirmed, with its photo. */
-	addScan: (cardId: string, image: Blob, printing: { scryfall_id: string | null; foil: boolean }) =>
+	addScan: (cardId: string, image: Blob, printing: { scryfall_id: string; foil: boolean }) =>
 		request<AddCardResponse>(
-			`/api/cards?card_id=${encodeURIComponent(cardId)}&scryfall_id=${encodeURIComponent(printing.scryfall_id ?? '')}&foil=${printing.foil ? 1 : 0}`,
+			`/api/cards?card_id=${encodeURIComponent(cardId)}&scryfall_id=${encodeURIComponent(printing.scryfall_id)}&foil=${printing.foil ? 1 : 0}`,
 			{ method: 'POST', body: image, headers: { 'content-type': image.type || 'image/jpeg' } },
 		),
 
@@ -95,4 +100,12 @@ export const api = {
 export function errorMessage(err: unknown): string {
 	if (err instanceof Error) return err.message;
 	return 'Something went wrong';
+}
+
+/**
+ * The server answered "not found". For a change or a delete of one card, the card is gone (Phase 6,
+ * decision 29). Told by the status, never by the message's words.
+ */
+export function isNotFound(err: unknown): boolean {
+	return err instanceof ApiError && err.status === 404;
 }

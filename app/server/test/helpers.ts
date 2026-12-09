@@ -1,6 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { CardStore } from '../src/db.ts';
 import type { CardIdentifier, ScoredCard } from '../src/identify.ts';
 import { ImageStore } from '../src/images.ts';
@@ -66,6 +67,24 @@ export async function stores(printings: CardMetadata[] = [meta()]): Promise<Stor
 			await cleanup();
 		},
 	};
+}
+
+/**
+ * Write a database file as it was before the rules: the same columns, no index and no trigger.
+ * Each row is a card id and its printing; `null` is an "unidentified" card of that time.
+ */
+export function oldDatabase(file: string, rows: [cardId: string, scryfallId: string | null][]): void {
+	const db = new DatabaseSync(file);
+	db.exec(`CREATE TABLE cards (
+		card_id TEXT PRIMARY KEY, scryfall_id TEXT, name TEXT NOT NULL, set_code TEXT, collector_number TEXT,
+		foil INTEGER NOT NULL DEFAULT 0, count INTEGER NOT NULL DEFAULT 1,
+		created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+	)`);
+	const insert = db.prepare(
+		`INSERT INTO cards VALUES (?, ?, 'Old card', NULL, NULL, 0, 1, '2020-01-01T00:00:00.000Z', '2020-01-01T00:00:00.000Z')`,
+	);
+	for (const [cardId, scryfallId] of rows) insert.run(cardId, scryfallId);
+	db.close();
 }
 
 /** Smallest valid JPEG-ish payload; the fake identifier never decodes it. */

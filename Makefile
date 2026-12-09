@@ -5,7 +5,11 @@
 #   make dev            Vite (5173, hot reload) + API server (3000) together
 #   make build          Compile the frontend into app/dist
 #   make start          Build, then serve app + API from one Node process on :3000
-#   make check          Typecheck + lint + unit tests
+#   make check          Typecheck + lint + unit tests with the coverage floor
+#   make coverage       Unit tests under coverage, compared with app/baselines/coverage.json
+#   make integ          Integration tests on the real server and Chromium (app/integ/README.md)
+#   make perf           Performance check against the saved baseline (UPDATE=1 saves a new one)
+#   make ui             Screenshot check against this machine's references (UPDATE=1 saves them anew)
 #   make parity         Compare Node embeddings with the Python-built index
 #   make docker-build   Build the container image
 #   make docker-run     Run the image with DATA_DIR mounted at /data
@@ -26,10 +30,10 @@ REQUIRED := index/card_index.faiss index/card_metadata.parquet models/siglip2-ba
 
 BUNDLE_DIR := bundle
 
-.PHONY: help install dev dev-server dev-web build start test typecheck lint check parity check-data docker-build docker-run compose-up compose-down bundle unbundle
+.PHONY: help install dev dev-server dev-web build start test typecheck lint check coverage integ perf ui parity check-data docker-build docker-run compose-up compose-down bundle unbundle
 
 help:
-	@sed -n '2,15p' Makefile | sed 's/^# \{0,1\}//'
+	@sed -n '2,19p' Makefile | sed 's/^# \{0,1\}//'
 
 install:
 	cd $(APP) && pnpm install
@@ -58,7 +62,31 @@ typecheck:
 lint:
 	cd $(APP) && pnpm lint
 
-check: typecheck lint test
+# The coverage run executes every unit test, so it stands in for `test` here.
+check: typecheck lint coverage
+
+coverage:
+	cd $(APP) && pnpm coverage
+
+# Integration tests (Phase 6, category 2), not part of `check`: the real server on scratch data
+# directories that link DATA_DIR's index and models, and the interface in the installed Chromium.
+# Builds what it needs outside app/dist. Only some files: make integ INTEG="server/x.test.ts web/y.spec.ts"
+CHROMIUM ?= $(shell command -v chromium-browser)
+integ: check-data
+	@test -x "$(CHROMIUM)" || { echo "integ: Chromium not found; set CHROMIUM=/path/to/chromium"; exit 1; }
+	cd $(APP) && DATA_DIR="$(DATA_DIR)" CHROMIUM="$(CHROMIUM)" node integ/run.ts $(INTEG)
+
+# Performance check (Phase 6, category 3), not part of `check`. UPDATE=1 saves a new baseline.
+# Manual: app/integ/perf/README.md.
+perf: check-data
+	@test -x "$(CHROMIUM)" || { echo "perf: Chromium not found; set CHROMIUM=/path/to/chromium"; exit 1; }
+	cd $(APP) && DATA_DIR="$(DATA_DIR)" CHROMIUM="$(CHROMIUM)" UPDATE="$(UPDATE)" node integ/perf/run.ts
+
+# Screenshot check (Phase 6, category 4), not part of `check` nor `integ`. The first run on a Chromium
+# saves the references; UPDATE=1 saves them anew. Manual: app/integ/ui/README.md.
+ui: check-data
+	@test -x "$(CHROMIUM)" || { echo "ui: Chromium not found; set CHROMIUM=/path/to/chromium"; exit 1; }
+	cd $(APP) && DATA_DIR="$(DATA_DIR)" CHROMIUM="$(CHROMIUM)" UPDATE="$(UPDATE)" node integ/ui/run.ts
 
 parity:
 	cd $(APP) && DATA_DIR="$(DATA_DIR)" pnpm parity
