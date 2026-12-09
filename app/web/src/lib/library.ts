@@ -91,7 +91,7 @@ export function createLibrary(): Library {
 		window.removeEventListener('focus', onFocus);
 	});
 	return {
-		cards: () => cards() ?? [],
+		cards,
 		loading: () => cards.loading,
 		error: () => cards.error,
 		refetch: () => {
@@ -101,7 +101,7 @@ export function createLibrary(): Library {
 		reload: () => void fresh.reload(),
 		upsert: (card) => {
 			fresh.changed();
-			mutate((list = []) => {
+			mutate((list) => {
 				const i = list.findIndex((c) => c.card_id === card.card_id);
 				if (i < 0) return [card, ...list];
 				const next = list.slice();
@@ -111,7 +111,7 @@ export function createLibrary(): Library {
 		},
 		remove: (cardId) => {
 			fresh.changed();
-			mutate((list = []) => list.filter((c) => c.card_id !== cardId));
+			mutate((list) => list.filter((c) => c.card_id !== cardId));
 		},
 	};
 }

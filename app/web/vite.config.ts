@@ -25,7 +25,5 @@ export default defineConfig({
 		outDir: '../dist',
 		emptyOutDir: true,
 		target: 'es2022',
-		// onnxruntime-web is large but only loaded when the scanner opens.
-		chunkSizeWarningLimit: 1500,
 	},
 });

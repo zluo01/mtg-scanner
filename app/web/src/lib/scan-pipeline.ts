@@ -3,8 +3,8 @@
  * JPEG-encoded, ready for `POST /api/identify`.
  */
 import { newCardId } from './ids.ts';
-import { canvasToJpeg, rectifyCard } from './rectify.ts';
-import { detectCards, type ImageSource, type OrientedBox } from './yolo.ts';
+import { canvasToJpeg, type Quad, rectifyCard } from './rectify.ts';
+import { detectCards } from './yolo.ts';
 
 /** Longest side a photo is reduced to before detection (plenty for a 488x680 crop). */
 const MAX_PHOTO_SIDE = 2048;
@@ -12,7 +12,6 @@ const MAX_PHOTO_SIDE = 2048;
 export interface DetectedCard {
 	/** Client-generated id; becomes the library `card_id`. */
 	cardId: string;
-	box: OrientedBox;
 	/** Rectified 488x680 JPEG. */
 	jpeg: Blob;
 	/** Object URL of `jpeg` for previews. Release with `releaseDetection`. */
@@ -25,14 +24,13 @@ export interface DetectedCard {
  * none or several is not taken, so nothing of it is cut out.
  */
 export async function detectAndRectify(
-	source: ImageSource,
-	detect: (source: ImageSource) => Promise<OrientedBox[]> = detectCards,
+	source: ImageBitmap,
+	detect: (source: ImageBitmap) => Promise<Quad[]> = detectCards,
 ): Promise<{ found: number; card: DetectedCard | null }> {
-	const boxes = await detect(source);
-	if (boxes.length !== 1) return { found: boxes.length, card: null };
-	const box = boxes[0]!;
-	const jpeg = await canvasToJpeg(rectifyCard(source, box.corners), 0.9);
-	return { found: 1, card: { cardId: newCardId(), box, jpeg, previewUrl: URL.createObjectURL(jpeg) } };
+	const cards = await detect(source);
+	if (cards.length !== 1) return { found: cards.length, card: null };
+	const jpeg = await canvasToJpeg(rectifyCard(source, cards[0]!), 0.9);
+	return { found: 1, card: { cardId: newCardId(), jpeg, previewUrl: URL.createObjectURL(jpeg) } };
 }
 
 export function releaseDetection(card: DetectedCard): void {

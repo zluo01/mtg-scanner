@@ -57,7 +57,28 @@ function canScroll(target: EventTarget | null, root: HTMLElement, dx: number, dy
 
 export function Dialog(props: DialogProps) {
 	let el!: HTMLDialogElement;
-	let fit: (() => void) | undefined;
+	// The on-screen keyboard shrinks the visual viewport only (see
+	// lib/sheet-fit.ts): keep the sheet inside what is visible.
+	const vv = window.visualViewport;
+	const fit = () => {
+		if (!vv) return;
+		el.style.top = '';
+		el.style.bottom = '';
+		el.style.removeProperty('--sheet-max');
+		el.style.removeProperty('--sheet-visible');
+		if (!el.open) return;
+		if (isBottomSheet()) {
+			const { bottom, maxHeight } = sheetFit(window.innerHeight, vv);
+			el.style.bottom = `${bottom}px`;
+			el.style.setProperty('--sheet-max', `${maxHeight}px`);
+			return;
+		}
+		const placed = modalFit(window.innerHeight, vv);
+		if (!placed) return;
+		el.style.top = `${placed.top}px`;
+		el.style.bottom = `${placed.bottom}px`;
+		el.style.setProperty('--sheet-visible', `${placed.height}px`);
+	};
 
 	createEffect(() => {
 		if (props.open) {
@@ -65,35 +86,14 @@ export function Dialog(props: DialogProps) {
 		} else if (el.open) {
 			el.close();
 		}
-		fit?.();
+		fit();
 	});
 	onCleanup(() => {
 		if (el?.open) el.close();
 	});
 
-	// The on-screen keyboard shrinks the visual viewport only (see
-	// lib/sheet-fit.ts): keep the sheet inside what is visible.
 	onMount(() => {
-		const vv = window.visualViewport;
 		if (!vv) return;
-		fit = () => {
-			el.style.top = '';
-			el.style.bottom = '';
-			el.style.removeProperty('--sheet-max');
-			el.style.removeProperty('--sheet-visible');
-			if (!el.open) return;
-			if (isBottomSheet()) {
-				const { bottom, maxHeight } = sheetFit(window.innerHeight, vv);
-				el.style.bottom = `${bottom}px`;
-				el.style.setProperty('--sheet-max', `${maxHeight}px`);
-				return;
-			}
-			const placed = modalFit(window.innerHeight, vv);
-			if (!placed) return;
-			el.style.top = `${placed.top}px`;
-			el.style.bottom = `${placed.bottom}px`;
-			el.style.setProperty('--sheet-visible', `${placed.height}px`);
-		};
 		// When the keyboard comes up the sheet gets shorter, and the field just
 		// tapped can end up below what it still shows: bring it back into sight.
 		// Only a text field (in the sheets, all are search fields): a chip or a
@@ -103,7 +103,7 @@ export function Dialog(props: DialogProps) {
 		const onResize = () => {
 			const rose = keyboardRose(shown, vv);
 			shown = vv.height;
-			fit!();
+			fit();
 			const field = document.activeElement;
 			if (rose && field instanceof HTMLInputElement && field.type === 'search' && el.contains(field)) {
 				field.scrollIntoView({ block: 'nearest' });
@@ -113,7 +113,7 @@ export function Dialog(props: DialogProps) {
 		vv.addEventListener('scroll', fit);
 		onCleanup(() => {
 			vv.removeEventListener('resize', onResize);
-			vv.removeEventListener('scroll', fit!);
+			vv.removeEventListener('scroll', fit);
 		});
 	});
 

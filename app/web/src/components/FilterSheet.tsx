@@ -13,10 +13,12 @@ import {
 	activeFilterCount,
 	artistOptions,
 	COLORS,
+	capitalize,
 	EMPTY_FILTERS,
 	type FacetOption,
 	type Filters,
 	type FoilFilter,
+	type ListField,
 	MANA_VALUES,
 	RARITIES,
 	setOptions,
@@ -34,15 +36,11 @@ export interface FilterSheetProps {
 	visible: number;
 }
 
-type ListField = 'sets' | 'rarities' | 'types' | 'artists' | 'colors' | 'manaValues';
-
 const FOIL_OPTIONS: { value: FoilFilter; label: string }[] = [
 	{ value: 'any', label: 'Any' },
 	{ value: 'foil', label: 'Foil' },
 	{ value: 'nonfoil', label: 'Not foil' },
 ];
-
-const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export function FilterSheet(props: FilterSheetProps) {
 	const sets = createMemo(() => setOptions(props.cards));

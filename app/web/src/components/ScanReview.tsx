@@ -38,19 +38,19 @@ export interface ScanReviewProps {
 
 type View = 'main' | 'candidates' | 'search';
 
-/** The printing the user has settled on; `null` until one is chosen for a scan that matched nothing. */
-type Draft = Pick<ScryfallCard, 'scryfall_id' | 'name' | 'set_code' | 'collector_number' | 'artist'> | null;
-
 export function ScanReview(props: ScanReviewProps) {
 	const library = useLibrary();
 	const top = props.result.candidates[0];
-	const [draft, setDraft] = createSignal<Draft>(props.result.confidence === 'NO_MATCH' || !top ? null : top);
+	/** The printing the user has settled on; `null` until one is chosen for a scan that matched nothing. */
+	const [draft, setDraft] = createSignal<ScryfallCard | null>(
+		props.result.confidence === 'NO_MATCH' || !top ? null : top,
+	);
 	const [foil, setFoil] = createSignal(props.foil);
 	const [view, setView] = createSignal<View>('main');
 	const [busy, setBusy] = createSignal(false);
-	/** Becomes CONFIDENT once the user has picked the printing themselves. */
-	const [confidence, setConfidence] = createSignal<Confidence>(props.result.confidence);
 	const [corrected, setCorrected] = createSignal(false);
+	/** CONFIDENT once the user has picked the printing themselves. */
+	const confidence = (): Confidence => (corrected() ? 'CONFIDENT' : props.result.confidence);
 
 	const pct = () => Math.round(props.result.similarity * 100);
 	const alternatives = () => props.result.candidates.filter((c) => c.scryfall_id !== draft()?.scryfall_id);
@@ -61,16 +61,9 @@ export function ScanReview(props: ScanReviewProps) {
 	});
 
 	/** Pick a different printing; back to the main view so foil can still be set. */
-	const correct = (pick: ScryfallCard | ScanCandidate) => {
-		setDraft({
-			scryfall_id: pick.scryfall_id,
-			name: pick.name,
-			set_code: pick.set_code,
-			collector_number: pick.collector_number,
-			artist: pick.artist,
-		});
+	const correct = (pick: ScryfallCard) => {
+		setDraft(pick);
 		setCorrected(true);
-		setConfidence('CONFIDENT');
 		setView('main');
 	};
 

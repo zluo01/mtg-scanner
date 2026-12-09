@@ -1,6 +1,6 @@
 /** A card-shaped image frame; the one visual motif the whole app shares. */
 import { ImageOff } from 'lucide-solid';
-import { Show } from 'solid-js';
+import { type JSX, Show } from 'solid-js';
 import { cn } from '~/lib/cn';
 
 export function CardImage(props: {
@@ -8,7 +8,7 @@ export function CardImage(props: {
 	src: string | null;
 	alt?: string;
 	class?: string;
-	onError?: (e: Event) => void;
+	onError?: JSX.EventHandler<HTMLImageElement, Event>;
 }) {
 	return (
 		<div class={cn('card-frame', props.class)}>

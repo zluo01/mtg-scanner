@@ -12,7 +12,7 @@ export interface SegmentedProps<T extends string> {
 
 export function Segmented<T extends string>(props: SegmentedProps<T>) {
 	return (
-		<fieldset class={cn('m-0 inline-flex rounded-control border-0 bg-raised p-0.5', props.class)}>
+		<fieldset class={cn('inline-flex rounded-control bg-raised p-0.5', props.class)}>
 			<legend class="sr-only">{props.label}</legend>
 			<For each={props.options}>
 				{(o) => (

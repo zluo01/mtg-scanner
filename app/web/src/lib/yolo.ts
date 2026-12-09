@@ -10,41 +10,15 @@
 import mjsUrl from 'onnxruntime-web/ort-wasm-simd-threaded.mjs?url';
 import wasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url';
 import * as ort from 'onnxruntime-web/wasm';
-import {
-	boxCorners,
-	type Corners,
-	decodeOutput,
-	nms,
-	normalizePortrait,
-	type RawDetection,
-} from './yolo-decode.ts';
+import type { Quad } from './rectify.ts';
+import { boxCorners, decodeOutput, nms, normalizePortrait, type RawDetection } from './yolo-decode.ts';
 
-export const MODEL_URL = '/models/card-detector.onnx';
+const MODEL_URL = '/models/card-detector.onnx';
 const IMGSZ = 640;
-
-/** A detected card in source-image pixel coordinates. */
-export interface OrientedBox {
-	cx: number;
-	cy: number;
-	width: number;
-	height: number;
-	/** Radians, image space, in (-π/2, π/2]. */
-	angle: number;
-	confidence: number;
-	/** TL, TR, BR, BL in source pixels; input for `rectifyCard`. */
-	corners: Corners;
-}
-
-interface DetectOptions {
-	/** Minimum confidence to keep (default 0.35). */
-	confThreshold?: number;
-	/** IoU above which overlapping boxes are merged (default 0.5). */
-	iouThreshold?: number;
-	/** Cap on returned boxes (default 12). */
-	maxDetections?: number;
-}
-
-export type ImageSource = HTMLImageElement | HTMLCanvasElement | HTMLVideoElement | ImageBitmap;
+/** Minimum confidence to keep, IoU above which overlapping boxes are merged, and the cap on boxes. */
+const CONF_THRESHOLD = 0.35;
+const IOU_THRESHOLD = 0.5;
+const MAX_DETECTIONS = 12;
 
 let sessionPromise: Promise<ort.InferenceSession> | null = null;
 
@@ -63,15 +37,9 @@ export function loadDetector(): Promise<ort.InferenceSession> {
 	return sessionPromise;
 }
 
-export function sourceSize(source: ImageSource): { width: number; height: number } {
-	if (source instanceof HTMLVideoElement) return { width: source.videoWidth, height: source.videoHeight };
-	if (source instanceof HTMLImageElement) return { width: source.naturalWidth, height: source.naturalHeight };
-	return { width: source.width, height: source.height };
-}
-
 /** Scale-to-fit into a grey square and remember the transform. */
-function letterbox(source: ImageSource) {
-	const { width, height } = sourceSize(source);
+function letterbox(source: ImageBitmap) {
+	const { width, height } = source;
 	if (width === 0 || height === 0) throw new Error('Source image has no pixels yet');
 	const scale = Math.min(IMGSZ / width, IMGSZ / height);
 	const drawW = Math.round(width * scale);
@@ -97,9 +65,8 @@ function letterbox(source: ImageSource) {
 	return { tensor, scale, padX, padY, width, height };
 }
 
-/** Run the detector and return oriented boxes in source pixel coordinates. */
-export async function detectCards(source: ImageSource, options: DetectOptions = {}): Promise<OrientedBox[]> {
-	const { confThreshold = 0.35, iouThreshold = 0.5, maxDetections = 12 } = options;
+/** Run the detector and return each card's corners (TL, TR, BR, BL) in source pixels, for `rectifyCard`. */
+export async function detectCards(source: ImageBitmap): Promise<Quad[]> {
 	const session = await loadDetector();
 	const { tensor, scale, padX, padY, width, height } = letterbox(source);
 
@@ -108,8 +75,8 @@ export async function detectCards(source: ImageSource, options: DetectOptions = 
 	const output = results[session.outputNames[0]!];
 	if (!output) throw new Error('Detector returned no output');
 
-	const raw = decodeOutput(output.data as Float32Array, output.dims, IMGSZ, confThreshold);
-	const kept = nms(raw, iouThreshold).slice(0, maxDetections);
+	const raw = decodeOutput(output.data as Float32Array, output.dims, IMGSZ, CONF_THRESHOLD);
+	const kept = nms(raw, IOU_THRESHOLD).slice(0, MAX_DETECTIONS);
 
 	return kept.map((d) => {
 		const inSource: RawDetection = {
@@ -120,19 +87,9 @@ export async function detectCards(source: ImageSource, options: DetectOptions = 
 			angle: d.angle,
 			conf: d.conf,
 		};
-		const box = normalizePortrait(inSource);
-		const corners = boxCorners(box).map(([x, y]) => [
+		return boxCorners(normalizePortrait(inSource)).map(([x, y]) => [
 			Math.min(width, Math.max(0, x)),
 			Math.min(height, Math.max(0, y)),
-		]) as Corners;
-		return {
-			cx: box.cx,
-			cy: box.cy,
-			width: box.w,
-			height: box.h,
-			angle: box.angle,
-			confidence: box.conf,
-			corners,
-		};
+		]) as Quad;
 	});
 }

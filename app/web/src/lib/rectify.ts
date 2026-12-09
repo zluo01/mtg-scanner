@@ -8,8 +8,8 @@
  * build, and well under 50 ms on a phone for a single card.
  */
 
-export const CARD_WIDTH = 488;
-export const CARD_HEIGHT = 680;
+const CARD_WIDTH = 488;
+const CARD_HEIGHT = 680;
 
 export type Matrix3 = [number, number, number, number, number, number, number, number, number];
 export type Quad = [[number, number], [number, number], [number, number], [number, number]];
@@ -79,21 +79,8 @@ export function applyHomography(m: Matrix3, x: number, y: number): [number, numb
 	return [(m[0] * x + m[1] * y + m[2]) / w, (m[3] * x + m[4] * y + m[5]) / w];
 }
 
-type ImageSource = HTMLImageElement | HTMLCanvasElement | HTMLVideoElement | ImageBitmap;
-
-function toImageData(source: ImageSource): ImageData {
-	let w: number;
-	let h: number;
-	if (source instanceof HTMLVideoElement) {
-		w = source.videoWidth;
-		h = source.videoHeight;
-	} else if (source instanceof HTMLImageElement) {
-		w = source.naturalWidth;
-		h = source.naturalHeight;
-	} else {
-		w = source.width;
-		h = source.height;
-	}
+function toImageData(source: ImageBitmap): ImageData {
+	const { width: w, height: h } = source;
 	const canvas = document.createElement('canvas');
 	canvas.width = w;
 	canvas.height = h;
@@ -108,7 +95,7 @@ function toImageData(source: ImageSource): ImageData {
  * `source` onto a `width`×`height` canvas.
  */
 export function rectifyCard(
-	source: ImageSource,
+	source: ImageBitmap,
 	corners: Quad,
 	width = CARD_WIDTH,
 	height = CARD_HEIGHT,

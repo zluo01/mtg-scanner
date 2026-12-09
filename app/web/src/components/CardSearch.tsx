@@ -30,19 +30,16 @@ export function CardSearch(props: { initialQuery?: string; onSelect: (card: Scry
 		setError(null);
 		try {
 			const res = await api.search(value, controller.signal);
-			if (!controller.signal.aborted) {
-				setResults(res.cards);
-				setSearched(value);
-			}
+			if (controller.signal.aborted) return;
+			setResults(res.cards);
+			setSearched(value);
 		} catch (err) {
-			if (!controller.signal.aborted) {
-				setResults([]);
-				setError(errorMessage(err));
-			}
-		} finally {
-			if (!controller.signal.aborted) setLoading(false);
-			if (!controller.signal.aborted) markPainted('card-search:shown');
+			if (controller.signal.aborted) return;
+			setResults([]);
+			setError(errorMessage(err));
 		}
+		setLoading(false);
+		markPainted('card-search:shown');
 	};
 
 	const onInput = (value: string) => {

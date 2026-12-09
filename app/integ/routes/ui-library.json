@@ -2369,7 +2369,7 @@
 			{
 				"field": "stated",
 				"decision": "differently",
-				"reason": "Stated: there is a mana value sort, one tap selects and closes, and the toolbar names the order (docs/phase5-interface.md, 'Library view': \"Sorts: recently added, name, set, newest set (release date), mana value, rarity (rarest first, ...)\"; SortSheet.tsx:1: \"Pick the library order. One tap selects and closes.\"; Phase 5, 'Visual design': \"a sort button naming the current order\"). Not stated: which way it runs. The map's \"as documented\" and its observed \"documented order\" take lowest first as written, but no document or comment gives this sort a direction (rarity and newest set have theirs, filters.ts:215 and 229), nor the ties by name, nor where 0.5 or a card with no mana value falls (filters.ts:231-234 only). A test can assert the tap, the sheet closing, the toolbar label and that the tiles follow mana value one way or the other. Both verifiers gave this answer for sort.set."
+				"reason": "Stated: there is a mana value sort, one tap selects and closes, and the toolbar names the order (docs/phase5-interface.md, 'Library view': \"Sorts: recently added, name, set, newest set (release date), mana value, rarity (rarest first, ...)\"; SortSheet.tsx:1: \"Pick the library order. One tap selects and closes.\"; Phase 5, 'Visual design': \"a sort button naming the current order\"). Not stated: which way it runs. The map's \"as documented\" and its observed \"documented order\" take lowest first as written, but no document or comment gives this sort a direction (rarity and newest set have theirs, filters.ts:215 and 229), nor the ties by name, nor where 0.5 or a card with no mana value falls (filters.ts:235-238 only). A test can assert the tap, the sheet closing, the toolbar label and that the tiles follow mana value one way or the other. Both verifiers gave this answer for sort.set."
 			}
 		],
 		"test": {
@@ -4330,7 +4330,7 @@
 			{
 				"field": "stated",
 				"decision": "no",
-				"reason": "Nothing states what Reset does. FilterSheet.tsx:2-4 speaks of the footer's closing button and of the set and artist lists; Phase 5 names \"a 'Clear all'\" for the chip row, not the sheet's Reset, and its action-bar sentence only places buttons. A's quotes do not state it: \"Filters narrow the library first and the search runs inside that scope\" is about matching, and the label \"Reset\" (FilterSheet.tsx:154) read with AGENTS.md's rule on copy does not say what is reset, let alone that the search and the sort stay. A's own note says no sentence does."
+				"reason": "Nothing states what Reset does. FilterSheet.tsx:2-4 speaks of the footer's closing button and of the set and artist lists; Phase 5 names \"a 'Clear all'\" for the chip row, not the sheet's Reset, and its action-bar sentence only places buttons. A's quotes do not state it: \"Filters narrow the library first and the search runs inside that scope\" is about matching, and the label \"Reset\" (FilterSheet.tsx:152) read with AGENTS.md's rule on copy does not say what is reset, let alone that the search and the sort stay. A's own note says no sentence does."
 			}
 		],
 		"test": {
@@ -4840,7 +4840,7 @@
 			{
 				"field": "reach",
 				"decision": "reachable",
-				"reason": "Not only a hand-made link. The page reads whatever query it was opened with (url-state.ts:6; filters.ts:100-112 reads only the keys it knows) and rewrites the address without the rest (url-state.ts:8-13). The app never writes an unknown key (filters.ts:114-126), but a person opens one when a link to a view has passed through another program that adds a parameter of its own, such as the click id a social or messaging app appends to links opened from it. Unusual, but nothing in it is made by hand. A key left by an earlier version of the app is the same case and is already on the map as url.attention, which both verifiers put at rare."
+				"reason": "Not only a hand-made link. The page reads whatever query it was opened with (url-state.ts:6; filters.ts:102-114 reads only the keys it knows) and rewrites the address without the rest (url-state.ts:8-13). The app never writes an unknown key (filters.ts:116-128), but a person opens one when a link to a view has passed through another program that adds a parameter of its own, such as the click id a social or messaging app appends to links opened from it. Unusual, but nothing in it is made by hand. A key left by an earlier version of the app is the same case and is already on the map as url.attention, which both verifiers put at rare."
 			}
 		],
 		"test": {
@@ -4871,7 +4871,7 @@
 			{
 				"field": "reach",
 				"decision": "reachable",
-				"reason": "As url.unknown-key: a link to a view the app wrote (here q=titan) that has passed through another program which added a parameter of its own. The page reads it at url-state.ts:6, keeps the key it knows (filters.ts:100-112) and rewrites the address without the other (url-state.ts:8-13). Unusual, not hand-made."
+				"reason": "As url.unknown-key: a link to a view the app wrote (here q=titan) that has passed through another program which added a parameter of its own. The page reads it at url-state.ts:6, keeps the key it knows (filters.ts:102-114) and rewrites the address without the other (url-state.ts:8-13). Unusual, not hand-made."
 			}
 		],
 		"test": {
@@ -5252,7 +5252,7 @@
 			{
 				"field": "reach",
 				"decision": "never",
-				"reason": "No real value has a percent sign: in the index metadata (114,818 rows) none of the 35,800 card names, 765 set codes, 765 set names, 17,512 collector numbers or 2,547 artists holds one. The set half therefore needs a made-up set code (the Set and Artist lists offer only the library's own values, FilterSheet.tsx:48-49), and both addresses in the route are hand-made: the app writes a typed percent as q=100%25 (filters.ts:116 and 124), never raw. A person can type a percent sign into the search, as B says, but only as a value no real card, set or number has."
+				"reason": "No real value has a percent sign: in the index metadata (114,818 rows) none of the 35,800 card names, 765 set codes, 765 set names, 17,512 collector numbers or 2,547 artists holds one. The set half therefore needs a made-up set code (the Set and Artist lists offer only the library's own values, FilterSheet.tsx:46-47), and both addresses in the route are hand-made: the app writes a typed percent as q=100%25 (filters.ts:120 and 128), never raw. A person can type a percent sign into the search, as B says, but only as a value no real card, set or number has."
 			}
 		],
 		"test": {
@@ -5611,7 +5611,7 @@
 			{
 				"field": "stated",
 				"decision": "differently",
-				"reason": "Stated: the view is written to the address under the short keys and survives a reload, so after either order the address must carry both changes (docs/phase5-interface.md, 'Library view': \"Everything serialises to short URL keys (`q`, `sort`, `set`, `rarity`, `type`, `artist`, `color`, `mv`, `foil`, `copies`).\"; url-state.ts:1: \"The library view (search, sort, filters) mirrored into the URL so it survives reloads.\"). Not stated: that the two addresses are the same text, that is, that the keys are written in a fixed order; filters.ts:114-126 does it. The sentence lists the keys and does not order them, and both verifiers agree that url.value-order (one set of filters, two addresses) is unspecified. A test can assert that both orders give an address holding the same view under those keys, not that the two strings are equal."
+				"reason": "Stated: the view is written to the address under the short keys and survives a reload, so after either order the address must carry both changes (docs/phase5-interface.md, 'Library view': \"Everything serialises to short URL keys (`q`, `sort`, `set`, `rarity`, `type`, `artist`, `color`, `mv`, `foil`, `copies`).\"; url-state.ts:1: \"The library view (search, sort, filters) mirrored into the URL so it survives reloads.\"). Not stated: that the two addresses are the same text, that is, that the keys are written in a fixed order; filters.ts:116-128 does it. The sentence lists the keys and does not order them, and both verifiers agree that url.value-order (one set of filters, two addresses) is unspecified. A test can assert that both orders give an address holding the same view under those keys, not that the two strings are equal."
 			}
 		],
 		"test": {

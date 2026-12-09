@@ -248,7 +248,7 @@
 			{
 				"field": "reach",
 				"decision": "never",
-				"reason": "The client never sends the photo a person picks. api.identify is called from two places, Scanner.tsx:85 and BatchReview.tsx:39, and both send DetectedCard.jpeg: the rectified crop drawn on a 488x680 canvas and encoded as JPEG (lib/scan-pipeline.ts:29, lib/rectify.ts:168-172). Run: the three scenes, picked in the app's own scanner, are 1200x1600 files of 232 to 256 KB; the bodies the app sent were 488x680 JPEGs of 103 to 120 KB. A whole scene as the body is a hand-made request. What a scan does send is the neighbouring route identify.rectified-reference, which both verifiers call normal."
+				"reason": "The client never sends the photo a person picks. api.identify is called from two places, Scanner.tsx:85 and BatchReview.tsx:39, and both send DetectedCard.jpeg: the rectified crop drawn on a 488x680 canvas and encoded as JPEG (lib/scan-pipeline.ts:29, lib/rectify.ts:155-159). Run: the three scenes, picked in the app's own scanner, are 1200x1600 files of 232 to 256 KB; the bodies the app sent were 488x680 JPEGs of 103 to 120 KB. A whole scene as the body is a hand-made request. What a scan does send is the neighbouring route identify.rectified-reference, which both verifiers call normal."
 			}
 		],
 		"test": {
@@ -304,7 +304,7 @@
 			{
 				"field": "reach",
 				"decision": "never",
-				"reason": "A similarity above 1 needs the reference file's own bytes as the body, and only a hand-made request sends those. The client always sends its own crop, encoded again as JPEG (lib/scan-pipeline.ts:29, Scanner.tsx:85). Run: 12 reference images, 8 of which score above 1 when posted as they are, were picked as the photo in the app's scanner and came back at 0.940 to 0.991 (m11 146: 0.984). A crop with no detection error at all, the reference drawn pixel for pixel on a 488x680 canvas and encoded by the browser at quality 0.9 as lib/rectify.ts:170 does, stayed below 1 for all 36 of 240 sampled files that score above 1 directly (0.989 to 0.99991). If it ever happened the review would read \"100% match\" (ScanReview.tsx:57), as it does from 0.995 up."
+				"reason": "A similarity above 1 needs the reference file's own bytes as the body, and only a hand-made request sends those. The client always sends its own crop, encoded again as JPEG (lib/scan-pipeline.ts:29, Scanner.tsx:85). Run: 12 reference images, 8 of which score above 1 when posted as they are, were picked as the photo in the app's scanner and came back at 0.940 to 0.991 (m11 146: 0.984). A crop with no detection error at all, the reference drawn pixel for pixel on a 488x680 canvas and encoded by the browser at quality 0.9 as lib/rectify.ts:157 does, stayed below 1 for all 36 of 240 sampled files that score above 1 directly (0.989 to 0.99991). If it ever happened the review would read \"100% match\" (ScanReview.tsx:57), as it does from 0.995 up."
 			}
 		],
 		"test": {
@@ -1538,7 +1538,7 @@
 			{
 				"field": "reach",
 				"decision": "reachable",
-				"reason": "The client can hold a printing the index no longer has. A review keeps the printing it was given in the page (ScanReview.tsx:49, 66-77) and Add sends it without asking again (ScanReview.tsx:84); the server checks it against the index it holds now (app/server/src/scan.ts:69-70). Run: a review left open while the server was stopped and started again was still open, and its Add sent the printing chosen before the restart. How a person gets there: a review, or a card search list, for a card they already own is open on a device; the index is replaced by one without that printing (an older bundle unpacked with make unbundle, or a full rebuild; the README's ordinary refresh only appends) and the server restarted; then Add. They see the notice \"Unknown printing <id>\" and nothing is stored. It is narrow, but no hand-made request is involved. Not run with a changed index."
+				"reason": "The client can hold a printing the index no longer has. A review keeps the printing it was given in the page (ScanReview.tsx:49, 63-68) and Add sends it without asking again (ScanReview.tsx:77); the server checks it against the index it holds now (app/server/src/scan.ts:69-70). Run: a review left open while the server was stopped and started again was still open, and its Add sent the printing chosen before the restart. How a person gets there: a review, or a card search list, for a card they already own is open on a device; the index is replaced by one without that printing (an older bundle unpacked with make unbundle, or a full rebuild; the README's ordinary refresh only appends) and the server restarted; then Add. They see the notice \"Unknown printing <id>\" and nothing is stored. It is narrow, but no hand-made request is involved. Not run with a changed index."
 			}
 		],
 		"test": {

@@ -4640,7 +4640,7 @@
 			{
 				"field": "reach",
 				"decision": "never",
-				"reason": "Nothing opens a built asset as a page: /assets/index-*.js and .css are loaded by the <script> and <link rel=\"stylesheet\"> of the built app/dist/index.html, the onnxruntime loader and wasm by app/web/src/lib/yolo.ts:54-55. The file name carries a build hash, so it cannot be guessed: it has to be copied out of the page source or the developer tools and typed. A hand-made request on a localhost or https origin. The reasoning is that of 2b.sw.tab-opens.manifest."
+				"reason": "Nothing opens a built asset as a page: /assets/index-*.js and .css are loaded by the <script> and <link rel=\"stylesheet\"> of the built app/dist/index.html, the onnxruntime loader and wasm by app/web/src/lib/yolo.ts:28-29. The file name carries a build hash, so it cannot be guessed: it has to be copied out of the page source or the developer tools and typed. A hand-made request on a localhost or https origin. The reasoning is that of 2b.sw.tab-opens.manifest."
 			}
 		],
 		"test": {
@@ -4704,7 +4704,7 @@
 			{
 				"field": "reach",
 				"decision": "never",
-				"reason": "Nothing opens /models/card-detector.onnx as a page: the detector fetches it as a file (app/web/src/lib/yolo.ts:22,55). No link or control leads to it; only its address typed in full on an origin where the worker runs. A hand-made request. The reasoning is that of 2b.sw.tab-opens.manifest."
+				"reason": "Nothing opens /models/card-detector.onnx as a page: the detector fetches it as a file (app/web/src/lib/yolo.ts:16,29). No link or control leads to it; only its address typed in full on an origin where the worker runs. A hand-made request. The reasoning is that of 2b.sw.tab-opens.manifest."
 			}
 		],
 		"test": {

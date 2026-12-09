@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { test } from 'node:test';
-import type { OrientedBox } from '../src/lib/yolo.ts';
+import type { Quad } from '../src/lib/rectify.ts';
 import { withGlobal } from './helpers.ts';
 
 // scan-pipeline.ts loads the detector (yolo.ts), whose two `?url` imports Vite turns into the address of an
@@ -57,21 +57,13 @@ test('a photo is downscaled to 2048 px on its long side, keeping its shape; one 
 // Phase 6, open decision 30: one photo is one card; a photo in which more than one card is found is not taken.
 // scan-pipeline.ts: nothing of a photo that is not taken is cut out.
 test('a photo in which several cards are found, or none, is not cut out: only how many were found is given', async () => {
-	const box: OrientedBox = {
-		cx: 32,
-		cy: 44,
-		width: 63,
-		height: 88,
-		angle: 0,
-		confidence: 0.9,
-		corners: [
-			[0, 0],
-			[63, 0],
-			[63, 88],
-			[0, 88],
-		],
-	};
-	const found = (n: number) => async () => Array.from({ length: n }, () => box);
+	const corners: Quad = [
+		[0, 0],
+		[63, 0],
+		[63, 88],
+		[0, 88],
+	];
+	const found = (n: number) => async () => Array.from({ length: n }, () => corners);
 	const photo = {} as ImageBitmap;
 
 	// A card is cut out by rectify.ts, which needs the browser's image and canvas elements; Node has none, so a

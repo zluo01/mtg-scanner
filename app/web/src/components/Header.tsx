@@ -45,7 +45,7 @@ const ToolButton = (p: { label: string; onClick: () => void; children: JSX.Eleme
 		type="button"
 		onClick={p.onClick}
 		aria-label={p.label}
-		class="flex h-9 items-center gap-1.5 rounded-control px-2.5 text-[13px] font-medium text-ink hover:bg-raised aria-expanded:bg-raised"
+		class="flex h-9 items-center gap-1.5 rounded-control px-2.5 text-[13px] font-medium text-ink hover:bg-raised"
 	>
 		{p.children}
 	</button>

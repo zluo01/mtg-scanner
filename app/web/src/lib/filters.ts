@@ -31,7 +31,6 @@ export const COLORS = [
 	{ value: 'C', label: 'Colorless' },
 	{ value: 'M', label: 'Multicolor' },
 ] as const;
-export type ColorKey = (typeof COLORS)[number]['value'];
 
 /** Every rarity Scryfall has, in its order, most common first. The chips and the Rarity sort both use this list. */
 export const RARITIES = ['common', 'uncommon', 'rare', 'special', 'mythic', 'bonus'] as const;
@@ -83,7 +82,10 @@ export const DEFAULT_VIEW: View = { query: '', sort: 'date', filters: EMPTY_FILT
 
 // ------------------------------------------------------------------ URL
 
-const LIST_KEYS: [keyof Filters & string, string][] = [
+/** The facets that hold a list of chosen values. */
+export type ListField = 'sets' | 'rarities' | 'types' | 'artists' | 'colors' | 'manaValues';
+
+const LIST_KEYS: [ListField, string][] = [
 	['sets', 'set'],
 	['rarities', 'rarity'],
 	['types', 'type'],
@@ -104,7 +106,7 @@ export function parseView(search: string): View {
 	const filters: Filters = { ...EMPTY_FILTERS };
 	for (const [field, key] of LIST_KEYS) {
 		const raw = p.get(key);
-		(filters[field] as string[]) = raw ? raw.split(',').filter(Boolean).map(unescapeItem) : [];
+		filters[field] = raw ? raw.split(',').filter(Boolean).map(unescapeItem) : [];
 	}
 	const foil = p.get('foil');
 	filters.foil = foil === 'foil' || foil === 'nonfoil' ? foil : 'any';
@@ -118,7 +120,7 @@ export function serializeView(view: View): string {
 	if (view.query) p.set('q', view.query);
 	if (view.sort !== 'date') p.set('sort', view.sort);
 	for (const [field, key] of LIST_KEYS) {
-		const list = view.filters[field] as string[];
+		const list = view.filters[field];
 		if (list.length > 0) p.set(key, list.map(escapeItem).join(','));
 	}
 	if (view.filters.foil !== 'any') p.set('foil', view.filters.foil);
@@ -130,7 +132,7 @@ export function serializeView(view: View): string {
 /** Number of active filter facets (what the toolbar badge shows). */
 export function activeFilterCount(f: Filters): number {
 	let n = 0;
-	for (const [field] of LIST_KEYS) if ((f[field] as string[]).length > 0) n++;
+	for (const [field] of LIST_KEYS) if (f[field].length > 0) n++;
 	if (f.foil !== 'any') n++;
 	if (f.multiples) n++;
 	return n;
@@ -144,7 +146,7 @@ export interface ActiveChip {
 	without: Filters;
 }
 
-const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+export const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export function activeChips(f: Filters, setName: (code: string) => string): ActiveChip[] {
 	const chips: ActiveChip[] = [];
@@ -156,12 +158,12 @@ export function activeChips(f: Filters, setName: (code: string) => string): Acti
 			label: f.foil === 'foil' ? 'Foil' : 'Not foil',
 			without: { ...f, foil: 'any' },
 		});
-	const list = (field: keyof Filters & string, label: (v: string) => string) => {
-		for (const v of f[field] as string[]) {
+	const list = (field: ListField, label: (v: string) => string) => {
+		for (const v of f[field]) {
 			chips.push({
 				key: `${field}:${v}`,
 				label: label(v),
-				without: { ...f, [field]: (f[field] as string[]).filter((x) => x !== v) },
+				without: { ...f, [field]: f[field].filter((x) => x !== v) },
 			});
 		}
 	};
@@ -221,7 +223,7 @@ const rarityRank = (rarity: string | null): number => {
 };
 const byName = (a: CardEntry, b: CardEntry) => a.name.localeCompare(b.name);
 
-export function compareCards(sort: SortKey): (a: CardEntry, b: CardEntry) => number {
+function compareCards(sort: SortKey): (a: CardEntry, b: CardEntry) => number {
 	switch (sort) {
 		case 'name':
 			return byName;

@@ -64,7 +64,7 @@ function CardTile(props: { card: CardEntry; onClick: () => void }) {
 					alt=""
 					class="transition-transform duration-150 group-active:scale-[0.98] group-focus-visible:ring-2 group-focus-visible:ring-accent"
 					onError={(e) => {
-						const img = e.currentTarget as HTMLImageElement;
+						const img = e.currentTarget;
 						if (!img.src.includes('scryfall.io')) img.src = scryfallImageUrl(props.card.scryfall_id);
 					}}
 				/>

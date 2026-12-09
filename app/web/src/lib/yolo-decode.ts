@@ -13,6 +13,7 @@
  * Coordinates are letterbox pixels; the angle is radians in image space
  * (y down), so a positive angle is a clockwise tilt on screen.
  */
+import type { Quad } from './rectify.ts';
 
 export interface RawDetection {
 	cx: number;
@@ -23,8 +24,6 @@ export interface RawDetection {
 	angle: number;
 	conf: number;
 }
-
-export type Corners = [[number, number], [number, number], [number, number], [number, number]];
 
 /** Parse either output layout into detections above `confThreshold`. */
 export function decodeOutput(
@@ -124,7 +123,7 @@ export function normalizePortrait(d: RawDetection): RawDetection {
  * Corners of a (portrait-normalised) box in clockwise order starting at the
  * card's top-left: TL, TR, BR, BL.
  */
-export function boxCorners(d: RawDetection): Corners {
+export function boxCorners(d: RawDetection): Quad {
 	const cos = Math.cos(d.angle);
 	const sin = Math.sin(d.angle);
 	const hw = d.w / 2;
@@ -135,5 +134,5 @@ export function boxCorners(d: RawDetection): Corners {
 		[hw, hh],
 		[-hw, hh],
 	];
-	return local.map(([x, y]) => [d.cx + x * cos - y * sin, d.cy + x * sin + y * cos]) as Corners;
+	return local.map(([x, y]) => [d.cx + x * cos - y * sin, d.cy + x * sin + y * cos]) as Quad;
 }

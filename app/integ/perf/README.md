@@ -82,7 +82,7 @@ by the browser itself (Phase 6, decision 37; `measures.ts`, which loads web-vita
 | `card-change:shown` | the same, its `finally` | the frame that shows the server's answer, the controls usable again, has been painted |
 | `card-delete:pressed` | `components/CardDetail.tsx`, `remove` | Delete is confirmed |
 | `card-search:typed` | `components/CardSearch.tsx`, `onInput` | text is typed in the card search |
-| `card-search:shown` | the same, `run`'s `finally` | the frame that shows its printings, or "No printings found", the spinner gone, has been painted (not for a search a newer one replaced) |
+| `card-search:shown` | the same, the end of `run` | the frame that shows its printings, or "No printings found", the spinner gone, has been painted (not for a search a newer one replaced) |
 | `import:chosen` | `components/SettingsSheet.tsx`, `importFile` | a Moxfield file is chosen |
 | `return-reload:taken` | `lib/library.ts`, `createReload` | the quiet load of the library starts: when the app is back in view, and when a change or a delete is answered "not found" (CardDetail's `failed`) |
 | `library:shown` | `lib/library.ts`, the library's store setter | the frame that shows any change of the library's list has been painted |

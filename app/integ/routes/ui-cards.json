@@ -4763,7 +4763,7 @@
 			{
 				"field": "repeats",
 				"decision": "not tried",
-				"reason": "Not run, as my brief orders. The map records no observation (\"not tried: the real server always returns five candidates\"), so there is nothing to repeat, and both verifiers put reach at never: identifyScan returns the index's five best hits (scan.ts:28, 36-47; faiss.ts:62), so an answer with no candidates is a hand-made reply. The verifiers do not differ on what happens, only on the label: each tried a hand-made reply and saw \"Not recognised\" with Discard and Search and no \"Show the closest guesses\" (ScanReview.tsx:169); A recorded that as no, B as not tried."
+				"reason": "Not run, as my brief orders. The map records no observation (\"not tried: the real server always returns five candidates\"), so there is nothing to repeat, and both verifiers put reach at never: identifyScan returns the index's five best hits (scan.ts:28, 36-47; faiss.ts:62), so an answer with no candidates is a hand-made reply. The verifiers do not differ on what happens, only on the label: each tried a hand-made reply and saw \"Not recognised\" with Discard and Search and no \"Show the closest guesses\" (ScanReview.tsx:152-162); A recorded that as no, B as not tried."
 			}
 		],
 		"test": {
@@ -4972,7 +4972,7 @@
 			{
 				"field": "reach",
 				"decision": "never",
-				"reason": "Same point as 2b.cards.detail.count.fail.200-html-after-write. The request is the app's (ScanReview.tsx:252 Add, add at :79-95, api.addScan at api.ts:69-73); the 201 reply is 602 bytes with Content-Length, sent in one piece. A 2xx that is not JSON after the copy was added needs something that forwards the write and then rewrites its successful reply, which neither a sign-in page, a reverse proxy (502/504 when it has no reply) nor a dropped connection does. The owner's ruling on Validation row 4 is about \"a reply lost just as a scan folds\": that is 2b.cards.review.add.fail.network-after-write, which both verifiers keep as rare and which carries the second-copy behaviour. Only page.route with route.fetch gets here."
+				"reason": "Same point as 2b.cards.detail.count.fail.200-html-after-write. The request is the app's (ScanReview.tsx:252 Add, add at :70-87, api.addScan at api.ts:69-73); the 201 reply is 602 bytes with Content-Length, sent in one piece. A 2xx that is not JSON after the copy was added needs something that forwards the write and then rewrites its successful reply, which neither a sign-in page, a reverse proxy (502/504 when it has no reply) nor a dropped connection does. The owner's ruling on Validation row 4 is about \"a reply lost just as a scan folds\": that is 2b.cards.review.add.fail.network-after-write, which both verifiers keep as rare and which carries the second-copy behaviour. Only page.route with route.fetch gets here."
 			}
 		],
 		"test": {

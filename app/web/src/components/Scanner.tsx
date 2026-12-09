@@ -30,7 +30,7 @@ type Phase =
 /** Formats every browser can decode; deliberately not `image/*` (see header). */
 const ACCEPT = 'image/jpeg,image/png,image/webp';
 const isHeic = (file: File) => /^image\/hei[cf]$/i.test(file.type) || /\.hei[cf]$/i.test(file.name);
-const isTouch = () => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
+const isTouch = () => window.matchMedia('(pointer: coarse)').matches;
 
 export function Scanner(props: { open: boolean; onClose: () => void }) {
 	const [foil, setFoil] = createSignal(false);

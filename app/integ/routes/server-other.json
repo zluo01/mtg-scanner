@@ -6878,7 +6878,7 @@
 			{
 				"field": "reach",
 				"decision": "reachable",
-				"reason": "The browser sends it, not the app's own code. In headless Chromium 157 at 440x956 over the LAN address, with the download of the wasm cut after 3 MB (a small proxy in front of my server dropping the connection once), the runtime asked for the file again at once and Chromium sent \"Range: bytes=2946454-2946454\" and then \"Range: bytes=2946454-13961844\", each with If-Range; both were answered 206 and the scanner loaded. The network dropping while the 14 MB file downloads (Scanner.tsx:48-51, yolo.ts:52-63) is enough. Seen in one run; Safari not tried."
+				"reason": "The browser sends it, not the app's own code. In headless Chromium 157 at 440x956 over the LAN address, with the download of the wasm cut after 3 MB (a small proxy in front of my server dropping the connection once), the runtime asked for the file again at once and Chromium sent \"Range: bytes=2946454-2946454\" and then \"Range: bytes=2946454-13961844\", each with If-Range; both were answered 206 and the scanner loaded. The network dropping while the 14 MB file downloads (Scanner.tsx:48-51, yolo.ts:26-37) is enough. Seen in one run; Safari not tried."
 			}
 		],
 		"test": {
@@ -8056,7 +8056,7 @@
 			{
 				"field": "reach",
 				"decision": "reachable",
-				"reason": "The browser sends it, not the app's own code. In headless Chromium 157 at 440x956 over the LAN address, with the download of /models/card-detector.onnx cut after 3 MB (a small proxy dropping the connection once), the sheet read \"The card detector did not load: Failed to fetch\"; on opening the scanner again (yolo.ts:58-61 clears the failed load, Scanner.tsx:48-51 starts it again) Chromium sent \"Range: bytes=2949120-2949120\" and \"Range: bytes=2949120-10038138\", each with If-Range; both were answered 206 and the detector loaded. Seen in one run; Safari not tried."
+				"reason": "The browser sends it, not the app's own code. In headless Chromium 157 at 440x956 over the LAN address, with the download of /models/card-detector.onnx cut after 3 MB (a small proxy dropping the connection once), the sheet read \"The card detector did not load: Failed to fetch\"; on opening the scanner again (yolo.ts:32-35 clears the failed load, Scanner.tsx:48-51 starts it again) Chromium sent \"Range: bytes=2949120-2949120\" and \"Range: bytes=2949120-10038138\", each with If-Range; both were answered 206 and the detector loaded. Seen in one run; Safari not tried."
 			}
 		],
 		"test": {

@@ -143,6 +143,8 @@ session's running total when the reading was taken.
 | Category 4 built; the cause of its differing renders found and shown; the tolerance decided (read on 8 December at 14:02) | `claude-fable-5-2` | 6,638 | 19,322,080 | 1,453,055,770 | 3,420,581 | 736.64 |
 | Category 4 reviewed, its findings fixed, the record written (read on 8 December at 17:46) | `claude-fable-5-2` | 6,698 | 20,056,686 | 1,470,366,724 | 3,457,215 | 753.32 |
 | Category 4 finished: the whole suite passing; the four categories committed (read on 8 December at 18:37) | `claude-fable-5-2` | 6,714 | 20,063,249 | 1,474,684,951 | 3,462,445 | 754.50 |
+| The frontend cleaned and checked by the four categories (read on 8 December at 23:32) | `claude-fable-5-2` | 6,832 | 20,941,029 | 1,508,625,318 | 3,514,871 | 777.43 |
+| The frontend cleanup committed; the backend read (read on 9 December at 01:18) | `claude-fable-5-2` | 6,896 | 20,985,678 | 1,528,710,343 | 3,542,036 | 783.25 |
 
 Cost everywhere in this document is the list-price equivalent, not an
 invoice. Rates per million tokens for Fable 5.2: input $8, cache write
@@ -710,6 +712,47 @@ was decided about it.
 
 One row per agent, read from the session's records on 8 December at
 17:46, when none of these agents was running.
+
+### The four categories used: a cleanup of the frontend
+
+The first change made under all four categories. Nothing a person sees
+or does was to change.
+
+#### Run record
+
+| Stage | Result | Left open |
+|-------|--------|-----------|
+| Scan | 2026-12-08. Two investigators, apart, read all of `app/web/src` (39 files, 3,847 lines) for code nothing uses, the same thing written twice and casts a type would remove: 13 and 15 claims, eleven of them the same, each tried in a scratch copy. Neither found a module worth splitting | |
+| Fix | Sixteen applied one at a time; the two that were judgement calls, each a few lines longer, were taken out again on the owner's word, leaving fourteen. 3,847 to 3,755 lines; the built JavaScript 173,058 to 172,201 bytes, the CSS 30,966 to 30,621 | |
+| Review | Two reviewers, apart, for each claim: nothing changed in what the app does or shows, and each better than before | |
+| The four categories | `make check` passes, coverage better in three files; `make integ` passes, 240 and 2,017 tests; `make ui` passes, 22 screens. `make perf`, against the baseline of the day before, showed the cleaned code a median of 13% slower over the interface's items; the unchanged code measured the same night was 15% slower, and the server's requests, which the cleanup does not touch, 12 to 18% slower in all three runs. Cleaned against unchanged the same night, the interface's items differ by a median of 0.0% (-6.7% to +5.1%). On the fourteen that were kept, `make check`, `make ui` and the whole of `make integ` were run again and pass (2026-12-09) | |
+
+#### Model and token use
+
+| Category | Stage | Agent | Model | Input tokens | Cache write tokens | Cache read tokens | Output tokens | Cost (USD) |
+|----------|-------|-------|-------|--------------|--------------------|-------------------|---------------|------------|
+| Frontend cleanup | Scan | The frontend read whole; each claim tried in a scratch copy; investigator A | `claude-opus-5-5` | 340 | 404,510 | 48,785,030 | 130,946 | 14.40 |
+| Frontend cleanup | Scan | The frontend read whole; each claim tried in a scratch copy; investigator B | `claude-opus-5-5` | 310 | 681,311 | 35,392,087 | 124,688 | 12.98 |
+| Frontend cleanup | Fix | The sixteen claims applied one at a time; documents and route maps | `claude-opus-5-5` | 262 | 1,126,437 | 31,170,074 | 135,737 | 14.58 |
+| Frontend cleanup | Review, group A | Each claim: anything changed, and better than before | `claude-opus-5-5` | 176 | 315,627 | 17,751,899 | 123,951 | 7.61 |
+| Frontend cleanup | Review, group B | Each claim: anything changed, and better than before | `claude-opus-5-5` | 162 | 303,135 | 14,491,256 | 115,141 | 6.72 |
+| Frontend cleanup | All stages | The 5 agents above, together | 5 on `claude-opus-5-5` | 1,250 | 2,831,020 | 147,590,346 | 630,463 | 56.29 |
+
+One row per agent, read from the session's records on 8 December at
+23:32, when none of these agents was running.
+
+The backend (`app/server/src` and `app/shared`, 2,718 lines) was read
+the same way by two investigators, apart. Both found it tidy: eight and
+nine small claims, about 2.5% of its lines, and `app.ts` one thing.
+Nothing of it is applied.
+
+| Category | Stage | Agent | Model | Input tokens | Cache write tokens | Cache read tokens | Output tokens | Cost (USD) |
+|----------|-------|-------|-------|--------------|--------------------|-------------------|---------------|------------|
+| Backend, read only | Scan | The backend read whole; each claim tried in a scratch copy; investigator A | `claude-opus-5-5` | 276 | 404,687 | 39,358,199 | 106,535 | 12.03 |
+| Backend, read only | Scan | The backend read whole; each claim tried in a scratch copy; investigator B | `claude-opus-5-5` | 296 | 421,454 | 44,895,766 | 130,277 | 13.69 |
+| Backend, read only | All stages | The 2 agents above, together | 2 on `claude-opus-5-5` | 572 | 826,141 | 84,253,965 | 236,812 | 25.72 |
+
+Read on 9 December at 01:18.
 
 ## Components
 

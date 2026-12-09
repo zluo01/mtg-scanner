@@ -9,6 +9,7 @@ import { Dialog, SheetFooter, SheetHeader } from '~/components/ui/Dialog';
 import { FoilToggle } from '~/components/ui/FoilToggle';
 import { Segmented } from '~/components/ui/Segmented';
 import { api, errorMessage, isNotFound } from '~/lib/api';
+import { capitalize } from '~/lib/filters';
 import { showUserImages } from '~/lib/image-pref';
 import { scryfallImageUrl, userImageUrl } from '~/lib/images';
 import { useLibrary } from '~/lib/library';
@@ -21,7 +22,6 @@ const IMAGE_OPTIONS: { value: ImageView; label: string }[] = [
 	{ value: 'photo', label: 'Your photo' },
 ];
 
-const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** Mana values are whole numbers except for a few half-mana cards. */
 const formatMana = (v: number | null) => (v === null ? '' : Number.isInteger(v) ? String(v) : v.toFixed(1));
 
@@ -189,7 +189,6 @@ export function CardDetail(props: {
 										<Button
 											variant="ghost"
 											size="icon"
-											class="h-9 w-9"
 											onClick={() => update({ count_change: -1 })}
 											disabled={busy() || c().count <= 1}
 											aria-label="One fewer copy"
@@ -200,7 +199,6 @@ export function CardDetail(props: {
 										<Button
 											variant="ghost"
 											size="icon"
-											class="h-9 w-9"
 											onClick={() => update({ count_change: 1 })}
 											disabled={busy()}
 											aria-label="One more copy"

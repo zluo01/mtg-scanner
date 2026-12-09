@@ -26,5 +26,3 @@ export function createUrlState() {
 		setFilters: (filters: Filters) => setView((v) => ({ ...v, filters })),
 	};
 }
-
-export type UrlState = ReturnType<typeof createUrlState>;
