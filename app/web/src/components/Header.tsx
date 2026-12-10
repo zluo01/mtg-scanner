@@ -1,5 +1,6 @@
-import { ArrowDownUp, Camera, Image, Search, Settings, SlidersHorizontal, X } from 'lucide-solid';
-import { createSignal, For, type JSX, Show } from 'solid-js';
+import { ArrowDownUp, Camera, Image, Search, Settings, SlidersHorizontal, X } from '@lucide/solid';
+import type { JSX } from '@solidjs/web';
+import { createSignal, For, flush, Show } from 'solid-js';
 import { Chip } from '~/components/ui/Chip';
 import {
 	activeChips,
@@ -26,7 +27,12 @@ export interface HeaderProps {
 	loading: boolean;
 }
 
-const IconButton = (p: { label: string; onClick: () => void; pressed?: boolean; children: JSX.Element }) => (
+const IconButton = (p: {
+	label: string;
+	onClick: () => void;
+	pressed?: 'true' | 'false';
+	children: JSX.Element;
+}) => (
 	<button
 		type="button"
 		onClick={p.onClick}
@@ -69,7 +75,8 @@ export function Header(props: HeaderProps) {
 
 	const openSearch = () => {
 		setSearchOpen(true);
-		queueMicrotask(() => mobileInput?.focus());
+		flush(); // the field is drawn now, so it can take the focus
+		mobileInput?.focus();
 	};
 	const closeSearch = () => {
 		setSearchOpen(false);
@@ -77,7 +84,7 @@ export function Header(props: HeaderProps) {
 	};
 
 	const SearchField = (p: { ref?: (el: HTMLInputElement) => void; class?: string }) => (
-		<div class={`relative ${p.class ?? ''}`}>
+		<div class={['relative', p.class]}>
 			<Search class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted" />
 			<input
 				ref={p.ref}
@@ -119,7 +126,7 @@ export function Header(props: HeaderProps) {
 							: 'Showing card art. Switch to your photos'
 					}
 					onClick={toggleUserImages}
-					pressed={showUserImages()}
+					pressed={showUserImages() ? 'true' : 'false'}
 				>
 					<Show when={showUserImages()} fallback={<Image class="h-5 w-5" />}>
 						<Camera class="h-5 w-5" />

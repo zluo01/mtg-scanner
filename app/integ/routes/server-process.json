@@ -630,7 +630,7 @@
 			{
 				"field": "reach",
 				"decision": "reachable",
-				"reason": "A full disk, a restart, and Add tapped again on the same review. ScanReview.tsx:77 sends every Add of one review with the same props.cardId and the same photo. When the photo folder is full the first Add answers 500 and images.ts:36 (writeFile) leaves a cut-short file under that id with no card; library.ts:55-57 writes a photo only when the image store does not already know the id, and images.ts:21-23 learns ids from the folder at start. Ran it on a 600 KB photo folder: on the same running server the second Add wrote the whole photo (201, 231,833 bytes served, the md5 sent); with the server restarted in between it answered 201 has_photo true and /scans/full-5.jpg kept the 147,456-byte cut-short file, not the 256,487 bytes sent. A is right only about content: what is adopted is that same scan's photo, cut short; a different card's photo under the id needs a hand-placed file."
+				"reason": "A full disk, a restart, and Add tapped again on the same review. ScanReview.tsx:95 sends every Add of one review with the same props.cardId and the same photo. When the photo folder is full the first Add answers 500 and images.ts:36 (writeFile) leaves a cut-short file under that id with no card; library.ts:55-57 writes a photo only when the image store does not already know the id, and images.ts:21-23 learns ids from the folder at start. Ran it on a 600 KB photo folder: on the same running server the second Add wrote the whole photo (201, 231,833 bytes served, the md5 sent); with the server restarted in between it answered 201 has_photo true and /scans/full-5.jpg kept the 147,456-byte cut-short file, not the 256,487 bytes sent. A is right only about content: what is adopted is that same scan's photo, cut short; a different card's photo under the id needs a hand-placed file."
 			}
 		],
 		"test": {
@@ -779,7 +779,7 @@
 			{
 				"field": "reach",
 				"decision": "reachable",
-				"reason": "It runs on the state of start.db-read-only, which a person reaches (a library first written by a server run as another user, e.g. under sudo, then started by the owner). CardDetail.tsx:64 sends the PUT (copies, foil, Wrong card?) and ScanReview.tsx:77 the POST. In the emulation PUT, DELETE and import answered 500 {\"error\":\"Internal server error\",\"status\":500} with 'attempt to write a readonly database' logged and the card unchanged; POST answered the same 500 with nothing stored: refused at the photo write (EACCES) when scans/ is the other user's too, as it is after a root run, and at the row, with the photo removed again as the map has it, when only cards.db is."
+				"reason": "It runs on the state of start.db-read-only, which a person reaches (a library first written by a server run as another user, e.g. under sudo, then started by the owner). CardDetail.tsx:64 sends the PUT (copies, foil, Wrong card?) and ScanReview.tsx:95 the POST. In the emulation PUT, DELETE and import answered 500 {\"error\":\"Internal server error\",\"status\":500} with 'attempt to write a readonly database' logged and the card unchanged; POST answered the same 500 with nothing stored: refused at the photo write (EACCES) when scans/ is the other user's too, as it is after a root run, and at the row, with the photo removed again as the map has it, when only cards.db is."
 			}
 		],
 		"test": {

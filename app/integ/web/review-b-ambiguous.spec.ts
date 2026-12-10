@@ -69,6 +69,9 @@ for (const vp of ALL_VIEWPORTS) {
 		await press(scanner.getByRole('button', { name: 'Search instead' }));
 		await expect(title, 'the card search').toHaveText('Find the card');
 		await expect(scanner.getByRole('searchbox')).toBeVisible();
+		// Its answer drawn first: from 640 px the sheet grows with the list and moves Back down, and a tap's
+		// click goes where the finger lifts, so an answer landing inside the tap would pick a printing.
+		await expect(scanner.getByRole('listitem').first(), "the search's answer").toBeVisible();
 
 		await press(scanner.getByRole('button', { name: 'Back' }));
 		await expect(title, 'the best guess, still not certain').toHaveText('Best guess');

@@ -104,11 +104,6 @@
 		"branches": 0,
 		"functions": 0
 	},
-	"web/src/lib/cn.ts": {
-		"lines": 0,
-		"branches": 0,
-		"functions": 0
-	},
 	"web/src/lib/duplicates.ts": {
 		"lines": 0,
 		"branches": 0,
@@ -135,9 +130,9 @@
 		"functions": 0
 	},
 	"web/src/lib/library.ts": {
-		"lines": 58,
+		"lines": 79,
 		"branches": 0,
-		"functions": 3
+		"functions": 2
 	},
 	"web/src/lib/marks.ts": {
 		"lines": 0,
@@ -145,12 +140,12 @@
 		"functions": 0
 	},
 	"web/src/lib/rectify.ts": {
-		"lines": 81,
+		"lines": 70,
 		"branches": 0,
 		"functions": 3
 	},
 	"web/src/lib/scan-pipeline.ts": {
-		"lines": 5,
+		"lines": 4,
 		"branches": 1,
 		"functions": 1
 	},
@@ -180,8 +175,8 @@
 		"functions": 0
 	},
 	"web/src/lib/yolo.ts": {
-		"lines": 79,
+		"lines": 64,
 		"branches": 0,
-		"functions": 4
+		"functions": 3
 	}
 }

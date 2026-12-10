@@ -4,7 +4,8 @@
  * the library itself, so they only ever offer values that exist.
  */
 import type { CardEntry } from '@shared/api';
-import { createMemo, createSignal, For, type JSX, Show } from 'solid-js';
+import type { JSX } from '@solidjs/web';
+import { createMemo, createSignal, For, Show } from 'solid-js';
 import { Button } from '~/components/ui/Button';
 import { Chip, ColorDot } from '~/components/ui/Chip';
 import { Dialog, SheetFooter, SheetHeader } from '~/components/ui/Dialog';

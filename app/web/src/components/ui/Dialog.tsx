@@ -9,8 +9,9 @@
  * a sheet is open (wheel and keys); the touch handler here lets a move
  * through only when a scrollable region inside the sheet can take it.
  */
-import { X } from 'lucide-solid';
-import { createEffect, type JSX, onCleanup, onMount, Show } from 'solid-js';
+import { X } from '@lucide/solid';
+import type { JSX } from '@solidjs/web';
+import { createEffect, onCleanup, onSettled, Show } from 'solid-js';
 import { Toasts } from '~/components/Toasts';
 import { keyboardRose, modalFit, sheetFit } from '~/lib/sheet-fit';
 
@@ -80,19 +81,22 @@ export function Dialog(props: DialogProps) {
 		el.style.setProperty('--sheet-visible', `${placed.height}px`);
 	};
 
-	createEffect(() => {
-		if (props.open) {
-			if (!el.open) el.showModal();
-		} else if (el.open) {
-			el.close();
-		}
-		fit();
-	});
+	createEffect(
+		() => props.open,
+		(open) => {
+			if (open) {
+				if (!el.open) el.showModal();
+			} else if (el.open) {
+				el.close();
+			}
+			fit();
+		},
+	);
 	onCleanup(() => {
 		if (el?.open) el.close();
 	});
 
-	onMount(() => {
+	onSettled(() => {
 		if (!vv) return;
 		// When the keyboard comes up the sheet gets shorter, and the field just
 		// tapped can end up below what it still shows: bring it back into sight.
@@ -111,17 +115,17 @@ export function Dialog(props: DialogProps) {
 		};
 		vv.addEventListener('resize', onResize);
 		vv.addEventListener('scroll', fit);
-		onCleanup(() => {
+		return () => {
 			vv.removeEventListener('resize', onResize);
 			vv.removeEventListener('scroll', fit);
-		});
+		};
 	});
 
 	// Touch: swipe down to close on phones (the sheet follows the finger
 	// once a touch starts on something that cannot scroll up; releasing past
 	// CLOSE_DISTANCE or flicking closes it, less springs back), and never let
 	// a move reach the page behind.
-	onMount(() => {
+	onSettled(() => {
 		let startX = 0;
 		let startY = 0;
 		let startTime = 0;
@@ -186,12 +190,12 @@ export function Dialog(props: DialogProps) {
 		el.addEventListener('touchmove', onMove, { passive: false });
 		el.addEventListener('touchend', onEnd);
 		el.addEventListener('touchcancel', onEnd);
-		onCleanup(() => {
+		return () => {
 			el.removeEventListener('touchstart', onStart);
 			el.removeEventListener('touchmove', onMove);
 			el.removeEventListener('touchend', onEnd);
 			el.removeEventListener('touchcancel', onEnd);
-		});
+		};
 	});
 
 	return (

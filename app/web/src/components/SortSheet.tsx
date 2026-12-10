@@ -1,5 +1,5 @@
 /** Pick the library order. One tap selects and closes. */
-import { Check } from 'lucide-solid';
+import { Check } from '@lucide/solid';
 import { For, Show } from 'solid-js';
 import { Dialog, SheetHeader } from '~/components/ui/Dialog';
 import { SORT_OPTIONS, type SortKey } from '~/lib/filters';
@@ -19,7 +19,7 @@ export function SortSheet(props: {
 						<li>
 							<button
 								type="button"
-								aria-pressed={props.value === o.value}
+								aria-pressed={props.value === o.value ? 'true' : 'false'}
 								onClick={() => {
 									props.onChange(o.value);
 									props.onClose();

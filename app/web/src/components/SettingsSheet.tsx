@@ -4,14 +4,14 @@
  * collection) and the app's full CSV; import reads a Moxfield collection
  * export.
  */
+import { FileDown, FileUp } from '@lucide/solid';
 import type { ImportMode, ImportResponse } from '@shared/api';
-import { FileDown, FileUp } from 'lucide-solid';
-import { createSignal, Show } from 'solid-js';
+import { createSignal, Show, useContext } from 'solid-js';
 import { Button, buttonClass } from '~/components/ui/Button';
 import { Dialog, SheetHeader } from '~/components/ui/Dialog';
 import { Segmented } from '~/components/ui/Segmented';
 import { api, errorMessage } from '~/lib/api';
-import { useLibrary } from '~/lib/library';
+import { LibraryContext } from '~/lib/library';
 import { setTheme, THEME_OPTIONS, theme } from '~/lib/theme';
 import { notify } from '~/lib/toast';
 
@@ -69,7 +69,7 @@ export function SettingsSheet(props: { open: boolean; onClose: () => void }) {
  * reports with its notice only.
  */
 function ImportSection() {
-	const library = useLibrary();
+	const library = useContext(LibraryContext);
 	const [mode, setMode] = createSignal<ImportMode>('set');
 	const [busy, setBusy] = createSignal(false);
 	/** The last import's result, with the mode it ran in. */

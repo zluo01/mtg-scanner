@@ -954,7 +954,7 @@
 			{
 				"field": "reach",
 				"decision": "reachable",
-				"reason": "The map's own set-up (renaming the file) is by hand, but a person meets the same 404 with two devices on one library. Run three times (phone twice, 1080p once): device A has the library open; device B deletes a card that has a photo from the card detail (CardDetail.tsx:95, DELETE /api/cards/:id 200; the server removes the photo, server library.ts:91-95); A's list is loaded once per page and never refreshed (web lib/library.ts:21), so when A taps the header toggle to photos (Header.tsx:113-125) its tile still asks for the photo (CardGrid.tsx:51): GET /scans/<id>.jpg 404, the tile falls back to the art (CardGrid.tsx:66-69) and the other photo stays. A test should reach the state this way, not by touching the scans directory."
+				"reason": "The map's own set-up (renaming the file) is by hand, but a person meets the same 404 with two devices on one library. Run three times (phone twice, 1080p once): device A has the library open; device B deletes a card that has a photo from the card detail (CardDetail.tsx:95, DELETE /api/cards/:id 200; the server removes the photo, server library.ts:91-95); A's list is loaded once per page and never refreshed (web lib/library.ts:21), so when A taps the header toggle to photos (Header.tsx:120-132) its tile still asks for the photo (CardGrid.tsx:51): GET /scans/<id>.jpg 404, the tile falls back to the art (CardGrid.tsx:66-69) and the other photo stays. A test should reach the state this way, not by touching the scans directory."
 			}
 		],
 		"test": {
@@ -1835,7 +1835,7 @@
 			{
 				"field": "stated",
 				"decision": "no",
-				"reason": "Nothing states it. The map's source is the component itself (Header.tsx:89-96, aria-label \"Clear search\", no comment), and no document mentions a clear control in the search field. As for search.empty-state-clear, a label read with AGENTS.md's rule on copy is the app describing itself, not a statement of what this control must do. Where focus goes afterwards is not stated either."
+				"reason": "Nothing states it. The map's source is the component itself (Header.tsx:96-103, aria-label \"Clear search\", no comment), and no document mentions a clear control in the search field. As for search.empty-state-clear, a label read with AGENTS.md's rule on copy is the app describing itself, not a statement of what this control must do. Where focus goes afterwards is not stated either."
 			}
 		],
 		"test": {
@@ -1954,7 +1954,7 @@
 			{
 				"field": "reach",
 				"decision": "never",
-				"reason": "The address is written once per input event (Header.tsx:85, url-state.ts:8-13). A person's typing does not make this burst: 260 keys at about nine a second, in Chromium with its own limit on history writes left on, kept all 260 in the address (run twice); a paste is one event, so one write, not many. That limit is 200 writes in 10 seconds; only a script or a held key passes it, and a held key needs a query of more than 200 characters, a value no real card has (the longest name in the index has 141). Two things the notes record: Playwright switches that limit off, so the map's observation holds only in the harness (with it on, the route's own burst left 200 of 260 characters in the address, twice); and Safari, whose limit is lower, was not tried."
+				"reason": "The address is written once per input event (Header.tsx:85, url-state.ts:8-16). A person's typing does not make this burst: 260 keys at about nine a second, in Chromium with its own limit on history writes left on, kept all 260 in the address (run twice); a paste is one event, so one write, not many. That limit is 200 writes in 10 seconds; only a script or a held key passes it, and a held key needs a query of more than 200 characters, a value no real card has (the longest name in the index has 141). Two things the notes record: Playwright switches that limit off, so the map's observation holds only in the harness (with it on, the route's own burst left 200 of 260 characters in the address, twice); and Safari, whose limit is lower, was not tried."
 			}
 		],
 		"test": {
@@ -4330,7 +4330,7 @@
 			{
 				"field": "stated",
 				"decision": "no",
-				"reason": "Nothing states what Reset does. FilterSheet.tsx:2-4 speaks of the footer's closing button and of the set and artist lists; Phase 5 names \"a 'Clear all'\" for the chip row, not the sheet's Reset, and its action-bar sentence only places buttons. A's quotes do not state it: \"Filters narrow the library first and the search runs inside that scope\" is about matching, and the label \"Reset\" (FilterSheet.tsx:152) read with AGENTS.md's rule on copy does not say what is reset, let alone that the search and the sort stay. A's own note says no sentence does."
+				"reason": "Nothing states what Reset does. FilterSheet.tsx:2-4 speaks of the footer's closing button and of the set and artist lists; Phase 5 names \"a 'Clear all'\" for the chip row, not the sheet's Reset, and its action-bar sentence only places buttons. A's quotes do not state it: \"Filters narrow the library first and the search runs inside that scope\" is about matching, and the label \"Reset\" (FilterSheet.tsx:153) read with AGENTS.md's rule on copy does not say what is reset, let alone that the search and the sort stay. A's own note says no sentence does."
 			}
 		],
 		"test": {
@@ -4840,7 +4840,7 @@
 			{
 				"field": "reach",
 				"decision": "reachable",
-				"reason": "Not only a hand-made link. The page reads whatever query it was opened with (url-state.ts:6; filters.ts:102-114 reads only the keys it knows) and rewrites the address without the rest (url-state.ts:8-13). The app never writes an unknown key (filters.ts:116-128), but a person opens one when a link to a view has passed through another program that adds a parameter of its own, such as the click id a social or messaging app appends to links opened from it. Unusual, but nothing in it is made by hand. A key left by an earlier version of the app is the same case and is already on the map as url.attention, which both verifiers put at rare."
+				"reason": "Not only a hand-made link. The page reads whatever query it was opened with (url-state.ts:6; filters.ts:102-114 reads only the keys it knows) and rewrites the address without the rest (url-state.ts:8-16). The app never writes an unknown key (filters.ts:116-128), but a person opens one when a link to a view has passed through another program that adds a parameter of its own, such as the click id a social or messaging app appends to links opened from it. Unusual, but nothing in it is made by hand. A key left by an earlier version of the app is the same case and is already on the map as url.attention, which both verifiers put at rare."
 			}
 		],
 		"test": {
@@ -4871,7 +4871,7 @@
 			{
 				"field": "reach",
 				"decision": "reachable",
-				"reason": "As url.unknown-key: a link to a view the app wrote (here q=titan) that has passed through another program which added a parameter of its own. The page reads it at url-state.ts:6, keeps the key it knows (filters.ts:102-114) and rewrites the address without the other (url-state.ts:8-13). Unusual, not hand-made."
+				"reason": "As url.unknown-key: a link to a view the app wrote (here q=titan) that has passed through another program which added a parameter of its own. The page reads it at url-state.ts:6, keeps the key it knows (filters.ts:102-114) and rewrites the address without the other (url-state.ts:8-16). Unusual, not hand-made."
 			}
 		],
 		"test": {
@@ -5252,7 +5252,7 @@
 			{
 				"field": "reach",
 				"decision": "never",
-				"reason": "No real value has a percent sign: in the index metadata (114,818 rows) none of the 35,800 card names, 765 set codes, 765 set names, 17,512 collector numbers or 2,547 artists holds one. The set half therefore needs a made-up set code (the Set and Artist lists offer only the library's own values, FilterSheet.tsx:46-47), and both addresses in the route are hand-made: the app writes a typed percent as q=100%25 (filters.ts:120 and 128), never raw. A person can type a percent sign into the search, as B says, but only as a value no real card, set or number has."
+				"reason": "No real value has a percent sign: in the index metadata (114,818 rows) none of the 35,800 card names, 765 set codes, 765 set names, 17,512 collector numbers or 2,547 artists holds one. The set half therefore needs a made-up set code (the Set and Artist lists offer only the library's own values, FilterSheet.tsx:47-48), and both addresses in the route are hand-made: the app writes a typed percent as q=100%25 (filters.ts:120 and 128), never raw. A person can type a percent sign into the search, as B says, but only as a value no real card, set or number has."
 			}
 		],
 		"test": {
@@ -5439,7 +5439,7 @@
 			{
 				"field": "stated",
 				"decision": "differently",
-				"reason": "Stated: the server answers any such path with the app (app/server/src/app.ts:301-302: \"Single-page app: every other GET renders the shell, except paths that look like files\"; docs/phase5-interface.md, REST API: \"GET /* ... SPA\"). Not stated: that the path stays in the address and that the view in the query applies there; url-state.ts:9 does it, and README's \"The whole view lives in the URL\" does not speak of paths. The map's 'unspecified' is right for the second half of what it observed and wrong for the first. Both verifiers put reach at never, so no test follows either way."
+				"reason": "Stated: the server answers any such path with the app (app/server/src/app.ts:301-302: \"Single-page app: every other GET renders the shell, except paths that look like files\"; docs/phase5-interface.md, REST API: \"GET /* ... SPA\"). Not stated: that the path stays in the address and that the view in the query applies there; url-state.ts:11 does it, and README's \"The whole view lives in the URL\" does not speak of paths. The map's 'unspecified' is right for the second half of what it observed and wrong for the first. Both verifiers put reach at never, so no test follows either way."
 			}
 		],
 		"test": {

@@ -1,5 +1,5 @@
 /* @refresh reload */
-import { render } from 'solid-js/web';
+import { render } from '@solidjs/web';
 import { App } from './App';
 import { registerServiceWorker } from './lib/sw-register';
 import './styles.css';

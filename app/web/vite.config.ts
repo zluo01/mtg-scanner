@@ -1,6 +1,6 @@
+import solid from '@solidjs/vite-plugin';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
-import solid from 'vite-plugin-solid';
 
 // In development the API server runs separately (server/, port 3000) and
 // Vite proxies the dynamic routes to it. In production the server serves

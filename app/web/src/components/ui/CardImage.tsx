@@ -1,7 +1,7 @@
 /** A card-shaped image frame; the one visual motif the whole app shares. */
-import { ImageOff } from 'lucide-solid';
-import { type JSX, Show } from 'solid-js';
-import { cn } from '~/lib/cn';
+import { ImageOff } from '@lucide/solid';
+import type { JSX } from '@solidjs/web';
+import { Show } from 'solid-js';
 
 export function CardImage(props: {
 	/** `null` when there is nothing to show yet. */
@@ -11,7 +11,8 @@ export function CardImage(props: {
 	onError?: JSX.EventHandler<HTMLImageElement, Event>;
 }) {
 	return (
-		<div class={cn('card-frame', props.class)}>
+		// One string, not an array: every tile draws this frame, and an array's names are added one by one.
+		<div class={props.class ? `card-frame ${props.class}` : 'card-frame'}>
 			<Show
 				when={props.src}
 				fallback={

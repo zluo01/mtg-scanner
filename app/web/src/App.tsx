@@ -1,6 +1,6 @@
+import { Camera } from '@lucide/solid';
 import type { CardEntry } from '@shared/api';
-import { Camera } from 'lucide-solid';
-import { createMemo, createSignal, Show } from 'solid-js';
+import { createMemo, createSignal, Errored, Show } from 'solid-js';
 import { CardDetail } from '~/components/CardDetail';
 import { CardGrid } from '~/components/CardGrid';
 import { FilterSheet } from '~/components/FilterSheet';
@@ -34,34 +34,36 @@ export function App() {
 	const clearFilters = () => url.setFilters(EMPTY_FILTERS);
 
 	return (
-		<LibraryContext.Provider value={library}>
+		<LibraryContext value={library}>
 			<div class="flex min-h-dvh flex-col bg-bg text-ink">
-				<Header
-					view={url.view()}
-					onQuery={url.setQuery}
-					onFilters={url.setFilters}
-					onOpenSort={() => setSortOpen(true)}
-					onOpenFilters={() => setFiltersOpen(true)}
-					onOpenSettings={() => setSettingsOpen(true)}
-					setName={(code) => setNames().get(code) ?? code.toUpperCase()}
-					total={library.cards().length}
-					visible={visible().length}
-					loading={library.loading()}
-				/>
-
-				<main class="mx-auto w-full max-w-6xl flex-1 px-4 pt-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))]">
-					<Show
-						when={!library.error()}
-						fallback={
+				{/* The first load of the library, if it fails, ends here, and Try again asks for it again. */}
+				<Errored
+					fallback={(error, reset) => (
+						<main class={MAIN}>
 							<div class="mx-auto flex max-w-xs flex-col items-center pt-16 text-center">
 								<h2 class="text-[17px] font-semibold">Can't reach the server</h2>
-								<p class="mt-2 text-[15px] text-muted">{errorMessage(library.error())}</p>
-								<Button class="mt-6" onClick={library.refetch}>
+								<p class="mt-2 text-[15px] text-muted">{errorMessage(error())}</p>
+								<Button class="mt-6" onClick={reset}>
 									Try again
 								</Button>
 							</div>
-						}
-					>
+						</main>
+					)}
+				>
+					<Header
+						view={url.view()}
+						onQuery={url.setQuery}
+						onFilters={url.setFilters}
+						onOpenSort={() => setSortOpen(true)}
+						onOpenFilters={() => setFiltersOpen(true)}
+						onOpenSettings={() => setSettingsOpen(true)}
+						setName={(code) => setNames().get(code) ?? code.toUpperCase()}
+						total={library.cards().length}
+						visible={visible().length}
+						loading={library.loading()}
+					/>
+
+					<main class={MAIN}>
 						<Show
 							when={!library.loading() || library.cards().length > 0}
 							fallback={
@@ -82,39 +84,41 @@ export function App() {
 								onClearFilters={clearFilters}
 							/>
 						</Show>
+					</main>
+
+					<Show when={!empty()}>
+						<button
+							type="button"
+							onClick={() => setScannerOpen(true)}
+							aria-label="Scan a card"
+							class="fixed right-5 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-30 flex h-16 w-16 items-center justify-center rounded-full bg-accent text-on-accent shadow-[0_8px_24px_rgba(0,0,0,0.35)] transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+						>
+							<Camera class="h-7 w-7" />
+						</button>
 					</Show>
-				</main>
 
-				<Show when={!empty()}>
-					<button
-						type="button"
-						onClick={() => setScannerOpen(true)}
-						aria-label="Scan a card"
-						class="fixed right-5 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-30 flex h-16 w-16 items-center justify-center rounded-full bg-accent text-on-accent shadow-[0_8px_24px_rgba(0,0,0,0.35)] transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
-					>
-						<Camera class="h-7 w-7" />
-					</button>
-				</Show>
-
-				<Scanner open={scannerOpen()} onClose={() => setScannerOpen(false)} />
-				<CardDetail card={selected()} onClose={() => setSelectedId(null)} onSelect={setSelectedId} />
-				<SortSheet
-					open={sortOpen()}
-					onClose={() => setSortOpen(false)}
-					value={url.sort()}
-					onChange={url.setSort}
-				/>
-				<SettingsSheet open={settingsOpen()} onClose={() => setSettingsOpen(false)} />
-				<FilterSheet
-					open={filtersOpen()}
-					onClose={() => setFiltersOpen(false)}
-					cards={library.cards()}
-					filters={url.filters()}
-					onChange={url.setFilters}
-					visible={visible().length}
-				/>
+					<Scanner open={scannerOpen()} onClose={() => setScannerOpen(false)} />
+					<CardDetail card={selected()} onClose={() => setSelectedId(null)} onSelect={setSelectedId} />
+					<SortSheet
+						open={sortOpen()}
+						onClose={() => setSortOpen(false)}
+						value={url.sort()}
+						onChange={url.setSort}
+					/>
+					<SettingsSheet open={settingsOpen()} onClose={() => setSettingsOpen(false)} />
+					<FilterSheet
+						open={filtersOpen()}
+						onClose={() => setFiltersOpen(false)}
+						cards={library.cards()}
+						filters={url.filters()}
+						onChange={url.setFilters}
+						visible={visible().length}
+					/>
+				</Errored>
 				<Toasts />
 			</div>
-		</LibraryContext.Provider>
+		</LibraryContext>
 	);
 }
+
+const MAIN = 'mx-auto w-full max-w-6xl flex-1 px-4 pt-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))]';

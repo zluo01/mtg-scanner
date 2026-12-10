@@ -1,7 +1,7 @@
 # Phase 6: Validator
 
 **Status**: All four categories are built. Categories 1 and 2: the unit
-suite went from 92 tests to 283, and the integration suite holds 2,257 tests
+suite went from 92 tests to 282, and the integration suite holds 2,257 tests
 for 691 routes, on the real server and in Chromium (`make integ`).
 Category 3: the performance check (`make perf`) is built, and so is the
 change it led to, a scan taken off the server's thread (decision 38);
@@ -146,6 +146,7 @@ session's running total when the reading was taken.
 | The frontend cleaned and checked by the four categories (read on 8 December at 23:32) | `claude-fable-5-2` | 6,832 | 20,941,029 | 1,508,625,318 | 3,514,871 | 777.43 |
 | The frontend cleanup committed; the backend read (read on 9 December at 01:18) | `claude-fable-5-2` | 6,896 | 20,985,678 | 1,528,710,343 | 3,542,036 | 783.25 |
 | The backend cleanup applied, reviewed and committed (read on 9 December at 04:21) | `claude-fable-5-2` | 6,988 | 21,055,828 | 1,559,872,178 | 3,586,927 | 792.40 |
+| The frontend moved to SolidJS 2 (read on 9 December at 16:15) | `claude-fable-5-2` | 7,266 | 23,029,449 | 1,589,713,252 | 3,755,451 | 836.69 |
 
 Cost everywhere in this document is the list-price equivalent, not an
 invoice. Rates per million tokens for Fable 5.2: input $8, cache write
@@ -763,6 +764,48 @@ whole of `make integ` pass (2026-12-09).
 | Backend cleanup | All stages | The 5 agents above, together | 5 on `claude-opus-5-5` | 1,062 | 1,630,387 | 130,497,314 | 477,303 | 43.80 |
 
 Read on 9 December at 04:21.
+
+### The four categories used: the frontend moved to SolidJS 2
+
+The first change under the four categories that was meant to change the
+code's shape: SolidJS 1.9 to 2.0.5, with what the app did by hand given
+to the framework where it provides it. `make perf` is what found its
+two faults.
+
+#### Run record
+
+| Stage | Result | Left open |
+|-------|--------|-----------|
+| Scan | 2026-12-09. Two investigators, apart, read SolidJS 2's documentation and its guide for moving from 1.x, and each made the move in a scratch copy, a commit a step: first what must change to run on 2, then each thing the app did by hand that the framework provides. Both copies passed the unit tests, the 22 screens and the 2,017 tests of the interface | |
+| Fix | Eight steps in the repository: runs on 2 (`solid-js` 2.0.5 with `@solidjs/web`, `@solidjs/vite-plugin` and `@lucide/solid`); `class` given arrays, `cn` gone; the context without its wrapper; writable derived signals for the effect that reset the card's sheet; the card search as an async memo with `Loading` and `Errored`; a change, a delete and an Add as actions with an optimistic store over the library; the library loaded by an async store; `flush()` before a focus | |
+| The four categories, first | `make check`, `make ui` and the interface's 2,017 tests passed. `make perf`, against the commit measured the same morning, did not: opening the app, the library's search and filter, a delete and an Add 20 to 41% slower, and after an import into a loaded library the list shown ten seconds late | |
+| Cause | Two investigators, apart, each with a reproduction outside the app. The ten seconds: `refresh` of an async store whose rows have readers; when the answer lands, SolidJS 2.0.5 rescans every reader's dependencies once per field read, which grows with the square of the rows (3,500 rows: one task of 4 to 5 s on a quiet machine, the page frozen; the framework alone, 2.4 to 5.7 s). The slower items: an optimistic store chained over the list made every read of a card's field cost 4 to 5 times a plain store's, and `class` arrays on what each tile draws cost one `classList.add` a name. The runtime alone (the first step) was level with 1.9, and all eleven marks at the same point of their flows | |
+| Fix, second | The reload after an import written through the store's setter with `reconcile`, as the reload on return is; the optimistic store over the list replaced by one optimistic value in the card's sheet; one class string on `CardImage` and `Badge` | |
+| Review | Two reviewers, apart, of the move and then of the second fix. The move: two sentences no longer true, a memo and a cleanup nothing needed, listeners removed the 1.x way, casts that `Match` replaces. The second fix: Close did nothing while a change was on its way, because the sheet's `open` read the optimistic card; put right | |
+| The four categories, last | `make check` passes, 282 tests; the coverage baseline saved anew, `lib/library.ts` from 58 to 79 uncovered lines, all in `createLibrary`, which needs a browser. `make ui` passes, 22 screens. `make integ`: 240 of 240, and 2,016 of 2,017; the one, `2b.cards.review.ambiguous.search` at the tablet, was the test's own race, made to fail on 1.9 as well: it pressed Back while the card search's first answer was on its way, and from 640 px the sheet grows with the list, so the press lands on a result. The test now waits for the answer and passes. `make perf`, the commit and then the tree (the card search and the scans, which the move does not touch, within 5% of each other): opening +1.7%, the library's search -1.1% and +0.9%, the filter -2.3% and +3.8%, the sort -19%, a card's change -31%, a delete +3.8%, an Add -9% and -24%, an import of one row +1.2%, of 3,500 rows into an empty library +18% | The +18%: the price of the library's first load staying in the framework's async store. A press on Back that lands on a result when the answer arrives under it, on 1.9 and on 2 alike, was left as it is |
+
+A person sees three things differently: after a failed card search the
+message stays until the next answer arrives; a first load of the library
+that fails shows "Can't reach the server" with "Try again", where it
+showed a spinner for ever; and the tile behind an open sheet shows a new
+count when the server answers, not at the press. The built JavaScript
+went from 172,201 to 250,803 bytes (58 to 85 kB gzip).
+
+#### Model and token use
+
+| Category | Stage | Agent | Model | Input tokens | Cache write tokens | Cache read tokens | Output tokens | Cost (USD) |
+|----------|-------|-------|-------|--------------|--------------------|-------------------|---------------|------------|
+| SolidJS 2 | Scan | The documentation read, the move made in a scratch copy; investigator A | `claude-opus-5-5` | 598 | 2,076,818 | 138,338,642 | 218,943 | 42.43 |
+| SolidJS 2 | Scan | The documentation read, the move made in a scratch copy; investigator B | `claude-opus-5-5` | 630 | 1,580,393 | 162,252,811 | 272,341 | 45.80 |
+| SolidJS 2 | Fix | The eight steps, then the second fix; documents and route maps | `claude-opus-5-5` | 540 | 2,651,559 | 122,538,895 | 232,018 | 42.41 |
+| SolidJS 2 | Review, group A | The move, then the second fix | `claude-opus-5-5` | 466 | 2,234,785 | 97,503,028 | 169,400 | 34.06 |
+| SolidJS 2 | Review, group B | The move, then the second fix | `claude-opus-5-5` | 292 | 1,840,026 | 48,343,796 | 125,046 | 21.37 |
+| SolidJS 2 | Scan | The cause of the slower items and of the import's ten seconds; investigator A | `claude-opus-5-5` | 850 | 668,507 | 198,465,563 | 291,031 | 48.86 |
+| SolidJS 2 | Scan | The cause of the slower items and of the import's ten seconds; investigator B | `claude-opus-5-5` | 730 | 682,864 | 167,463,431 | 253,060 | 41.97 |
+| SolidJS 2 | Scan | The cause of the one test that failed | `claude-opus-5-5` | 160 | 252,427 | 14,267,777 | 114,104 | 6.40 |
+| SolidJS 2 | All stages | The 8 agents above, together | 8 on `claude-opus-5-5` | 4,266 | 11,987,379 | 949,173,943 | 1,675,943 | 283.30 |
+
+Read on 9 December at 16:15.
 
 ## Components
 

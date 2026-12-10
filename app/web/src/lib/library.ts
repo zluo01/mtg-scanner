@@ -1,18 +1,28 @@
 /**
- * The user's card library as reactive state. One resource holds the list;
- * mutations patch it locally for instant feedback and the server response
- * (which is authoritative) is merged back in.
+ * The user's card library as reactive state. One store holds the list as the
+ * server answered it, and the server's answer to a change (which is
+ * authoritative) is merged into it. The open card's detail shows a change at
+ * once with an optimistic value of its own (CardDetail).
  */
-import type { CardEntry } from '@shared/api';
-import { type Accessor, createContext, createResource, onCleanup, type Signal, useContext } from 'solid-js';
-import { createStore, reconcile, unwrap } from 'solid-js/store';
+import type { CardEntry, LibraryResponse } from '@shared/api';
+import {
+	type Accessor,
+	action,
+	createContext,
+	createOptimistic,
+	createStore,
+	onFlush,
+	onSettled,
+	reconcile,
+} from 'solid-js';
 import { api } from './api.ts';
 import { markPainted } from './marks.ts';
 
 export interface Library {
+	/** What the server holds. */
 	cards: Accessor<CardEntry[]>;
+	/** The list is loading: the first time, or again after an import. A failed first load reaches App's `Errored`. */
 	loading: Accessor<boolean>;
-	error: Accessor<unknown>;
 	refetch: () => void;
 	/** Load the list again the quiet way a return to the app does (`createReload`). */
 	reload: () => void;
@@ -20,6 +30,13 @@ export interface Library {
 	upsert: (card: CardEntry) => void;
 	remove: (cardId: string) => void;
 }
+
+/** Insert or replace a card in place, keeping the object of a card already held. */
+const put = (card: CardEntry) => (list: CardEntry[]) => {
+	const held = list.find((c) => c.card_id === card.card_id);
+	if (held) reconcile(card, 'card_id')(held);
+	else list.unshift(card);
+};
 
 /**
  * Loading the list again when the app comes back into view (Phase 6,
@@ -51,75 +68,83 @@ export function createReload(load: () => Promise<CardEntry[]>, apply: (cards: Ca
 	};
 }
 
-/**
- * Where the resource keeps the list: a store, reconciled by card id (Solid's
- * `storage` option), so that a list loaded again keeps each card's own
- * object, as query libraries do. A card that did not change is left as it
- * is, and one that did is changed in place, so nothing on screen is drawn
- * again but what changed: not the grid's tiles, not an open card's sheet
- * (Phase 6, decision 24).
- */
-function keptByCardId(initial: CardEntry[] | undefined): Signal<CardEntry[] | undefined> {
-	const [store, setStore] = createStore({ list: initial });
-	const set = (next: CardEntry[] | ((prev: CardEntry[] | undefined) => CardEntry[])) => {
-		const list = typeof next === 'function' ? next(unwrap(store.list)) : next;
-		setStore('list', reconcile(list, { key: 'card_id' }));
-		markPainted('library:shown');
-		return store.list;
-	};
-	return [() => store.list, set] as Signal<CardEntry[] | undefined>;
-}
-
 export function createLibrary(): Library {
-	const [cards, { refetch, mutate }] = createResource<CardEntry[]>(async () => (await api.library()).cards, {
-		initialValue: [],
-		storage: keptByCardId,
-	});
-	const fresh = createReload(
-		async () => (await api.library()).cards,
-		(list) => mutate(list),
+	/**
+	 * The list as the server answers it: loaded the first time by the store itself, and every later time
+	 * (a return to the app, an import) written by its setter, reconciled by card id, so that a list loaded
+	 * again keeps each card's own object, as query libraries do. A card that did not change is left as it
+	 * is, and one that did is changed in place, so nothing on screen is drawn again but what changed: not
+	 * the grid's tiles, not an open card's sheet (Phase 6, decision 24). Until the first answer the seed
+	 * stands, an empty list not yet loaded, so that nothing waits for it.
+	 */
+	const [held, setHeld] = createStore(
+		async () => {
+			const list = (await api.library()).cards;
+			markPainted('library:shown');
+			return { list, loaded: true };
+		},
+		{ list: [] as CardEntry[], loaded: false },
+		{ key: 'card_id', seedLoadingValue: true },
 	);
-	// The tab or the app shown again, or the window focused again.
-	const onVisible = () => {
-		if (document.visibilityState === 'visible') void fresh.reload();
+	const set = (change: (list: CardEntry[]) => void) => {
+		setHeld((draft) => {
+			change(draft.list);
+		});
+		markPainted('library:shown');
 	};
-	const onFocus = () => void fresh.reload();
-	document.addEventListener('visibilitychange', onVisible);
-	window.addEventListener('focus', onFocus);
-	onCleanup(() => {
-		document.removeEventListener('visibilitychange', onVisible);
-		window.removeEventListener('focus', onFocus);
+	const replace = (list: CardEntry[]) => set(reconcile(list, 'card_id'));
+	/**
+	 * Loading again after an import: the answer written by the setter's keyed `reconcile`, as a return to the
+	 * app writes it, in an action whose optimistic flag reads "loading" until it lands. A load that fails
+	 * leaves the list as it was.
+	 */
+	const [reloading, setReloading] = createOptimistic(false);
+	const reloadAll = action(function* () {
+		setReloading(true);
+		try {
+			const { cards: list }: LibraryResponse = yield api.library();
+			replace(list);
+		} catch {
+			// What is on screen stays; the next return to the app loads it again.
+		}
+	});
+	const fresh = createReload(async () => (await api.library()).cards, replace);
+	// The tab or the app shown again, or the window focused again.
+	onSettled(() => {
+		const onVisible = () => {
+			if (document.visibilityState === 'visible') void fresh.reload();
+		};
+		const onFocus = () => void fresh.reload();
+		document.addEventListener('visibilitychange', onVisible);
+		window.addEventListener('focus', onFocus);
+		return () => {
+			document.removeEventListener('visibilitychange', onVisible);
+			window.removeEventListener('focus', onFocus);
+		};
 	});
 	return {
-		cards,
-		loading: () => cards.loading,
-		error: () => cards.error,
+		cards: () => held.list,
+		loading: () => !held.loaded || reloading(),
 		refetch: () => {
 			fresh.changed(); // after an import: its own load is the one that counts
-			void refetch();
+			// Its own update, after what the import wrote, which would otherwise wait for the load (`onFlush`).
+			onFlush(() => void reloadAll());
 		},
 		reload: () => void fresh.reload(),
 		upsert: (card) => {
 			fresh.changed();
-			mutate((list) => {
-				const i = list.findIndex((c) => c.card_id === card.card_id);
-				if (i < 0) return [card, ...list];
-				const next = list.slice();
-				next[i] = card;
-				return next;
-			});
+			set(put(card));
 		},
 		remove: (cardId) => {
 			fresh.changed();
-			mutate((list) => list.filter((c) => c.card_id !== cardId));
+			// Spliced out: a filtered list written over this one would make the next reconcile redraw every row.
+			set((list) => {
+				const i = list.findIndex((c) => c.card_id === cardId);
+				if (i >= 0) list.splice(i, 1);
+			});
 		},
 	};
 }
 
+/** Read with `useContext`, which throws when no provider is above (the context has no default). */
 export const LibraryContext = createContext<Library>();
-
-export function useLibrary(): Library {
-	const lib = useContext(LibraryContext);
-	if (!lib) throw new Error('useLibrary must be used inside LibraryContext');
-	return lib;
-}

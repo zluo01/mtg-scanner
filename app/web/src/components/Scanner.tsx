@@ -8,9 +8,9 @@
  * hence `lib/ids.ts`. Browsers cannot decode HEIC; with HEIC absent from the
  * accept list iOS transcodes to JPEG on selection.
  */
+import { Upload } from '@lucide/solid';
 import type { CardEntry, IdentifyResponse } from '@shared/api';
-import { Upload } from 'lucide-solid';
-import { createEffect, createSignal, Match, onCleanup, Show, Switch } from 'solid-js';
+import { createEffect, createSignal, Match, Show, Switch } from 'solid-js';
 import { ScanReview } from '~/components/ScanReview';
 import { Button } from '~/components/ui/Button';
 import { Dialog, SheetHeader } from '~/components/ui/Dialog';
@@ -45,19 +45,30 @@ export function Scanner(props: { open: boolean; onClose: () => void }) {
 	/** Moves on when the sheet closes, so the photo being worked on is abandoned. */
 	let closes = 0;
 	const processing = () => phase().kind === 'processing';
+	/** The phase when it is that kind, else nothing: what `<Match>` and `<Show>` narrow to. */
+	const working = () => {
+		const p = phase();
+		return p.kind === 'processing' ? p : undefined;
+	};
+	const review = () => {
+		const p = phase();
+		return p.kind === 'review' ? p : undefined;
+	};
 
 	// Warm the detector as soon as the sheet opens.
-	createEffect(() => {
-		if (props.open)
-			loadDetector().catch((err) => setNotice(`The card detector did not load: ${errorMessage(err)}`));
-	});
+	createEffect(
+		() => props.open,
+		(open) => {
+			if (open)
+				loadDetector().catch((err) => setNotice(`The card detector did not load: ${errorMessage(err)}`));
+		},
+	);
 
 	const clearPreview = () => {
 		const url = preview();
 		if (url) URL.revokeObjectURL(url);
 		setPreview(null);
 	};
-	onCleanup(clearPreview);
 
 	const process = async (file: File) => {
 		performance.mark('scan:chosen');
@@ -138,22 +149,19 @@ export function Scanner(props: { open: boolean; onClose: () => void }) {
 	return (
 		<Dialog open={props.open} onClose={close} label="Scan cards">
 			<Switch>
-				<Match when={phase().kind === 'review'}>
-					{(() => {
-						const p = phase() as Extract<Phase, { kind: 'review' }>;
-						return (
-							<ScanReview
-								result={p.result}
-								cardId={p.detection.cardId}
-								image={p.detection.jpeg}
-								previewUrl={p.detection.previewUrl}
-								foil={foil()}
-								onClose={close}
-								onAdded={added}
-								onDiscarded={backToPick}
-							/>
-						);
-					})()}
+				<Match when={review()}>
+					{(p) => (
+						<ScanReview
+							result={p().result}
+							cardId={p().detection.cardId}
+							image={p().detection.jpeg}
+							previewUrl={p().detection.previewUrl}
+							foil={foil()}
+							onClose={close}
+							onAdded={added}
+							onDiscarded={backToPick}
+						/>
+					)}
 				</Match>
 
 				<Match when={true}>
@@ -165,9 +173,10 @@ export function Scanner(props: { open: boolean; onClose: () => void }) {
 					<div class="px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
 						{/* biome-ignore lint/a11y/noStaticElementInteractions: drag-and-drop target only; the button inside is the pointer/keyboard control */}
 						<div
-							class={`relative flex min-h-[19rem] flex-col items-center justify-center gap-5 rounded-card border-2 border-dashed p-6 text-center transition-colors ${
-								dragging() ? 'border-accent bg-accent/5' : 'border-line'
-							}`}
+							class={[
+								'relative flex min-h-[19rem] flex-col items-center justify-center gap-5 rounded-card border-2 border-dashed p-6 text-center transition-colors',
+								dragging() ? 'border-accent bg-accent/5' : 'border-line',
+							]}
 							// A photo is taken by a drop only when "Choose a photo" could be pressed: not while one
 							// is worked on (Phase 6, decision 31). The drag is still cancelled then, so that the
 							// browser does not open the file itself, but it is shown as not accepted.
@@ -216,13 +225,13 @@ export function Scanner(props: { open: boolean; onClose: () => void }) {
 								Choose a photo
 							</Button>
 
-							<Show when={processing()}>
-								<div class="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-card bg-surface/85">
-									<Spinner class="h-8 w-8" />
-									<p class="text-[15px] font-medium">
-										{(phase() as Extract<Phase, { kind: 'processing' }>).message}
-									</p>
-								</div>
+							<Show when={working()}>
+								{(w) => (
+									<div class="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-card bg-surface/85">
+										<Spinner class="h-8 w-8" />
+										<p class="text-[15px] font-medium">{w().message}</p>
+									</div>
+								)}
 							</Show>
 						</div>
 

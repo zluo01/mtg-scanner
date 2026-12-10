@@ -27,11 +27,15 @@ Escape and the top layer from the browser; the scroll lock is the app's,
 see the design notes). A sheet renders its content only while it is open,
 so state held inside it (a find box's text, Settings' import mode and
 report) starts afresh each time it opens. Search, sort and filter state live in
-the URL via a small hook; the library is one `createResource` shared through
-context and patched locally after each mutation.
+the URL via a small hook; the library is one store that loads itself the first
+time (`createStore` with an async function), shared through context; later loads
+and the server's answer to a change are merged in by its setter, and an open
+card's detail shows a change at once as a guess of its own (`createOptimistic` in
+the change's `action`). A first load that fails shows "Can't reach the server"
+(`Errored`); every later load that fails leaves the screen as it was.
 
 The library's list is kept in a store reconciled by card id (the
-resource's `storage`, `lib/library.ts`), and it is loaded again whenever the
+store's `key`, `lib/library.ts`), and it is loaded again whenever the
 app comes back into view: the tab or the app shown again
 (`visibilitychange` to visible) or the window focused again (`focus`), as
 query libraries do, so that a screen left open shows what another device
@@ -196,10 +200,10 @@ are disabled; they come back as soon as its answer is shown, so a second
 tap on "One more copy" made after the first one's answer adds a second
 copy. Close, the photo or art choice and the printings listed in "Change
 printing" stay enabled. A change is
-shown at once and, if the request fails for any reason but "not found"
-(the card is gone, below), put back from a copy of the card taken before
-it: the library changes its cards in place, so the copy is what holds the
-old values. The detail is reset (its main view and the default
+shown at once in the detail as a guess (its tile follows when the server
+answers) and, if the request fails for any reason but "not found" (the card is
+gone, below), put back: the guess lasts only until the change's `action` settles
+(`createOptimistic`). The detail is reset (its main view and the default
 photo or art choice) when it is closed or comes to show another card: when
 another card is opened, or when a change folds this card into one already
 held and the detail follows it. Any other change keeps the photo or art
@@ -505,10 +509,10 @@ None. Single-user; no user concept in the data model.
 
 | Layer | Choice | Rationale |
 |-------|--------|-----------|
-| UI | SolidJS 1.9 + Tailwind v4 | Small runtime, fine-grained reactivity, JSX; no hooks rules |
-| Build | Vite 8 + vite-plugin-solid | Standard SPA build; emits onnxruntime wasm as assets |
+| UI | SolidJS 2.0 (`solid-js`, renderer `@solidjs/web`) + Tailwind v4 | Small runtime, fine-grained reactivity, JSX; no hooks rules; async data, actions and optimistic state built in |
+| Build | Vite 8 + `@solidjs/vite-plugin` | Standard SPA build; emits onnxruntime wasm as assets |
 | Modals | Native `<dialog>` | Focus trapping and the top layer without a component kit; the app adds the scroll lock |
-| Icons | lucide-solid | Only remaining UI dependency |
+| Icons | `@lucide/solid` | Only remaining UI dependency |
 | Detection | onnxruntime-web (wasm) | On-device; the model is cached by the service worker where one runs (at `localhost` or over https, not over plain http on the LAN) |
 | Server | Hono 4 on `@hono/node-server` | ~14 KB typed router; adapters for other hosts exist should a cloud deployment want one |
 | Runtime | Node 24 | Native TypeScript execution, built-in `node:sqlite` and test runner |
@@ -1015,7 +1019,7 @@ scans worked on two at a time in the order they arrive, the scan workers on
 a model and an index made by the test, catalog enrichment, both searches
 and the name rule, HTTP routes incl. validation, body limits, static files and traversal, the
 request log, the client's requests against the routes, CSV parse/write,
-Moxfield import, image preprocessing, configuration) and 86 web tests
+Moxfield import, image preprocessing, configuration) and 85 web tests
 (detector decoding/orientation, homography, the photo's downscale, no card
 cut out of a photo of several, UUID fallback, library filters/sort/URL
 state, the library store, the API client, theme, notices, the sheet's fit, owned-printing lookup), and
@@ -1068,7 +1072,7 @@ Experiment 1.
 - [x] The import report worded for the mode it ran in, the notice counting the rows that went in, the mode and the report gone once Settings closes (Phase 6, decisions 18, 20 and 26) -- verified in headless Chromium at the phone, the tablet and 1080p
 - [x] The toolbar count blank while an empty library loads; "No printings found" only once a search has come back empty (Phase 6, decision 20) -- verified in headless Chromium at the phone, the tablet and 1080p, with the requests held back
 - [x] Centred sheets follow the visual viewport too, and the focused search field is brought back into sight when the keyboard comes up; a pinch-zoom on a wider screen leaves the sheet where it was (Phase 6, decision 19) -- `lib/sheet-fit.ts` unit-tested; verified in headless Chromium with the keyboard simulated at the tablet, the tablet on its side, the phone, 1080p, 2K and 4K, and with a real pinch sent through the DevTools session
-- [x] The library loaded again when the app comes back into view, kept in a store by card id, so that a card that did not change keeps its tile and an open card detail keeps what it shows; a change that fails put back from a copy taken before it (Phase 6, decision 24) -- the reload rule unit-tested (`lib/library.ts`); verified in headless Chromium at the phone, the tablet and 1080p in both themes, with a real return by window focus and a simulated `visibilitychange`
+- [x] The library loaded again when the app comes back into view, kept in a store by card id, so that a card that did not change keeps its tile and an open card detail keeps what it shows; a change that fails put back (from a copy taken before it until the move to SolidJS 2; since, the detail's guess, an optimistic value, goes when the change's action settles) (Phase 6, decision 24) -- the reload rule unit-tested (`lib/library.ts`); verified in headless Chromium at the phone, the tablet and 1080p in both themes, with a real return by window focus and a simulated `visibilitychange`
 - [x] Library search by the shared name rule (`shared/fuzzy.ts`), only the fewest typos shown, a set name read by its words, a two-faced card found by either face (Phase 6, decisions 14 and 28) -- unit-tested; seen in headless Chromium at the phone, the tablet and 1080p in both themes, by the name rule and by a two-faced card's back face, a typo of it, its front face and both faces
 - [x] A reload opens the page at its top: `history.scrollRestoration` set to `manual` in `index.tsx` before the first render (Phase 6, decision 21) -- verified in headless Chromium: without the line the reloaded page came back at the old scroll position in 19 of 80 runs at 2K and 4K, with it in none of 80; sorting with the page scrolled, the view kept in the address and a return to the tab unchanged at all five viewports
 - [x] One photo is one card (Phase 6, decision 30): the scanner keeps its single "Choose a photo" action (picker offers camera on phones, drag-and-drop on desktop), preview and foil toggle, and its pick step reads "One card per photo"; a photo in which more than one card is found is not taken ("More than one card found. Scan one card per photo.", kept until dismissed, the scanner back at its pick step; nothing of the photo cut out, sent or stored); the review of a page (`BatchReview`, "Card 1 of 3", Skip, Try again, the end summary, "Scan more") removed -- verified by a unit test (`lib/scan-pipeline.ts`: nothing of a photo of several cards is cut out), by the integration test `2b.cards.scanner.choose.several`, which passed at all five viewports and failed at the phone under each of four breaks (the page's first card reviewed; its cards sent to be identified and the answers dropped; the notice gone by itself after three seconds; the notice faded to opacity 0 and left in the page, which the scanner's other notice tests now fail under too), and in headless Chromium against the real server at 430x932 and 1280x900 in both themes: the notice under the photo, no identify request in the server's log, nothing stored, and a photo of one card chosen next reviewed and added
@@ -1104,6 +1108,7 @@ Experiment 1.
 - [x] Every card has a printing: `POST /api/cards` refuses a missing `scryfall_id`, `PUT` refuses a cleared one, an import skips rows the index does not know, and two triggers in `schema.sql` refuse such a row in the database, new or old -- verified on the real server, on a copy of the 1,726-card library written before the rule, and in headless Chromium at 430x932 and 1280x900 in both themes
 - [x] 197 tests with `node --test` (65 at the end of this phase, the rest added in Phase 6); `check-parity.ts`
 - [x] Backend cleanup, nothing the server does changed: the added card's answer built once, code nothing used removed, casts replaced by types, a printing's public fields and the required files listed once -- verified by `make check` (283 tests) and `make integ` on everything (2,257 tests)
+- [x] Frontend moved to SolidJS 2 (`solid-js` 2.0.5, `@solidjs/web`, `@solidjs/vite-plugin`, `@lucide/solid`), the framework's own in place of what the app did by hand: `class` arrays, the card search as an async memo with `Loading` and `Errored`, changes as actions with an optimistic value, the library's first load in an async store -- verified by `make check` (282 tests), `make ui`, `make integ` (2,257 tests) and `make perf` against the commit (Phase 6, "the frontend moved to SolidJS 2")
 
 ### Packaging
 - [x] `app/` as a pnpm workspace (web/ and server/ own their runtime deps; one hoisted node_modules, one lockfile, one tsconfig, Biome), Makefile (`install`, `dev`, `start`, `check`, `parity`, `docker-*`)

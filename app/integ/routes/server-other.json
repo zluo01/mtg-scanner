@@ -6559,7 +6559,7 @@
 			{
 				"field": "reach",
 				"decision": "never",
-				"reason": "No version of the app stored a printing without its set code and number: scan.ts:65-72 and moxfield.ts:131-139 copy them from the catalog, CardDetail.tsx:80-86 sends the picked printing's, the same holds at commits f30d763 and 2e3b23c (git show), and the index has no empty set code or number (0 of 114,818 rows). The null labels in test/helpers.ts oldDatabase are a shortcut of the helper, which writes \"Old card\", NULL, NULL for every row. Only a hand-made PUT {set_code:null} or a hand-made database gets there."
+				"reason": "No version of the app stored a printing without its set code and number: scan.ts:65-72 and moxfield.ts:131-139 copy them from the catalog, CardDetail.tsx:84-89 sends the picked printing's, the same holds at commits f30d763 and 2e3b23c (git show), and the index has no empty set code or number (0 of 114,818 rows). The null labels in test/helpers.ts oldDatabase are a shortcut of the helper, which writes \"Old card\", NULL, NULL for every row. Only a hand-made PUT {set_code:null} or a hand-made database gets there."
 			}
 		],
 		"test": {
@@ -6878,7 +6878,7 @@
 			{
 				"field": "reach",
 				"decision": "reachable",
-				"reason": "The browser sends it, not the app's own code. In headless Chromium 157 at 440x956 over the LAN address, with the download of the wasm cut after 3 MB (a small proxy in front of my server dropping the connection once), the runtime asked for the file again at once and Chromium sent \"Range: bytes=2946454-2946454\" and then \"Range: bytes=2946454-13961844\", each with If-Range; both were answered 206 and the scanner loaded. The network dropping while the 14 MB file downloads (Scanner.tsx:48-51, yolo.ts:26-37) is enough. Seen in one run; Safari not tried."
+				"reason": "The browser sends it, not the app's own code. In headless Chromium 157 at 440x956 over the LAN address, with the download of the wasm cut after 3 MB (a small proxy in front of my server dropping the connection once), the runtime asked for the file again at once and Chromium sent \"Range: bytes=2946454-2946454\" and then \"Range: bytes=2946454-13961844\", each with If-Range; both were answered 206 and the scanner loaded. The network dropping while the 14 MB file downloads (Scanner.tsx:57-62, yolo.ts:26-37) is enough. Seen in one run; Safari not tried."
 			}
 		],
 		"test": {
@@ -8056,7 +8056,7 @@
 			{
 				"field": "reach",
 				"decision": "reachable",
-				"reason": "The browser sends it, not the app's own code. In headless Chromium 157 at 440x956 over the LAN address, with the download of /models/card-detector.onnx cut after 3 MB (a small proxy dropping the connection once), the sheet read \"The card detector did not load: Failed to fetch\"; on opening the scanner again (yolo.ts:32-35 clears the failed load, Scanner.tsx:48-51 starts it again) Chromium sent \"Range: bytes=2949120-2949120\" and \"Range: bytes=2949120-10038138\", each with If-Range; both were answered 206 and the detector loaded. Seen in one run; Safari not tried."
+				"reason": "The browser sends it, not the app's own code. In headless Chromium 157 at 440x956 over the LAN address, with the download of /models/card-detector.onnx cut after 3 MB (a small proxy dropping the connection once), the sheet read \"The card detector did not load: Failed to fetch\"; on opening the scanner again (yolo.ts:32-35 clears the failed load, Scanner.tsx:57-62 starts it again) Chromium sent \"Range: bytes=2949120-2949120\" and \"Range: bytes=2949120-10038138\", each with If-Range; both were answered 206 and the detector loaded. Seen in one run; Safari not tried."
 			}
 		],
 		"test": {

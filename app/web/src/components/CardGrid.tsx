@@ -1,5 +1,5 @@
+import { Camera } from '@lucide/solid';
 import type { CardEntry } from '@shared/api';
-import { Camera } from 'lucide-solid';
 import { For, Show } from 'solid-js';
 import { Badge } from '~/components/ui/Badge';
 import { Button } from '~/components/ui/Button';

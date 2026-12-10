@@ -8,14 +8,15 @@
 		"build": "vite build"
 	},
 	"dependencies": {
-		"lucide-solid": "1.38.0",
+		"@lucide/solid": "1.89.0",
+		"@solidjs/web": "^2.0.5",
 		"onnxruntime-web": "^1.29.0",
-		"solid-js": "^1.9.15"
+		"solid-js": "^2.0.5"
 	},
 	"devDependencies": {
+		"@solidjs/vite-plugin": "^3.0.1",
 		"@tailwindcss/vite": "^4.3.3",
 		"tailwindcss": "^4.3.3",
-		"vite": "^8.2.2",
-		"vite-plugin-solid": "^2.11.14"
+		"vite": "^8.2.2"
 	}
 }

@@ -1538,7 +1538,7 @@
 			{
 				"field": "reach",
 				"decision": "reachable",
-				"reason": "The client can hold a printing the index no longer has. A review keeps the printing it was given in the page (ScanReview.tsx:49, 63-68) and Add sends it without asking again (ScanReview.tsx:77); the server checks it against the index it holds now (app/server/src/scan.ts:62-63). Run: a review left open while the server was stopped and started again was still open, and its Add sent the printing chosen before the restart. How a person gets there: a review, or a card search list, for a card they already own is open on a device; the index is replaced by one without that printing (an older bundle unpacked with make unbundle, or a full rebuild; the README's ordinary refresh only appends) and the server restarted; then Add. They see the notice \"Unknown printing <id>\" and nothing is stored. It is narrow, but no hand-made request is involved. Not run with a changed index."
+				"reason": "The client can hold a printing the index no longer has. A review keeps the printing it was given in the page (ScanReview.tsx:49, 80-85) and Add sends it without asking again (ScanReview.tsx:95); the server checks it against the index it holds now (app/server/src/scan.ts:62-63). Run: a review left open while the server was stopped and started again was still open, and its Add sent the printing chosen before the restart. How a person gets there: a review, or a card search list, for a card they already own is open on a device; the index is replaced by one without that printing (an older bundle unpacked with make unbundle, or a full rebuild; the README's ordinary refresh only appends) and the server restarted; then Add. They see the notice \"Unknown printing <id>\" and nothing is stored. It is narrow, but no hand-made request is involved. Not run with a changed index."
 			}
 		],
 		"test": {
@@ -3176,7 +3176,7 @@
 			{
 				"field": "reach",
 				"decision": "never",
-				"reason": "The state is real for a library carried over from an earlier version (docs/phase6-validator.md, Open decisions 11), but the request cannot come from the web app. \"Wrong card?\" is a button inside the card's sheet (CardDetail.tsx:193, sending at :80-86 and :64), and the sheet cannot open for a row without a printing: lib/images.ts:7 reads scryfallId[0] of null. Run in headless Chromium at 440x956 and 1920x1080: with card art the library does not render at all (CardGrid.tsx:51 throws); with \"your photos\" the tile shows and a tap throws at CardDetail.tsx:55 and opens nothing. No PUT left the app in any run."
+				"reason": "The state is real for a library carried over from an earlier version (docs/phase6-validator.md, Open decisions 11), but the request cannot come from the web app. \"Wrong card?\" is a button inside the card's sheet (CardDetail.tsx:193, sending at :84-89 and :64), and the sheet cannot open for a row without a printing: lib/images.ts:7 reads scryfallId[0] of null. Run in headless Chromium at 440x956 and 1920x1080: with card art the library does not render at all (CardGrid.tsx:51 throws); with \"your photos\" the tile shows and a tap throws at CardDetail.tsx:55 and opens nothing. No PUT left the app in any run."
 			}
 		],
 		"test": {
@@ -3213,7 +3213,7 @@
 			{
 				"field": "reach",
 				"decision": "never",
-				"reason": "As for no-printing-given-printing: the pick that would fold the row into a card already held is made in the search behind \"Wrong card?\" (CardDetail.tsx:113, 193, sending at :80-86 and :64), which is inside the card's sheet, and the sheet cannot open for a row without a printing (lib/images.ts:7 reads scryfallId[0] of null; CardGrid.tsx:51 with card art, CardDetail.tsx:55 with \"your photos\"). Run in headless Chromium at 440x956 and 1920x1080: no sheet opened for the row and no PUT left the app."
+				"reason": "As for no-printing-given-printing: the pick that would fold the row into a card already held is made in the search behind \"Wrong card?\" (CardDetail.tsx:113, 193, sending at :84-89 and :64), which is inside the card's sheet, and the sheet cannot open for a row without a printing (lib/images.ts:7 reads scryfallId[0] of null; CardGrid.tsx:51 with card art, CardDetail.tsx:55 with \"your photos\"). Run in headless Chromium at 440x956 and 1920x1080: no sheet opened for the row and no PUT left the app."
 			}
 		],
 		"test": {
@@ -3720,7 +3720,7 @@
 			{
 				"field": "reach",
 				"decision": "reachable",
-				"reason": "One of the route's four requests is sent by the browser in ordinary use: the conditional GET. Run in headless Chromium with the HTTP cache on (no request interception): after a reload, and when the address was opened again, the photo of CardGrid.tsx:51, loaded by the <img> of CardImage.tsx:28, was requested with If-Modified-Since set to the photo's own Last-Modified, and the server answered 200 with the whole photo each time, as it does for a date in the future. A person gets there by reloading with \"your photos\" showing. HEAD and Range were never sent by the client."
+				"reason": "One of the route's four requests is sent by the browser in ordinary use: the conditional GET. Run in headless Chromium with the HTTP cache on (no request interception): after a reload, and when the address was opened again, the photo of CardGrid.tsx:51, loaded by the <img> of CardImage.tsx:29, was requested with If-Modified-Since set to the photo's own Last-Modified, and the server answered 200 with the whole photo each time, as it does for a date in the future. A person gets there by reloading with \"your photos\" showing. HEAD and Range were never sent by the client."
 			}
 		],
 		"test": {

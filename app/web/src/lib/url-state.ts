@@ -5,12 +5,15 @@ import { type Filters, parseView, type SortKey, serializeView, type View } from 
 export function createUrlState() {
 	const [view, setView] = createSignal<View>(parseView(window.location.search));
 
-	createEffect(() => {
-		const next = `${window.location.pathname}${serializeView(view())}`;
-		if (next !== `${window.location.pathname}${window.location.search}`) {
-			window.history.replaceState(null, '', next);
-		}
-	});
+	createEffect(
+		() => serializeView(view()),
+		(search) => {
+			const next = `${window.location.pathname}${search}`;
+			if (next !== `${window.location.pathname}${window.location.search}`) {
+				window.history.replaceState(null, '', next);
+			}
+		},
+	);
 
 	const onPop = () => setView(parseView(window.location.search));
 	window.addEventListener('popstate', onPop);

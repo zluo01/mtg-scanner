@@ -1,7 +1,7 @@
 /** A library card: view, adjust copies and foil, re-identify, delete. */
-import type { CardEntry, ScryfallCard } from '@shared/api';
-import { Minus, Plus } from 'lucide-solid';
-import { createEffect, createSignal, Match, on, Show, Switch } from 'solid-js';
+import { Minus, Plus } from '@lucide/solid';
+import type { CardEntry, CardResponse, ScryfallCard, UpdateCardRequest } from '@shared/api';
+import { action, createOptimistic, createSignal, Match, Show, Switch, untrack, useContext } from 'solid-js';
 import { CardSearch } from '~/components/CardSearch';
 import { Button } from '~/components/ui/Button';
 import { CardImage } from '~/components/ui/CardImage';
@@ -12,7 +12,7 @@ import { api, errorMessage, isNotFound } from '~/lib/api';
 import { capitalize } from '~/lib/filters';
 import { showUserImages } from '~/lib/image-pref';
 import { scryfallImageUrl, userImageUrl } from '~/lib/images';
-import { useLibrary } from '~/lib/library';
+import { LibraryContext } from '~/lib/library';
 import { markPainted } from '~/lib/marks';
 import { notify } from '~/lib/toast';
 
@@ -31,23 +31,20 @@ export function CardDetail(props: {
 	/** The card folded into another (a foil flip or new printing it already had): show that one. */
 	onSelect: (cardId: string) => void;
 }) {
-	const library = useLibrary();
-	const [view, setView] = createSignal<'main' | 'search' | 'confirm-delete'>('main');
-	const [busy, setBusy] = createSignal(false);
+	const library = useContext(LibraryContext);
 	const initialView = (): ImageView => (showUserImages() && props.card?.has_photo ? 'photo' : 'art');
-	const [imageView, setImageView] = createSignal<ImageView>(initialView());
+	// Transient state, derived from the card opened: set back whenever a different card is opened.
+	const [view, setView] = createSignal((): 'main' | 'search' | 'confirm-delete' => {
+		props.card?.card_id;
+		return 'main';
+	});
+	const [imageView, setImageView] = createSignal<ImageView>(() => {
+		props.card?.card_id;
+		return untrack(initialView);
+	});
 
-	const card = () => props.card;
-	// Reset transient state whenever a different card is opened.
-	createEffect(
-		on(
-			() => props.card?.card_id,
-			() => {
-				setView('main');
-				setImageView(initialView());
-			},
-		),
-	);
+	/** The card shown: the library's, or while a change is on its way to the server, the change's guess. */
+	const [card, setCard] = createOptimistic<CardEntry | null>(() => props.card);
 
 	/** The photo when chosen and present, else the printing's art. */
 	const imageSrc = (): string | null => {
@@ -62,7 +59,7 @@ export function CardDetail(props: {
 	 * tile goes and this detail closes, whatever load may be on its way), and ask for the library to be
 	 * loaded again the quiet way. Any other failure shows its message.
 	 */
-	const failed = (err: unknown, card: CardEntry) => {
+	const failed = (err: unknown, card: Pick<CardEntry, 'card_id' | 'name'>) => {
 		if (isNotFound(err)) {
 			notify(`${card.name} was already removed.`);
 			library.remove(card.card_id);
@@ -72,34 +69,37 @@ export function CardDetail(props: {
 		}
 	};
 
-	const update = async (patch: Parameters<typeof api.update>[1]) => {
+	/**
+	 * A change and a delete are actions: what they show before the server answers (the guess, the
+	 * controls held) goes when they settle, and the server's answer stands, or after a failure the card
+	 * as it was.
+	 */
+	const [busy, setBusy] = createOptimistic(false);
+
+	const update = action(function* (patch: UpdateCardRequest) {
 		const c = card();
 		if (!c) return;
 		performance.mark('card-change:pressed');
 		setBusy(true);
-		// The library changes its cards in place, `c` included: keep what the card was, to put back on failure.
-		const was = { ...c };
-		// Optimistic; the reply carries the count the server holds, which other screens may have changed.
+		const { card_id, name } = c;
+		// The reply carries the count the server holds, which other screens may have changed.
 		const { count_change = 0, ...fields } = patch;
-		library.upsert({ ...c, ...fields, count: c.count + count_change });
+		setCard({ ...c, ...fields, count: c.count + count_change });
 		try {
-			const { card: updated } = await api.update(c.card_id, patch);
+			const { card: updated }: CardResponse = yield api.update(card_id, patch);
 			library.upsert(updated);
-			if (updated.card_id !== c.card_id) {
+			if (updated.card_id !== card_id) {
 				// Folded into the card that already had this printing + foil.
-				library.remove(c.card_id);
+				library.remove(card_id);
 				notify(`Joined the ${updated.name} you already had: now ×${updated.count}`);
 				props.onSelect(updated.card_id);
 			}
 		} catch (err) {
-			// A card that is gone leaves the screen (`failed`); after any other failure it is put back.
-			if (!isNotFound(err)) library.upsert(was);
-			failed(err, was);
+			failed(err, { card_id, name });
 		} finally {
-			setBusy(false);
 			markPainted('card-change:shown');
 		}
-	};
+	});
 
 	const identify = async (pick: ScryfallCard) => {
 		await update({
@@ -111,25 +111,24 @@ export function CardDetail(props: {
 		setView('main');
 	};
 
-	const remove = async () => {
+	const remove = action(function* () {
 		const c = card();
 		if (!c) return;
 		performance.mark('card-delete:pressed');
 		setBusy(true);
+		const { card_id, name } = c;
 		try {
-			await api.remove(c.card_id);
-			library.remove(c.card_id);
-			notify(`Removed ${c.name}`);
+			yield api.remove(card_id);
+			library.remove(card_id);
+			notify(`Removed ${name}`);
 			props.onClose();
 		} catch (err) {
-			failed(err, c);
-		} finally {
-			setBusy(false);
+			failed(err, { card_id, name });
 		}
-	};
+	});
 
 	return (
-		<Dialog open={card() !== null} onClose={props.onClose} label="Card details">
+		<Dialog open={props.card !== null} onClose={props.onClose} label="Card details">
 			<Show when={card()}>
 				{(c) => (
 					<Switch>

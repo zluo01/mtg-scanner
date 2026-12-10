@@ -6,8 +6,25 @@
  * nothing behind. A card already owned in that printing + foil simply gains
  * a copy (the server folds it), and the review says so beforehand.
  */
-import type { CardEntry, Confidence, IdentifyResponse, ScanCandidate, ScryfallCard } from '@shared/api';
-import { createMemo, createSignal, For, Match, Show, Switch } from 'solid-js';
+import type {
+	AddCardResponse,
+	CardEntry,
+	Confidence,
+	IdentifyResponse,
+	ScanCandidate,
+	ScryfallCard,
+} from '@shared/api';
+import {
+	action,
+	createMemo,
+	createOptimistic,
+	createSignal,
+	For,
+	Match,
+	Show,
+	Switch,
+	useContext,
+} from 'solid-js';
 import { CardSearch } from '~/components/CardSearch';
 import { Badge } from '~/components/ui/Badge';
 import { Button } from '~/components/ui/Button';
@@ -17,7 +34,7 @@ import { FoilToggle } from '~/components/ui/FoilToggle';
 import { api, errorMessage } from '~/lib/api';
 import { findOwned } from '~/lib/duplicates';
 import { scryfallImageUrl } from '~/lib/images';
-import { useLibrary } from '~/lib/library';
+import { LibraryContext } from '~/lib/library';
 import { notify } from '~/lib/toast';
 
 export interface ScanReviewProps {
@@ -39,15 +56,15 @@ export interface ScanReviewProps {
 type View = 'main' | 'candidates' | 'search';
 
 export function ScanReview(props: ScanReviewProps) {
-	const library = useLibrary();
-	const top = props.result.candidates[0];
+	const library = useContext(LibraryContext);
 	/** The printing the user has settled on; `null` until one is chosen for a scan that matched nothing. */
-	const [draft, setDraft] = createSignal<ScryfallCard | null>(
-		props.result.confidence === 'NO_MATCH' || !top ? null : top,
-	);
-	const [foil, setFoil] = createSignal(props.foil);
+	const [draft, setDraft] = createSignal<ScryfallCard | null>(() => {
+		const top = props.result.candidates[0];
+		return props.result.confidence === 'NO_MATCH' || !top ? null : top;
+	});
+	const [foil, setFoil] = createSignal(() => props.foil);
 	const [view, setView] = createSignal<View>('main');
-	const [busy, setBusy] = createSignal(false);
+	const [busy, setBusy] = createOptimistic(false);
 	const [corrected, setCorrected] = createSignal(false);
 	/** CONFIDENT once the user has picked the printing themselves. */
 	const confidence = (): Confidence => (corrected() ? 'CONFIDENT' : props.result.confidence);
@@ -67,13 +84,14 @@ export function ScanReview(props: ScanReviewProps) {
 		setView('main');
 	};
 
-	const add = async () => {
+	/** Add is an action: the controls are held ("Adding") until it settles. */
+	const add = action(function* () {
 		const printing = draft();
 		if (!printing) return;
 		performance.mark('scan-add:pressed');
 		setBusy(true);
 		try {
-			const { card } = await api.addScan(props.cardId, props.image, {
+			const { card }: AddCardResponse = yield api.addScan(props.cardId, props.image, {
 				scryfall_id: printing.scryfall_id,
 				foil: foil(),
 			});
@@ -81,10 +99,8 @@ export function ScanReview(props: ScanReviewProps) {
 			props.onAdded(card);
 		} catch (err) {
 			notify(errorMessage(err), 'error');
-		} finally {
-			setBusy(false);
 		}
-	};
+	});
 
 	const CandidateTile = (p: { candidate: ScanCandidate }) => (
 		<button
