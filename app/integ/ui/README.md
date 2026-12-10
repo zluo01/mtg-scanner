@@ -29,21 +29,21 @@ A library of Magic 2011 1 to 30 (counts 1 to 4, every fifth foil) and Inferno Ti
 its photo. All card art is the harness's one stand-in picture. Each screen at the phone, the tablet and
 1080p (2K and 4K draw 1080p's layout), dark and light:
 
-| Screen | What it shows |
-|--------|---------------|
-| `library-empty` | A new library |
-| `library` | The grid: counts, foil badges, the scan button |
-| `library-photos` | Your photos shown, the photo switch pressed |
-| `library-filtered` | Three filter chips, the count badge, "6 of 31" |
-| `library-no-matches` | A search within a filter that matches nothing |
-| `library-search` | The phone's search field with a word typed (the phone only) |
-| `sort`, `filters`, `filters-lists` | The two sheets; the filters with some set, and scrolled down to the Set and Artist lists |
-| `settings-imported` | An import's result with a skipped row, and its notice |
-| `settings-refused` | An import refused, with the server's message |
-| `scanner`, `scanner-working`, `scanner-no-card` | The pick step; a photo being identified; a photo with no card |
-| `review-match`, `review-guess`, `review-none` | Match found for a card held, Best guess, Not recognised |
-| `review-printings`, `review-find` | Pick the printing; Find the card before a word is typed |
-| `detail`, `detail-delete`, `detail-printing` | A card with its photo; the delete confirmation; Change printing |
+| Screen                                          | What it shows                                                                            |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `library-empty`                                 | A new library                                                                            |
+| `library`                                       | The grid: counts, foil badges, the scan button                                           |
+| `library-photos`                                | Your photos shown, the photo switch pressed                                              |
+| `library-filtered`                              | Three filter chips, the count badge, "6 of 31"                                           |
+| `library-no-matches`                            | A search within a filter that matches nothing                                            |
+| `library-search`                                | The phone's search field with a word typed (the phone only)                              |
+| `sort`, `filters`, `filters-lists`              | The two sheets; the filters with some set, and scrolled down to the Set and Artist lists |
+| `settings-imported`                             | An import's result with a skipped row, and its notice                                    |
+| `settings-refused`                              | An import refused, with the server's message                                             |
+| `scanner`, `scanner-working`, `scanner-no-card` | The pick step; a photo being identified; a photo with no card                            |
+| `review-match`, `review-guess`, `review-none`   | Match found for a card held, Best guess, Not recognised                                  |
+| `review-printings`, `review-find`               | Pick the printing; Find the card before a word is typed                                  |
+| `detail`, `detail-delete`, `detail-printing`    | A card with its photo; the delete confirmation; Change printing                          |
 
 ## A failure
 

@@ -98,7 +98,7 @@ because one runs in the phone's browser and the other in Node.
 
 | Component | Needs |
 |-----------|-------|
-| Server and frontend build | Node 24 or newer, pnpm 11 (`corepack enable` installs it from `packageManager`) |
+| Server and frontend build | Node 24 or newer, pnpm 12 (`corepack enable` installs it from `packageManager`) |
 | Container route | Docker with BuildKit, or Docker Compose |
 | Training pipeline (optional) | Python 3.11 in a conda environment with `faiss-gpu` from conda and `training/requirements.txt`; an NVIDIA GPU makes index builds take minutes instead of hours |
 | Phone | Any modern browser. iPhone Safari and Android Chrome are the tested targets |

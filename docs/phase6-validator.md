@@ -148,6 +148,7 @@ session's running total when the reading was taken.
 | The backend cleanup applied, reviewed and committed (read on 9 December at 04:21) | `claude-fable-5-2` | 6,988 | 21,055,828 | 1,559,872,178 | 3,586,927 | 792.40 |
 | The frontend moved to SolidJS 2 (read on 9 December at 16:15) | `claude-fable-5-2` | 7,266 | 23,029,449 | 1,589,713,252 | 3,755,451 | 836.69 |
 | The server upgraded to Hono 5 (read on 9 December at 19:21) | `claude-fable-5-2` | 7,340 | 23,087,684 | 1,600,479,519 | 3,786,194 | 841.01 |
+| Every dependency at its latest version (read on 10 December at 03:14) | `claude-fable-5-2` | 7,420 | 24,001,283 | 1,613,438,881 | 3,829,145 | 859.93 |
 
 Cost everywhere in this document is the list-price equivalent, not an
 invoice. Rates per million tokens for Fable 5.2: input $8, cache write
@@ -783,7 +784,7 @@ two faults.
 | Cause | Two investigators, apart, each with a reproduction outside the app. The ten seconds: `refresh` of an async store whose rows have readers; when the answer lands, SolidJS 2.0.5 rescans every reader's dependencies once per field read, which grows with the square of the rows (3,500 rows: one task of 4 to 5 s on a quiet machine, the page frozen; the framework alone, 2.4 to 5.7 s). The slower items: an optimistic store chained over the list made every read of a card's field cost 4 to 5 times a plain store's, and `class` arrays on what each tile draws cost one `classList.add` a name. The runtime alone (the first step) was level with 1.9, and all eleven marks at the same point of their flows | |
 | Fix, second | The reload after an import written through the store's setter with `reconcile`, as the reload on return is; the optimistic store over the list replaced by one optimistic value in the card's sheet; one class string on `CardImage` and `Badge` | |
 | Review | Two reviewers, apart, of the move and then of the second fix. The move: two sentences no longer true, a memo and a cleanup nothing needed, listeners removed the 1.x way, casts that `Match` replaces. The second fix: Close did nothing while a change was on its way, because the sheet's `open` read the optimistic card; put right | |
-| The four categories, last | `make check` passes, 282 tests; the coverage baseline saved anew, `lib/library.ts` from 58 to 79 uncovered lines, all in `createLibrary`, which needs a browser. `make ui` passes, 22 screens. `make integ`: 240 of 240, and 2,016 of 2,017; the one, `2b.cards.review.ambiguous.search` at the tablet, was the test's own race, made to fail on 1.9 as well: it pressed Back while the card search's first answer was on its way, and from 640 px the sheet grows with the list, so the press lands on a result. The test now waits for the answer and passes. `make perf`, the commit and then the tree (the card search and the scans, which the move does not touch, within 5% of each other): opening +1.7%, the library's search -1.1% and +0.9%, the filter -2.3% and +3.8%, the sort -19%, a card's change -31%, a delete +3.8%, an Add -9% and -24%, an import of one row +1.2%, of 3,500 rows into an empty library +18% | The +18%: the price of the library's first load staying in the framework's async store. A press on Back that lands on a result when the answer arrives under it, on 1.9 and on 2 alike, was left as it is |
+| The four categories, last | `make check` passes, 282 tests; the coverage baseline saved anew, `lib/library.ts` from 58 to 79 uncovered lines, all in `createLibrary`, which needs a browser. `make ui` passes, 22 screens. `make integ`: 240 of 240, and 2,016 of 2,017; the one, `2b.cards.review.ambiguous.search` at the tablet, was the test's own race, made to fail on 1.9 as well: it pressed Back while the card search's first answer was on its way, and from 640 px the sheet grows with the list, so the press lands on a result. The test now waits for the answer and passes. `make perf`, the commit and then the tree (the card search and the scans, which the move does not touch, within 5% of each other): opening +1.7%, the library's search -1.1% and +0.9%, the filter -2.3% and +3.8%, the sort -19%, a card's change -31%, a delete +3.8%, an Add -9% and -24%, an import of one row +1.2%, of 3,500 rows into an empty library +18% | The +18%: the price of the library's first load staying in the framework's async store; the owner took it as it is (2026-12-10). A press on Back that lands on a result when the answer arrives under it, on 1.9 and on 2 alike, was left as it is |
 
 A person sees three things differently: after a failed card search the
 message stays until the next answer arrives; a first load of the library
@@ -837,6 +838,35 @@ gzip): the typed client.
 | Hono 5 | All stages | The 5 agents above, together | 5 on `claude-opus-5-5` | 2,788 | 5,141,264 | 605,030,953 | 734,530 | 161.40 |
 
 Read on 9 December at 19:21.
+
+### The four categories used: every dependency at its latest version
+
+2026-12-10. The twelve packages of `app/` that were behind, one at a
+time, each after its own release notes were read, with `make check` and
+what the package reaches run before the next: `sharp` 0.35.6,
+`@playwright/test` 1.65.2, `tailwindcss` and `@tailwindcss/vite` 4.3.5,
+`hyparquet` 1.34.3, `vite` 8.4.2, `onnxruntime-node` and
+`onnxruntime-web` 1.31.1, `@biomejs/biome` 2.6.10, `@types/node` 26,
+`ttest` 4.0.0, `typescript` 7.0.2, and pnpm 12.28.0 (`packageManager`).
+None needed a change to the app's code, and none was put back. Biome 2.6
+formats Markdown, so the three manuals under `app/integ/` went through
+its formatter, and three of its newly recommended rules misread test
+code in six places, each now with a `biome-ignore` and its reason.
+
+On the last state: `make check` passes, 282 tests; `make integ` passes,
+240 and 2,017 tests; `make ui` passes, 22 screens; `make parity` is the
+same before and after `onnxruntime` (mean 0.99948, 98 of 100); the
+container image builds and identifies a photo. `ttest` 4 gives the
+performance check the same figures from the baseline's 61 pairs of
+samples. The scanner's wasm file is 887 kB bigger (`onnxruntime-web`),
+the built JavaScript 255,552 to 257,830 bytes. `make perf` was not run
+on these before the commit.
+
+| Category | Stage | Agent | Model | Input tokens | Cache write tokens | Cache read tokens | Output tokens | Cost (USD) |
+|----------|-------|-------|-------|--------------|--------------------|-------------------|---------------|------------|
+| Dependencies | Fix | The twelve packages, one at a time, each with its checks | `claude-opus-5-5` | 986 | 510,225 | 161,947,863 | 183,420 | 38.61 |
+
+Read on 10 December at 03:14.
 
 ## Components
 

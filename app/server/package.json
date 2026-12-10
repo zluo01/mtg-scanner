@@ -14,8 +14,8 @@
 	"dependencies": {
 		"@hono/node-server": "^2.1.11",
 		"hono": "^5.0.0",
-		"hyparquet": "^1.29.2",
-		"onnxruntime-node": "^1.29.0",
-		"sharp": "^0.35.4"
+		"hyparquet": "^1.34.3",
+		"onnxruntime-node": "^1.31.1",
+		"sharp": "^0.35.6"
 	}
 }

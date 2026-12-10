@@ -36,7 +36,7 @@ cd app && DATA_DIR=... pnpm integ:measure     # measure again (see "Measurements
 
 A run needs: `DATA_DIR` holding `index/` and `models/` (only linked, never written; the library and
 photos of `DATA_DIR` are never opened); Chromium (`CHROMIUM`, default `chromium-browser` on the PATH;
-Playwright downloads no browser); `@playwright/test` 1.65.1 among `app/`'s development dependencies;
+Playwright downloads no browser); `@playwright/test` 1.65.2 among `app/`'s development dependencies;
 the `learning` conda environment and the Scryfall images under `training/_data` (for the photos and
 the generated index). It builds the web app into its own folder, never into `app/dist`.
 
@@ -89,16 +89,16 @@ the tests that ran). So a route or a file of another writer's that is not yet in
 exit 1 too. Your run is good when your layer's own line says `passed` (`integ: layer 2a, ... passed`,
 `integ: layer 2b, ... passed`) and no `check:` line names your route or your file.
 
-| Setting | Default | Meaning |
-|---------|---------|---------|
-| `DATA_DIR` | (required) | The real index and models |
-| `INTEG_APP` | the `app/` holding this folder | The application under test: its `server/src/index.ts` runs and its `web/` is built. Point it at a copy of another commit to test that commit with these tests |
-| `INTEG_TRAINING` | `training/` beside `INTEG_APP` | Where `make_test_scenes.py` is |
-| `INTEG_SCRATCH` | `<tmp>/mtg-scanner-integ` | Where the runs' folders go |
-| `INTEG_PORTS` | `3301-3329` | Ports the servers may use; the locks are in `<tmp>/mtg-scanner-integ-ports` |
-| `INTEG_HOST` | the first non-internal IPv4 address | The LAN address the browser opens |
-| `INTEG_PYTHON` | `conda run -n learning python -s` | The training environment's Python |
-| `CHROMIUM` | `chromium-browser` on the PATH | The installed browser |
+| Setting          | Default                             | Meaning                                                                                                                                                       |
+| ---------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATA_DIR`       | (required)                          | The real index and models                                                                                                                                     |
+| `INTEG_APP`      | the `app/` holding this folder      | The application under test: its `server/src/index.ts` runs and its `web/` is built. Point it at a copy of another commit to test that commit with these tests |
+| `INTEG_TRAINING` | `training/` beside `INTEG_APP`      | Where `make_test_scenes.py` is                                                                                                                                |
+| `INTEG_SCRATCH`  | `<tmp>/mtg-scanner-integ`           | Where the runs' folders go                                                                                                                                    |
+| `INTEG_PORTS`    | `3301-3329`                         | Ports the servers may use; the locks are in `<tmp>/mtg-scanner-integ-ports`                                                                                   |
+| `INTEG_HOST`     | the first non-internal IPv4 address | The LAN address the browser opens                                                                                                                             |
+| `INTEG_PYTHON`   | `conda run -n learning python -s`   | The training environment's Python                                                                                                                             |
+| `CHROMIUM`       | `chromium-browser` on the PATH      | The installed browser                                                                                                                                         |
 
 ## How a test names its route
 
@@ -279,7 +279,10 @@ test('2a.cards.add.new-printing: 201, not merged, a new row named from the index
 		rows(server).map((r) => [r.card_id, r.name, r.set_code, r.collector_number, r.count]),
 		[[id, titan.name, 'm11', '146', 1]],
 	);
-	assert.ok(fs.readFileSync(path.join(server.dataDir, 'scans', `${id}.jpg`)).equals(jpeg), 'the photo, as uploaded');
+	assert.ok(
+		fs.readFileSync(path.join(server.dataDir, 'scans', `${id}.jpg`)).equals(jpeg),
+		'the photo, as uploaded',
+	);
 	// The database is compared with the photo folder when the test ends.
 });
 ```
@@ -433,7 +436,10 @@ type Boxes = string[];
 
 // A swipe exists only where touch does: the phone and the tablet.
 for (const vp of TOUCH_VIEWPORTS) {
-	test(`2b.library.sheet.sort.swipe-long at ${vp}: a 300 px swipe down the header closes a bottom sheet; a centred modal ignores it`, async ({ server, open }) => {
+	test(`2b.library.sheet.sort.swipe-long at ${vp}: a 300 px swipe down the header closes a bottom sheet; a centred modal ignores it`, async ({
+		server,
+		open,
+	}) => {
 		const page = await open(server, vp);
 		await press(page.getByRole('button', { name: /^Sort:/ }));
 		const sheet = page.getByRole('dialog', { name: 'Sort cards' });
@@ -459,7 +465,9 @@ for (const vp of TOUCH_VIEWPORTS) {
 		// Ten 30 px moves 16 ms apart, as in Phase 6, Experiment 1.
 		const gesture = { dy: 300, moves: 10, everyMs: 16 };
 		await swipe(sheet.getByRole('heading', { name: 'Sort by' }), gesture);
-		const seen = await page.evaluate(() => (window as unknown as { seen: { before: Boxes; moves: Boxes[] } }).seen);
+		const seen = await page.evaluate(
+			() => (window as unknown as { seen: { before: Boxes; moves: Boxes[] } }).seen,
+		);
 		expect(seen.moves.length, 'every move reached the page').toBe(gesture.moves);
 
 		if (!modal) {

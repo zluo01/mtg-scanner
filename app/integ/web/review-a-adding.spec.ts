@@ -37,6 +37,7 @@ for (const vp of ALL_VIEWPORTS) {
 
 		await expect(scanner, 'closed at once, before the answer').toBeHidden();
 		// No sheet is open now, so the notice is the page's own, in its popover.
+		// biome-ignore lint/correctness/noPlaywrightMissingAwait: watched from before the release, awaited below; awaited here it would wait for an add that is held
 		const notice = expect(page.locator('[popover]').getByRole('button', { name: kor.name })).toBeVisible();
 		release();
 		const reply = await answered;

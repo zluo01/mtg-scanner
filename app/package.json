@@ -6,7 +6,7 @@
 	"engines": {
 		"node": ">=24"
 	},
-	"packageManager": "pnpm@11.22.0",
+	"packageManager": "pnpm@12.28.0",
 	"scripts": {
 		"dev": "vite web & node --watch server/src/index.ts & wait",
 		"dev:web": "vite web",
@@ -24,13 +24,13 @@
 		"integ:measure": "node integ/harness/measure.ts"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "^2.5.11",
-		"@playwright/test": "1.65.1",
-		"@types/node": "^25.5.2",
+		"@biomejs/biome": "^2.6.10",
+		"@playwright/test": "1.65.2",
+		"@types/node": "^26.6.11",
 		"autocannon": "9.0.0",
 		"autocannon-compare": "0.4.0",
-		"ttest": "2.1.1",
-		"typescript": "^6.0.3",
+		"ttest": "4.0.0",
+		"typescript": "^7.0.2",
 		"web-vitals": "6.2.3"
 	}
 }

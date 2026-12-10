@@ -162,11 +162,13 @@ for (const vp of ALL_VIEWPORTS) {
 			await page.unroute('**/api/cards/*');
 
 			// A tap on it: that notice goes, the other stays, the sheet stays as it was.
+			// biome-ignore lint/performance/useDomNodeTextContent: Playwright's Locator.innerText, the text a person sees
 			const panel = await detail.locator('.sheet-panel').innerText();
 			let removed = await removedByNextClick(page);
 			await pressAt(error);
 			expect(await removed(), 'only the notice tapped').toEqual(['Network error. Is the server running?']);
 			await expect(detail).toBeVisible();
+			// biome-ignore lint/performance/useDomNodeTextContent: Playwright's Locator.innerText, the text a person sees
 			expect(await detail.locator('.sheet-panel').innerText(), 'the detail unchanged').toBe(panel);
 			await press(detail.getByRole('button', { name: 'Close' }));
 			await expect(detail).toBeHidden();
@@ -180,11 +182,13 @@ for (const vp of ALL_VIEWPORTS) {
 				.setInputFiles({ name: file, mimeType: 'text/csv', buffer: Buffer.from(THREE_ROWS) });
 			const imported = settings.getByRole('button', { name: file });
 			await expectOnTop(imported);
+			// biome-ignore lint/performance/useDomNodeTextContent: Playwright's Locator.innerText, the text a person sees
 			const settingsText = await settings.locator('.sheet-panel').innerText();
 			removed = await removedByNextClick(page);
 			await pressAt(imported);
 			expect(await removed(), 'only the notice tapped').toEqual([expect.stringContaining(file)]);
 			await expect(settings).toBeVisible();
+			// biome-ignore lint/performance/useDomNodeTextContent: Playwright's Locator.innerText, the text a person sees
 			expect(await settings.locator('.sheet-panel').innerText(), 'Settings unchanged').toBe(settingsText);
 			await press(settings.getByRole('button', { name: 'Close' }));
 			await expect(settings).toBeHidden();

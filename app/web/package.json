@@ -11,13 +11,13 @@
 		"@lucide/solid": "1.89.0",
 		"@solidjs/web": "^2.0.5",
 		"hono": "^5.0.0",
-		"onnxruntime-web": "^1.29.0",
+		"onnxruntime-web": "^1.31.1",
 		"solid-js": "^2.0.5"
 	},
 	"devDependencies": {
 		"@solidjs/vite-plugin": "^3.0.1",
-		"@tailwindcss/vite": "^4.3.3",
-		"tailwindcss": "^4.3.3",
-		"vite": "^8.2.2"
+		"@tailwindcss/vite": "^4.3.5",
+		"tailwindcss": "^4.3.5",
+		"vite": "^8.4.2"
 	}
 }

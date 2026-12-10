@@ -115,6 +115,7 @@ test("2a.import.order.export-then-import-add: the same export in add mode double
 		const was = before[i]!.created_at;
 		assert.equal(
 			r.created_at,
+			// biome-ignore lint/complexity/useMathMinMax: two ISO timestamps, compared as strings; Math.max would give NaN
 			was > modified ? was : modified,
 			`${r.name}: the newer of ${was} and ${modified}`,
 		);
