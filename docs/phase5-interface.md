@@ -374,10 +374,18 @@ palette. The light tokens are the base, the dark set applies under
 and the dialog backdrop match, and the `theme-color` meta tracks the
 resolved palette for the browser chrome.
 
-### 2. Server -- Hono on Node 24 (`app/server`)
+### 2. Server -- Hono 5 on Node 24 (`app/server`)
 
 One process, TypeScript run natively by Node (no build step). Hono routes
-(`app.ts`) wire together plain modules:
+(`app.ts`) wire together plain modules. The API is one chained group of
+routes, mounted at `/api`, whose type (`AppType`) the interface's client is
+typed by (section 3); its four queries are checked by `hono/validator`, each
+key read with `c.req.query(key)`, so that a key sent twice counts by its
+first value (the validator's own `value` would hold an array for it). A
+refusal is Hono's own `HTTPException`, made by the
+helpers of `errors.ts` (`badRequest`, `notFound`, `conflict`), and `onError`
+turns it, as it does the framework's (`bodyLimit`'s 413), into the JSON
+`{ error, status }`:
 
 | Module | Role |
 |--------|------|
@@ -484,7 +492,12 @@ parter" without its comma and a name typed with a curly apostrophe found
 nothing, and the card search listed a two-faced card once per face and a
 renumbered promo once per number (decisions 29 and 30 below).
 
-The client (`web/src/lib/api.ts`) turns every failure into one error with
+The client (`web/src/lib/api.ts`) is Hono's own (`hc`, `hono/client`),
+typed by the server's routes (`AppType`, `server/src/app.ts`), so a path,
+a method, a query key or an answer the server does not have fails the type
+check; the bodies it sends (a photo, a JSON patch, a CSV file) go as they
+are, and it escapes a card id in a path itself, since `hc` does not. It
+turns every failure into one error with
 a message a person can read: the server's own `error` text when there is
 one, "Request failed (status)" when there is not, "Network error. Is the
 server running?" when nothing answered, and "Unexpected reply from the
@@ -514,7 +527,7 @@ None. Single-user; no user concept in the data model.
 | Modals | Native `<dialog>` | Focus trapping and the top layer without a component kit; the app adds the scroll lock |
 | Icons | `@lucide/solid` | Only remaining UI dependency |
 | Detection | onnxruntime-web (wasm) | On-device; the model is cached by the service worker where one runs (at `localhost` or over https, not over plain http on the LAN) |
-| Server | Hono 4 on `@hono/node-server` | ~14 KB typed router; adapters for other hosts exist should a cloud deployment want one |
+| Server | Hono 5 on `@hono/node-server` 2 | ~14 KB typed router; its typed client (`hono/client`, the same package in `web/`) calls the API; adapters for other hosts exist should a cloud deployment want one |
 | Runtime | Node 24 | Native TypeScript execution, built-in `node:sqlite` and test runner |
 | Inference | onnxruntime-node + sharp | CPU execution provider; libvips bicubic matches PIL |
 | Parquet | hyparquet | Pure JS reader, snappy built in |
@@ -1109,6 +1122,9 @@ Experiment 1.
 - [x] 197 tests with `node --test` (65 at the end of this phase, the rest added in Phase 6); `check-parity.ts`
 - [x] Backend cleanup, nothing the server does changed: the added card's answer built once, code nothing used removed, casts replaced by types, a printing's public fields and the required files listed once -- verified by `make check` (283 tests) and `make integ` on everything (2,257 tests)
 - [x] Frontend moved to SolidJS 2 (`solid-js` 2.0.5, `@solidjs/web`, `@solidjs/vite-plugin`, `@lucide/solid`), the framework's own in place of what the app did by hand: `class` arrays, the card search as an async memo with `Loading` and `Errored`, changes as actions with an optimistic value, the library's first load in an async store -- verified by `make check` (282 tests), `make ui`, `make integ` (2,257 tests) and `make perf` against the commit (Phase 6, "the frontend moved to SolidJS 2")
+- [x] Hono 5 (`hono` ^5.0.0, `@hono/node-server` ^2.1.11), the framework's own in place of what the server did by hand: refusals are Hono's `HTTPException` (the app's `HttpError` removed), a photo is read with `c.req.bytes()` and the handlers' helpers take Hono's `Context`, the API is one chained group whose four queries `hono/validator` checks, and the interface calls it through Hono's typed client (`hc<AppType>`; `hono` is a dependency of `web` too, and the built script grew from 250,806 to 255,552 bytes, 85,371 to 87,229 gzipped) -- verified by `make check` (282 tests), the same 107, 492 and 44 requests answered alike before and after each step but the first, a wrong path, query key and method in `api.ts` each failing the type check, `make integ` (2,257 tests), `make ui` (22 screens against the references) and the library seen in headless Chromium at 430x932 and 1280x900 in both themes
+- [x] Three answers change with Hono 5, all by the framework, none a request the app sends and none serving a file: a method other than GET or HEAD on a served file, `/` or `/index.html` is Hono's plain `404 Not Found`, where it got the file (`serveStatic` serves GET and HEAD only since `@hono/node-server` 2.1.5); a path holding an encoded line feed is routed like any other (Hono 5's router), so `/api/nope%0Afake` is the API's JSON 404 with one log line (the path in it as sent, next line) and a page path gets the shell; a raw backslash in a request path is the adapter's 400 with no body, before the app, where it was read as a slash (2.1.6, GHSA-jpvv-r467-5p4w). `2a.cards.scans.traversal` takes either refusal, and twelve routes on the maps record the new answers, observed on the real server on Hono 4 and Hono 5 at the same code
+- [x] The request log prints a path as it was sent, still percent-encoded (`new URL(c.req.url).pathname`, as Hono's own logger prints it), not `c.req.path`, which Hono decodes: once Hono 5 routed a path holding a line feed, one request such as `GET /api/x%0AGET%20/api/library%20200%200.4ms%0AGET%20/api/health` wrote three lines, two of them request lines nobody sent, and a "SIGTERM received" line could be forged the same way. The format `METHOD path status N.Nms` and the query left out are as before, and the 500 line names the path the same way; a `%20`, `%5c` or `%00` in a path now shows as sent -- verified on the real server (each such request one line, the app's own requests logged as before, every answer the same), the same 107, 492 and 44 requests answered alike before and after, `make check` (282 tests), `make integ` (2,257 tests) and the route check; seven routes on the maps corrected from that run
 
 ### Packaging
 - [x] `app/` as a pnpm workspace (web/ and server/ own their runtime deps; one hoisted node_modules, one lockfile, one tsconfig, Biome), Makefile (`install`, `dev`, `start`, `check`, `parity`, `docker-*`)

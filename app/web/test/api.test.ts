@@ -3,16 +3,25 @@ import { test } from 'node:test';
 import { ApiError, api, errorMessage, isNotFound } from '../src/lib/api.ts';
 import { withGlobal } from './helpers.ts';
 
+/** What a request asks: where, how, with which type and body (each only when it has one). */
 interface Call {
 	path: string;
-	init: RequestInit | undefined;
+	method: string;
+	type?: string;
+	body?: BodyInit;
+	signal?: AbortSignal;
 }
 
 /** Run `fn` with `fetch` replaced by a recorder that answers every request with `respond()`. */
 function withFetch<T>(respond: () => Response, fn: (calls: Call[]) => Promise<T>): Promise<T> {
 	const calls: Call[] = [];
-	const recorder = async (path: string, init?: RequestInit) => {
-		calls.push({ path, init });
+	const recorder = async (path: string, init: RequestInit = {}) => {
+		const call: Call = { path, method: init.method ?? 'GET' };
+		const type = new Headers(init.headers).get('content-type');
+		if (type !== null) call.type = type;
+		if (init.body != null) call.body = init.body;
+		if (init.signal) call.signal = init.signal;
+		calls.push(call);
 		return respond();
 	};
 	return withGlobal('fetch', recorder, () => fn(calls));
@@ -26,7 +35,7 @@ test('library asks for /api/library and resolves to the parsed body', async () =
 		() => json(body),
 		async (calls) => {
 			assert.deepEqual(await api.library(), body);
-			assert.deepEqual(calls, [{ path: '/api/library', init: {} }]);
+			assert.deepEqual(calls, [{ path: '/api/library', method: 'GET' }]);
 		},
 	);
 });
@@ -42,26 +51,24 @@ test('identify and addScan post the photo with its own type, or as image/jpeg wh
 			await api.addScan('id 1', typeless, { scryfall_id: 'sf-bolt', foil: true });
 			await api.addScan('abc', png, { scryfall_id: 'sf&1', foil: false });
 			assert.deepEqual(calls, [
+				{ path: '/api/identify', method: 'POST', type: 'image/jpeg', body: typeless },
+				{ path: '/api/identify', method: 'POST', type: 'image/png', body: png },
+				// The id is escaped (a space as + in a query), and foil is 1 or 0.
 				{
-					path: '/api/identify',
-					init: { method: 'POST', body: typeless, headers: { 'content-type': 'image/jpeg' } },
-				},
-				{
-					path: '/api/identify',
-					init: { method: 'POST', body: png, headers: { 'content-type': 'image/png' } },
-				},
-				{
-					// The id is escaped, and foil is 1 or 0.
-					path: '/api/cards?card_id=id%201&scryfall_id=sf-bolt&foil=1',
-					init: { method: 'POST', body: typeless, headers: { 'content-type': 'image/jpeg' } },
+					path: '/api/cards?card_id=id+1&scryfall_id=sf-bolt&foil=1',
+					method: 'POST',
+					type: 'image/jpeg',
+					body: typeless,
 				},
 				{
 					path: '/api/cards?card_id=abc&scryfall_id=sf%261&foil=0',
-					init: { method: 'POST', body: png, headers: { 'content-type': 'image/png' } },
+					method: 'POST',
+					type: 'image/png',
+					body: png,
 				},
 			]);
-			assert.equal(calls[2]?.init?.body, typeless, 'the photo itself is the body');
-			assert.equal(calls[3]?.init?.body, png, 'the photo itself is the body');
+			assert.equal(calls[2]?.body, typeless, 'the photo itself is the body');
+			assert.equal(calls[3]?.body, png, 'the photo itself is the body');
 		},
 	);
 });
@@ -77,23 +84,13 @@ test('update, remove, search and importCsv build their path, method, headers and
 			await api.search('neo 172 & more', signal);
 			await api.importCsv(csv, 'add');
 			assert.deepEqual(calls, [
-				{
-					path: '/api/cards/a%20b',
-					init: {
-						method: 'PUT',
-						body: '{"count_change":1}',
-						headers: { 'content-type': 'application/json' },
-					},
-				},
-				{ path: '/api/cards/a%2Fb', init: { method: 'DELETE' } },
-				{ path: '/api/search?q=neo%20172%20%26%20more', init: { signal } },
-				{
-					path: '/api/import?mode=add',
-					init: { method: 'POST', body: csv, headers: { 'content-type': 'text/csv' } },
-				},
+				{ path: '/api/cards/a%20b', method: 'PUT', type: 'application/json', body: '{"count_change":1}' },
+				{ path: '/api/cards/a%2Fb', method: 'DELETE' },
+				{ path: '/api/search?q=neo+172+%26+more', method: 'GET', signal },
+				{ path: '/api/import?mode=add', method: 'POST', type: 'text/csv', body: csv },
 			]);
-			assert.equal(calls[2]?.init?.signal, signal, 'the signal handed on is the one the caller gave');
-			assert.equal(calls[3]?.init?.body, csv, 'the file itself is the body');
+			assert.equal(calls[2]?.signal, signal, 'the signal handed on is the one the caller gave');
+			assert.equal(calls[3]?.body, csv, 'the file itself is the body');
 		},
 	);
 });

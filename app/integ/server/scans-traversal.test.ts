@@ -95,6 +95,13 @@ test('2a.cards.scans.traversal: no request line serves a file outside the photo 
 		for (const { file, head } of outside) {
 			assert.ok(!reply.bytes.includes(head), `${target} answered with the bytes of ${file}`);
 		}
+		// A line with a raw backslash in its path is refused before the app, by the server's adapter: a 400
+		// with no body (@hono/node-server 2.1.6 on, GHSA-jpvv-r467-5p4w). Read as a slash, as an older adapter
+		// read it, it is refused by the app, as below.
+		if (target.includes('\\') && reply.status === 400) {
+			assert.equal(reply.body.length, 0, `${target}: refused by the adapter`);
+			continue;
+		}
 		const looksLikeFile = /\.[a-z0-9]+$/i.test(target);
 		// Under the web root a line that does not look like a file is a page: the app's shell (app.ts,
 		// "every other GET renders the shell, except paths that look like files").

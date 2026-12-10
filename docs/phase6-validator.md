@@ -147,6 +147,7 @@ session's running total when the reading was taken.
 | The frontend cleanup committed; the backend read (read on 9 December at 01:18) | `claude-fable-5-2` | 6,896 | 20,985,678 | 1,528,710,343 | 3,542,036 | 783.25 |
 | The backend cleanup applied, reviewed and committed (read on 9 December at 04:21) | `claude-fable-5-2` | 6,988 | 21,055,828 | 1,559,872,178 | 3,586,927 | 792.40 |
 | The frontend moved to SolidJS 2 (read on 9 December at 16:15) | `claude-fable-5-2` | 7,266 | 23,029,449 | 1,589,713,252 | 3,755,451 | 836.69 |
+| The server upgraded to Hono 5 (read on 9 December at 19:21) | `claude-fable-5-2` | 7,340 | 23,087,684 | 1,600,479,519 | 3,786,194 | 841.01 |
 
 Cost everywhere in this document is the list-price equivalent, not an
 invoice. Rates per million tokens for Fable 5.2: input $8, cache write
@@ -806,6 +807,36 @@ went from 172,201 to 250,803 bytes (58 to 85 kB gzip).
 | SolidJS 2 | All stages | The 8 agents above, together | 8 on `claude-opus-5-5` | 4,266 | 11,987,379 | 949,173,943 | 1,675,943 | 283.30 |
 
 Read on 9 December at 16:15.
+
+### The four categories used: the server upgraded to Hono 5
+
+Hono 4.13 to 5.0.0 and `@hono/node-server` 2.1.1 to 2.1.11, with what the
+server did by hand given to the framework where it provides it.
+
+#### Run record
+
+| Stage | Result | Left open |
+|-------|--------|-----------|
+| Scan | 2026-12-09. Two investigators, apart, read Hono 5's documentation, its guide for moving from 4 and the adapter's release notes, and each made the upgrade in a scratch clone, a commit a step. Both: the server runs on the new versions with no change to its code, and three of its answers change with them (Phase 5, checklist) | |
+| Fix | Five steps: the two packages; Hono's `HTTPException` in place of the server's own `HttpError`; `c.req.bytes()` and Hono's `Context` in place of a conversion and two types written by hand; the test and twelve route maps that described the three answers, each from the real server on Hono 4 and on 5; the interface's client as Hono's typed client (`hc`), the API one chained group with `hono/validator` on its four queries. The server's answers were probed before and after each step (107, 492 and 44 requests): none differs but the three | |
+| Review | Two reviewers, apart: each step better than before, and one fault, shown by each with a run. Hono 5 routes a path that holds a line feed, and the request log printed the decoded path, so one request wrote several log lines, among them lines for requests nobody sent. Put right: the log prints the path as it was sent, as Hono's own logger does | |
+| The four categories | `make check` passes, 282 tests. `make integ` passes, 240 and 2,017 tests. `make ui` passes, 22 screens (run before the log's line was put right, which changes nothing the interface shows). `make perf`, the commit before and then the tree: the server's requests level (a scan identified in 480 and 484 ms, the library loaded in 58 and 53, a card search in 11 and 9), opening the app +0.6%, the scans -4.6% to +0.5%; items the upgrade cannot touch (the photo switch, the Filters sheet) moved by up to 10% between the two runs, and no item moved by more | Kept by hand, since Hono has nothing for it or its own would change an answer: the stop routine, the log's format, the cache header, the check of a JSON body |
+
+The built JavaScript went from 250,806 to 255,552 bytes (85.4 to 87.2 kB
+gzip): the typed client.
+
+#### Model and token use
+
+| Category | Stage | Agent | Model | Input tokens | Cache write tokens | Cache read tokens | Output tokens | Cost (USD) |
+|----------|-------|-------|-------|--------------|--------------------|-------------------|---------------|------------|
+| Hono 5 | Scan | The documentation read, the upgrade made in a scratch clone; investigator A | `claude-opus-5-5` | 322 | 1,350,629 | 47,344,265 | 129,336 | 18.81 |
+| Hono 5 | Scan | The documentation read, the upgrade made in a scratch clone; investigator B | `claude-opus-5-5` | 1,624 | 664,712 | 443,314,772 | 278,091 | 97.55 |
+| Hono 5 | Fix | The five steps, then the log's line; documents and route maps | `claude-opus-5-5` | 416 | 1,927,046 | 68,938,225 | 167,523 | 26.77 |
+| Hono 5 | Review, group A | The upgrade, step by step, and the log's line | `claude-opus-5-5` | 192 | 611,465 | 21,334,855 | 70,339 | 8.73 |
+| Hono 5 | Review, group B | The upgrade, step by step, and the log's line | `claude-opus-5-5` | 234 | 587,412 | 24,098,836 | 89,241 | 9.54 |
+| Hono 5 | All stages | The 5 agents above, together | 5 on `claude-opus-5-5` | 2,788 | 5,141,264 | 605,030,953 | 734,530 | 161.40 |
+
+Read on 9 December at 19:21.
 
 ## Components
 

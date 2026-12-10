@@ -12,8 +12,8 @@
 		"parity": "node scripts/check-parity.ts"
 	},
 	"dependencies": {
-		"@hono/node-server": "^2.1.1",
-		"hono": "^4.13.5",
+		"@hono/node-server": "^2.1.11",
+		"hono": "^5.0.0",
 		"hyparquet": "^1.29.2",
 		"onnxruntime-node": "^1.29.0",
 		"sharp": "^0.35.4"

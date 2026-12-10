@@ -3,8 +3,8 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
+import { HTTPException } from 'hono/http-exception';
 import { CardStore } from '../src/db.ts';
-import { HttpError } from '../src/errors.ts';
 import { oldDatabase, tempDir } from './helpers.ts';
 
 const newCard = (id: string, extra: Partial<Parameters<CardStore['insert']>[0]> = {}) => ({
@@ -42,7 +42,7 @@ test('insert accepts a count and a created_at, and validates the count', () => {
 	assert.notEqual(a.updated_at, a.created_at);
 	assert.throws(
 		() => db.insert(newCard('b', { count: 0 })),
-		(e: unknown) => e instanceof HttpError && e.status === 400,
+		(e: unknown) => e instanceof HTTPException && e.status === 400,
 	);
 	assert.throws(() => db.insert(newCard('c', { count: 1.5 })));
 	db.close();
@@ -210,7 +210,7 @@ test('update of missing card throws 404', () => {
 	const db = CardStore.open(':memory:');
 	assert.throws(
 		() => db.update('nope', { count_change: 1 }),
-		(e: unknown) => e instanceof HttpError && e.status === 404,
+		(e: unknown) => e instanceof HTTPException && e.status === 404,
 	);
 	db.close();
 });
@@ -249,15 +249,15 @@ test('merge validates both sides before writing', () => {
 	db.insert(newCard('s', { scryfall_id: 'sf-other' }));
 	assert.throws(
 		() => db.merge('t', 't'),
-		(e: unknown) => e instanceof HttpError && e.status === 400,
+		(e: unknown) => e instanceof HTTPException && e.status === 400,
 	);
 	assert.throws(
 		() => db.merge('t', 'missing'),
-		(e: unknown) => e instanceof HttpError && e.status === 404,
+		(e: unknown) => e instanceof HTTPException && e.status === 404,
 	);
 	assert.throws(
 		() => db.merge('missing', 's'),
-		(e: unknown) => e instanceof HttpError && e.status === 404,
+		(e: unknown) => e instanceof HTTPException && e.status === 404,
 	);
 	// Nothing changed.
 	assert.equal(db.get('t')?.count, 1);
@@ -352,7 +352,7 @@ test('upsert in set mode takes the given count and moves the added date only whe
 	assert.equal(db.count(), 1);
 	assert.throws(
 		() => db.upsert(newCard('z', { scryfall_id: 'sf-x', count: 0 }), 'set'),
-		(e: unknown) => e instanceof HttpError && e.status === 400,
+		(e: unknown) => e instanceof HTTPException && e.status === 400,
 	);
 	assert.equal(db.get('a')?.count, 2);
 	db.close();
@@ -362,7 +362,7 @@ test('update with an empty patch still reports a missing card', () => {
 	const db = CardStore.open(':memory:');
 	assert.throws(
 		() => db.update('missing', {}),
-		(e: unknown) => e instanceof HttpError && e.status === 404 && e.message === 'Card missing not found',
+		(e: unknown) => e instanceof HTTPException && e.status === 404 && e.message === 'Card missing not found',
 	);
 	db.close();
 });
@@ -383,7 +383,7 @@ test('update moves the count one copy from what the row holds, and never below 1
 		assert.throws(
 			() => db.update(id, { count_change }),
 			(e: unknown) =>
-				e instanceof HttpError && e.status === 400 && e.message === 'Copies must stay between 1 and 9999',
+				e instanceof HTTPException && e.status === 400 && e.message === 'Copies must stay between 1 and 9999',
 			`${id} ${count_change}`,
 		);
 	}

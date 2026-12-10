@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
+import { HTTPException } from 'hono/http-exception';
 import { CardStore } from '../src/db.ts';
-import { HttpError } from '../src/errors.ts';
 import { CardCatalog } from '../src/metadata.ts';
 import { importMoxfield, parseMoxfieldCsv, parseMoxfieldTimestamp } from '../src/moxfield.ts';
 import { meta, stores, tempDir } from './helpers.ts';
@@ -60,7 +60,7 @@ test('parseMoxfieldCsv rejects other files and bad rows', () => {
 	const bad = (text: string, pattern: RegExp) =>
 		assert.throws(
 			() => parseMoxfieldCsv(text),
-			(e: unknown) => e instanceof HttpError && e.status === 400 && pattern.test(e.message),
+			(e: unknown) => e instanceof HTTPException && e.status === 400 && pattern.test(e.message),
 		);
 	bad('', /empty/);
 	bad('name,set_code,count\nBolt,m11,1\n', /Moxfield/);
@@ -80,7 +80,7 @@ test('parseMoxfieldCsv accepts counts from 1 to 9999 and names the line of any o
 		assert.throws(
 			() => parseMoxfieldCsv(counts('1', '9999', bad)),
 			(e: unknown) =>
-				e instanceof HttpError &&
+				e instanceof HTTPException &&
 				e.status === 400 &&
 				e.message === 'Line 4: count must be a whole number between 1 and 9999',
 			`count "${bad}"`,

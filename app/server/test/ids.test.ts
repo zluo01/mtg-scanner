@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { HttpError } from '../src/errors.ts';
+import { HTTPException } from 'hono/http-exception';
 import { assertCardId, isCardId } from '../src/ids.ts';
 
 // A card id doubles as a file name under the scans directory.
@@ -31,10 +31,10 @@ test('assertCardId returns a valid id and throws a 400 "Invalid card_id"', () =>
 	assert.equal(assertCardId('ok'), 'ok');
 	assert.throws(
 		() => assertCardId('a.b'),
-		(e: unknown) => e instanceof HttpError && e.status === 400 && e.message === 'Invalid card_id',
+		(e: unknown) => e instanceof HTTPException && e.status === 400 && e.message === 'Invalid card_id',
 	);
 	assert.throws(
 		() => assertCardId(undefined),
-		(e: unknown) => e instanceof HttpError && e.status === 400,
+		(e: unknown) => e instanceof HTTPException && e.status === 400,
 	);
 });

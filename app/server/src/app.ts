@@ -10,17 +10,20 @@
  * tested without HTTP and reused by another host (e.g. a Lambda adapter).
  */
 import { serveStatic } from '@hono/node-server/serve-static';
-import { Hono, type MiddlewareHandler } from 'hono';
+import { type Context, Hono, type MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
+import { validator } from 'hono/validator';
 import type {
 	AddCardResponse,
 	CardEntry,
 	CardResponse,
 	DeleteResponse,
 	ErrorResponse,
+	ExportFormat,
 	HealthResponse,
 	IdentifyResponse,
+	ImportMode,
 	ImportResponse,
 	LibraryResponse,
 	SearchResponse,
@@ -28,7 +31,7 @@ import type {
 } from '../../shared/api.ts';
 import { libraryToCsv, libraryToMoxfieldCsv } from './csv.ts';
 import type { CardStore, StoredCard } from './db.ts';
-import { badRequest, HttpError, notFound } from './errors.ts';
+import { badRequest, notFound } from './errors.ts';
 import type { CardIdentifier } from './identify.ts';
 import { assertCardId } from './ids.ts';
 import type { ImageStore } from './images.ts';
@@ -62,7 +65,7 @@ const IMAGE_TYPES = new Set(['image/jpeg', 'image/png']);
 const isRecord = (v: unknown): v is Record<string, unknown> =>
 	typeof v === 'object' && v !== null && !Array.isArray(v);
 
-async function readJson(c: { req: { json: () => Promise<unknown> } }): Promise<Record<string, unknown>> {
+async function readJson(c: Context): Promise<Record<string, unknown>> {
 	let body: unknown;
 	try {
 		body = await c.req.json();
@@ -112,12 +115,10 @@ export function parseUpdateRequest(body: Record<string, unknown>): UpdateCardReq
 }
 
 /** The raw image body of a scan request (JPEG or PNG, non-empty). */
-async function readImage(c: {
-	req: { header: (name: string) => string | undefined; arrayBuffer: () => Promise<ArrayBuffer> };
-}): Promise<Uint8Array> {
+async function readImage(c: Context): Promise<Uint8Array> {
 	const type = (c.req.header('content-type') ?? '').split(';')[0]?.trim().toLowerCase() ?? '';
 	if (!IMAGE_TYPES.has(type)) throw badRequest('Body must be image/jpeg or image/png');
-	const image = new Uint8Array(await c.req.arrayBuffer());
+	const image = await c.req.bytes();
 	if (image.byteLength === 0) throw badRequest('Empty image body');
 	return image;
 }
@@ -133,11 +134,10 @@ function cacheControl(value: (path: string) => string): MiddlewareHandler {
 	};
 }
 
-export function createApp(deps: AppDeps): Hono {
+export function createApp(deps: AppDeps) {
 	const { cards, images, identifier, search, catalog } = deps;
 	const library = new Library(cards, images);
 	const log = deps.log === undefined ? (line: string) => console.log(line) : deps.log;
-	const app = new Hono();
 
 	/** A stored row plus the attributes of its printing and whether a photo exists. */
 	const enrich = (stored: StoredCard): CardEntry => ({
@@ -146,125 +146,155 @@ export function createApp(deps: AppDeps): Hono {
 		has_photo: images.has(stored.card_id),
 	});
 
-	app.use('*', async (c, next) => {
-		const started = performance.now();
-		await next();
-		const status = c.res.status;
-		if (log && (c.req.path.startsWith('/api/') || status >= 400)) {
-			log(`${c.req.method} ${c.req.path} ${status} ${(performance.now() - started).toFixed(1)}ms`);
-		}
-	});
+	// ----------------------------------------------------------------- API
+	// One chain, so that its type holds every route for the interface's client (`AppType`, web/src/lib/api.ts).
+	// A query is checked by a validator that reads each key with `c.req.query(key)`, so a key sent twice counts
+	// by its first value; the validator's own `value` would hold an array for it.
+
+	const api = new Hono()
+		.get('/health', (c) => {
+			const body: HealthResponse = {
+				ok: true,
+				cards_indexed: identifier.indexed,
+				library_size: cards.count(),
+			};
+			return c.json(body);
+		})
+		.get('/library', (c) => {
+			const body: LibraryResponse = { cards: cards.list().map(enrich) };
+			return c.json(body);
+		})
+		// Step one of a scan: what does the index make of the photo? Stores nothing.
+		.post('/identify', bodyLimit({ maxSize: MAX_SCAN_BYTES }), async (c) => {
+			const body: IdentifyResponse = await identifyScan(identifier, await readImage(c));
+			return c.json(body);
+		})
+		// Step two: the user has confirmed the printing and foil; store the card with its photo.
+		.post(
+			'/cards',
+			bodyLimit({ maxSize: MAX_SCAN_BYTES }),
+			validator('query', (_, c) => {
+				const card_id = assertCardId(c.req.query('card_id'));
+				const scryfall_id = c.req.query('scryfall_id');
+				if (!scryfall_id) throw badRequest('scryfall_id is required');
+				const foil = c.req.query('foil');
+				if (foil !== undefined && foil !== '0' && foil !== '1') throw badRequest('foil must be "0" or "1"');
+				return { card_id, scryfall_id, foil };
+			}),
+			async (c) => {
+				const { card_id: cardId, scryfall_id: scryfallId, foil } = c.req.valid('query');
+				const image = await readImage(c);
+				const added = await addScannedCard(
+					{ library, catalog },
+					{ cardId, scryfallId, foil: foil === '1', image },
+				);
+				const body: AddCardResponse = { card: enrich(added.card), merged: added.merged };
+				return c.json(body, 201);
+			},
+		)
+		.get('/cards/:id', (c) => {
+			const card = cards.get(assertCardId(c.req.param('id')));
+			if (!card) throw notFound('Card not found');
+			const body: CardResponse = { card: enrich(card) };
+			return c.json(body);
+		})
+		.put('/cards/:id', bodyLimit({ maxSize: MAX_JSON_BYTES }), async (c) => {
+			const id = assertCardId(c.req.param('id'));
+			const patch = parseUpdateRequest(await readJson(c));
+			if (patch.scryfall_id && !catalog.get(patch.scryfall_id)) {
+				throw badRequest(`Unknown printing ${patch.scryfall_id}`);
+			}
+			const body: CardResponse = { card: enrich(await library.change(id, patch)) };
+			return c.json(body);
+		})
+		.delete('/cards/:id', async (c) => {
+			const id = assertCardId(c.req.param('id'));
+			if (!(await library.remove(id))) throw notFound('Card not found');
+			const body: DeleteResponse = { success: true };
+			return c.json(body);
+		})
+		.get(
+			'/search',
+			validator('query', (_, c) => {
+				const q = (c.req.query('q') ?? '').trim();
+				if (q.length < MIN_QUERY_LENGTH)
+					throw badRequest(`q must be at least ${MIN_QUERY_LENGTH} characters`);
+				return { q };
+			}),
+			(c) => {
+				const body: SearchResponse = { cards: search.search(c.req.valid('query').q) };
+				return c.json(body);
+			},
+		)
+		.get(
+			'/export',
+			validator('query', (_, c): { format: ExportFormat } => {
+				const format = c.req.query('format') ?? 'full';
+				if (format !== 'full' && format !== 'moxfield')
+					throw badRequest('format must be "full" or "moxfield"');
+				return { format };
+			}),
+			(c) => {
+				const { format } = c.req.valid('query');
+				const date = new Date().toISOString().slice(0, 10);
+				const library = cards.list().map(enrich);
+				c.header('Content-Type', 'text/csv; charset=utf-8');
+				if (format === 'moxfield') {
+					c.header('Content-Disposition', `attachment; filename="moxfield-${date}.csv"`);
+					// Moxfield names double-faced cards "Front // Back"; rows hold the front face.
+					const named = library.map((card) => ({
+						...card,
+						name: catalog.fullName(card.scryfall_id) ?? card.name,
+					}));
+					return c.body(libraryToMoxfieldCsv(named));
+				}
+				c.header('Content-Disposition', `attachment; filename="mtg-library-${date}.csv"`);
+				return c.body(libraryToCsv(library));
+			},
+		)
+		.post(
+			'/import',
+			bodyLimit({ maxSize: MAX_CSV_BYTES }),
+			validator('query', (_, c): { mode: ImportMode } => {
+				const mode = c.req.query('mode') ?? 'set';
+				if (mode !== 'set' && mode !== 'add') throw badRequest('mode must be "set" or "add"');
+				return { mode };
+			}),
+			async (c) => {
+				const text = await c.req.text();
+				if (text.trim() === '') throw badRequest('Empty file');
+				const rows = parseMoxfieldCsv(text);
+				if (rows.length === 0) throw badRequest('No cards in the file');
+				const body: ImportResponse = importMoxfield({ cards, catalog }, rows, c.req.valid('query').mode);
+				log?.(
+					`import: ${body.rows} rows, ${body.added} added, ${body.updated} updated, ${body.unmatched} unmatched`,
+				);
+				return c.json(body);
+			},
+		);
+
+	const app = new Hono()
+		.use('*', async (c, next) => {
+			const started = performance.now();
+			await next();
+			const status = c.res.status;
+			if (log && (c.req.path.startsWith('/api/') || status >= 400)) {
+				// The path as it was sent, still percent-encoded: decoded, a line feed in it would start a line.
+				const path = new URL(c.req.url).pathname;
+				log(`${c.req.method} ${path} ${status} ${(performance.now() - started).toFixed(1)}ms`);
+			}
+		})
+		.route('/api', api);
 
 	app.onError((err, c) => {
-		if (err instanceof HttpError) {
-			const body: ErrorResponse = { error: err.message, status: err.status };
-			return c.json(body, err.status as 400);
-		}
 		if (err instanceof HTTPException) {
+			// bodyLimit's 413 carries no message of its own.
 			const body: ErrorResponse = { error: err.message || 'Request rejected', status: err.status };
 			return c.json(body, err.status);
 		}
-		console.error(`${c.req.method} ${c.req.path} failed:`, err);
+		console.error(`${c.req.method} ${new URL(c.req.url).pathname} failed:`, err);
 		const body: ErrorResponse = { error: 'Internal server error', status: 500 };
 		return c.json(body, 500);
-	});
-
-	// ----------------------------------------------------------------- API
-
-	app.get('/api/health', (c) => {
-		const body: HealthResponse = { ok: true, cards_indexed: identifier.indexed, library_size: cards.count() };
-		return c.json(body);
-	});
-
-	app.get('/api/library', (c) => {
-		const body: LibraryResponse = { cards: cards.list().map(enrich) };
-		return c.json(body);
-	});
-
-	// Step one of a scan: what does the index make of the photo? Stores nothing.
-	app.post('/api/identify', bodyLimit({ maxSize: MAX_SCAN_BYTES }), async (c) => {
-		const body: IdentifyResponse = await identifyScan(identifier, await readImage(c));
-		return c.json(body);
-	});
-
-	// Step two: the user has confirmed the printing and foil; store the card with its photo.
-	app.post('/api/cards', bodyLimit({ maxSize: MAX_SCAN_BYTES }), async (c) => {
-		const cardId = assertCardId(c.req.query('card_id'));
-		const scryfallId = c.req.query('scryfall_id');
-		if (!scryfallId) throw badRequest('scryfall_id is required');
-		const foilParam = c.req.query('foil');
-		if (foilParam !== undefined && foilParam !== '0' && foilParam !== '1') {
-			throw badRequest('foil must be "0" or "1"');
-		}
-		const foil = foilParam === '1';
-		const image = await readImage(c);
-		const { card, merged } = await addScannedCard({ library, catalog }, { cardId, scryfallId, foil, image });
-		const body: AddCardResponse = { card: enrich(card), merged };
-		return c.json(body, 201);
-	});
-
-	app.get('/api/cards/:id', (c) => {
-		const card = cards.get(assertCardId(c.req.param('id')));
-		if (!card) throw notFound('Card not found');
-		const body: CardResponse = { card: enrich(card) };
-		return c.json(body);
-	});
-
-	app.put('/api/cards/:id', bodyLimit({ maxSize: MAX_JSON_BYTES }), async (c) => {
-		const id = assertCardId(c.req.param('id'));
-		const patch = parseUpdateRequest(await readJson(c));
-		if (patch.scryfall_id && !catalog.get(patch.scryfall_id)) {
-			throw badRequest(`Unknown printing ${patch.scryfall_id}`);
-		}
-		const body: CardResponse = { card: enrich(await library.change(id, patch)) };
-		return c.json(body);
-	});
-
-	app.delete('/api/cards/:id', async (c) => {
-		const id = assertCardId(c.req.param('id'));
-		if (!(await library.remove(id))) throw notFound('Card not found');
-		const body: DeleteResponse = { success: true };
-		return c.json(body);
-	});
-
-	app.get('/api/search', (c) => {
-		const q = (c.req.query('q') ?? '').trim();
-		if (q.length < MIN_QUERY_LENGTH) throw badRequest(`q must be at least ${MIN_QUERY_LENGTH} characters`);
-		const body: SearchResponse = { cards: search.search(q) };
-		return c.json(body);
-	});
-
-	app.get('/api/export', (c) => {
-		const format = c.req.query('format') ?? 'full';
-		if (format !== 'full' && format !== 'moxfield') throw badRequest('format must be "full" or "moxfield"');
-		const date = new Date().toISOString().slice(0, 10);
-		const library = cards.list().map(enrich);
-		c.header('Content-Type', 'text/csv; charset=utf-8');
-		if (format === 'moxfield') {
-			c.header('Content-Disposition', `attachment; filename="moxfield-${date}.csv"`);
-			// Moxfield names double-faced cards "Front // Back"; rows hold the front face.
-			const named = library.map((card) => ({
-				...card,
-				name: catalog.fullName(card.scryfall_id) ?? card.name,
-			}));
-			return c.body(libraryToMoxfieldCsv(named));
-		}
-		c.header('Content-Disposition', `attachment; filename="mtg-library-${date}.csv"`);
-		return c.body(libraryToCsv(library));
-	});
-
-	app.post('/api/import', bodyLimit({ maxSize: MAX_CSV_BYTES }), async (c) => {
-		const mode = c.req.query('mode') ?? 'set';
-		if (mode !== 'set' && mode !== 'add') throw badRequest('mode must be "set" or "add"');
-		const text = await c.req.text();
-		if (text.trim() === '') throw badRequest('Empty file');
-		const rows = parseMoxfieldCsv(text);
-		if (rows.length === 0) throw badRequest('No cards in the file');
-		const body: ImportResponse = importMoxfield({ cards, catalog }, rows, mode);
-		log?.(
-			`import: ${body.rows} rows, ${body.added} added, ${body.updated} updated, ${body.unmatched} unmatched`,
-		);
-		return c.json(body);
 	});
 
 	app.all('/api/*', () => {
@@ -315,3 +345,6 @@ export function createApp(deps: AppDeps): Hono {
 
 	return app;
 }
+
+/** The app's routes as types, for the interface's client (`hc<AppType>`, web/src/lib/api.ts). */
+export type AppType = ReturnType<typeof createApp>;

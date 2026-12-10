@@ -1,21 +1,13 @@
 /**
- * Typed client for the server API (contract in shared/api.ts). All paths
- * are same-origin: Vite proxies them in development, the server serves the
- * built app in production.
+ * The server API through Hono's client (`hc`), typed by the server's own routes (`AppType`, server/src/app.ts):
+ * a path, a method, a query key or an answer that does not match the server's fails the type check. All paths
+ * are same-origin: Vite proxies them in development, the server serves the built app in production.
  */
-import type {
-	AddCardResponse,
-	CardResponse,
-	DeleteResponse,
-	ErrorResponse,
-	ExportFormat,
-	IdentifyResponse,
-	ImportMode,
-	ImportResponse,
-	LibraryResponse,
-	SearchResponse,
-	UpdateCardRequest,
-} from '@shared/api';
+import type { ErrorResponse, ExportFormat, ImportMode, UpdateCardRequest } from '@shared/api';
+import { type ClientResponse, hc } from 'hono/client';
+import type { AppType } from '../../../server/src/app.ts';
+
+const client = hc<AppType>('/').api;
 
 export class ApiError extends Error {
 	readonly status: number;
@@ -27,10 +19,10 @@ export class ApiError extends Error {
 	}
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-	let res: Response;
+async function request<T>(sent: Promise<ClientResponse<T, number, 'json'>>): Promise<T> {
+	let res: ClientResponse<T, number, 'json'>;
 	try {
-		res = await fetch(path, init);
+		res = await sent;
 	} catch {
 		throw new ApiError(0, 'Network error. Is the server running?');
 	}
@@ -45,56 +37,47 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 		throw new ApiError(res.status, message);
 	}
 	try {
-		return (await res.json()) as T;
+		return await res.json();
 	} catch {
 		// The server always answers JSON, so this came from something in between (a proxy, a network sign-in page).
 		throw new ApiError(res.status, 'Unexpected reply from the server');
 	}
 }
 
-const JSON_HEADERS = { 'content-type': 'application/json' };
+/** A body the client does not type (a photo, a JSON patch, a CSV file), sent with its own type. */
+const raw = (body: BodyInit, type: string) => ({ headers: { 'content-type': type }, init: { body } });
+/** A card's address: `hc` puts a path parameter in the path as it is given (Hono, RPC guide, "Include slashes"). */
+const card = (cardId: string) => ({ param: { id: encodeURIComponent(cardId) } });
 
 export const api = {
-	library: () => request<LibraryResponse>('/api/library'),
+	library: () => request(client.library.$get()),
 
 	/** What the index makes of a rectified card photo. Stores nothing. */
-	identify: (image: Blob) =>
-		request<IdentifyResponse>('/api/identify', {
-			method: 'POST',
-			body: image,
-			headers: { 'content-type': image.type || 'image/jpeg' },
-		}),
+	identify: (image: Blob) => request(client.identify.$post({}, raw(image, image.type || 'image/jpeg'))),
 
 	/** Add the scanned card as confirmed, with its photo. */
 	addScan: (cardId: string, image: Blob, printing: { scryfall_id: string; foil: boolean }) =>
-		request<AddCardResponse>(
-			`/api/cards?card_id=${encodeURIComponent(cardId)}&scryfall_id=${encodeURIComponent(printing.scryfall_id)}&foil=${printing.foil ? 1 : 0}`,
-			{ method: 'POST', body: image, headers: { 'content-type': image.type || 'image/jpeg' } },
+		request(
+			client.cards.$post(
+				{ query: { card_id: cardId, scryfall_id: printing.scryfall_id, foil: printing.foil ? '1' : '0' } },
+				raw(image, image.type || 'image/jpeg'),
+			),
 		),
 
 	update: (cardId: string, patch: UpdateCardRequest) =>
-		request<CardResponse>(`/api/cards/${encodeURIComponent(cardId)}`, {
-			method: 'PUT',
-			body: JSON.stringify(patch),
-			headers: JSON_HEADERS,
-		}),
+		request(client.cards[':id'].$put(card(cardId), raw(JSON.stringify(patch), 'application/json'))),
 
-	remove: (cardId: string) =>
-		request<DeleteResponse>(`/api/cards/${encodeURIComponent(cardId)}`, { method: 'DELETE' }),
+	remove: (cardId: string) => request(client.cards[':id'].$delete(card(cardId))),
 
 	search: (query: string, signal?: AbortSignal) =>
-		request<SearchResponse>(`/api/search?q=${encodeURIComponent(query)}`, { signal }),
+		request(client.search.$get({ query: { q: query } }, { init: { signal } })),
 
 	/** Upload a Moxfield collection CSV. */
 	importCsv: (file: Blob, mode: ImportMode) =>
-		request<ImportResponse>(`/api/import?mode=${mode}`, {
-			method: 'POST',
-			body: file,
-			headers: { 'content-type': 'text/csv' },
-		}),
+		request(client.import.$post({ query: { mode } }, raw(file, 'text/csv'))),
 
 	exportUrl: (format: ExportFormat = 'full') =>
-		format === 'full' ? '/api/export' : `/api/export?format=${format}`,
+		format === 'full' ? client.export.$path() : client.export.$path({ query: { format } }),
 };
 
 export function errorMessage(err: unknown): string {

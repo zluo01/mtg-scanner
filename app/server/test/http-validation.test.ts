@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
 import { test } from 'node:test';
+import { HTTPException } from 'hono/http-exception';
 import sharp from 'sharp';
 import type {
 	AddCardResponse,
@@ -14,7 +15,6 @@ import type {
 import { parseUpdateRequest } from '../src/app.ts';
 import type { StoredCard } from '../src/db.ts';
 import { preprocess } from '../src/embedder.ts';
-import { HttpError } from '../src/errors.ts';
 import type { CardIdentifier } from '../src/identify.ts';
 import { CardCatalog } from '../src/metadata.ts';
 import { FAKE_JPEG, meta } from './helpers.ts';
@@ -176,7 +176,7 @@ test('parseUpdateRequest refuses values of the wrong type or out of range with a
 	for (const [body, message] of refused) {
 		assert.throws(
 			() => parseUpdateRequest(body),
-			(e: unknown) => e instanceof HttpError && e.status === 400 && e.message === message,
+			(e: unknown) => e instanceof HTTPException && e.status === 400 && e.message === message,
 			JSON.stringify(body),
 		);
 	}

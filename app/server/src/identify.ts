@@ -8,8 +8,8 @@
  * search it. The metadata stays here.
  */
 import { Worker } from 'node:worker_threads';
+import { HTTPException } from 'hono/http-exception';
 import type { Embedder } from './embedder.ts';
-import { HttpError } from './errors.ts';
 import { type FlatIndex, type Hit, readFlatIndex } from './faiss.ts';
 import type { CardMetadata } from './metadata.ts';
 
@@ -119,7 +119,7 @@ export type ScanWorkerOrder =
 export type ScanWorkerReply =
 	| { loaded: true }
 	| { hits: Hit[] }
-	| { failed: { message: string; stack?: string; status?: number } };
+	| { failed: { message: string; stack?: string; status?: HTTPException['status'] } };
 
 export interface ScanWorkers {
 	/** One per worker thread. */
@@ -192,7 +192,7 @@ function scanWorker(data: ScanWorkerData, stopped?: (why: Error) => void) {
 			if ('hits' in reply) return scan.answered(reply.hits);
 			// An error does not cross between threads as its own class: a refusal is made a refusal again.
 			const { message, stack, status } = reply.failed;
-			const err = status === undefined ? new Error(message) : new HttpError(status, message);
+			const err = status === undefined ? new Error(message) : new HTTPException(status, { message });
 			if (stack !== undefined) err.stack = stack;
 			scan.failed(err);
 		});
@@ -218,7 +218,7 @@ function scanWorker(data: ScanWorkerData, stopped?: (why: Error) => void) {
 	const scan: Scanner = (image, k) =>
 		new Promise((answered, failed) => {
 			// Told to end, a worker takes no more scans: the server is stopping.
-			if (closing) return failed(new HttpError(503, 'The server is stopping'));
+			if (closing) return failed(new HTTPException(503, { message: 'The server is stopping' }));
 			if (gone) return failed(gone);
 			inHand = { answered, failed };
 			order({ image, k });

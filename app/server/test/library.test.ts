@@ -3,8 +3,8 @@ import { existsSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { test } from 'node:test';
+import { HTTPException } from 'hono/http-exception';
 import { CardStore, type NewCard } from '../src/db.ts';
-import { HttpError } from '../src/errors.ts';
 import { ImageStore } from '../src/images.ts';
 import { Library } from '../src/library.ts';
 import { oldDatabase, stores, tempDir } from './helpers.ts';
@@ -247,7 +247,7 @@ test('change folds into a twin and moves the photo when the twin has none', asyn
 		assert.equal(s.images.has('other'), false);
 		await assert.rejects(
 			s.library.change('missing', { count_change: 1 }),
-			(e: unknown) => e instanceof HttpError && e.status === 404,
+			(e: unknown) => e instanceof HTTPException && e.status === 404,
 		);
 	} finally {
 		await s.cleanup();

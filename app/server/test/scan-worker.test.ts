@@ -9,9 +9,9 @@ import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { test } from 'node:test';
+import { HTTPException } from 'hono/http-exception';
 import { InferenceSession } from 'onnxruntime-node';
 import sharp from 'sharp';
-import { HttpError } from '../src/errors.ts';
 import { FlatIndex } from '../src/faiss.ts';
 import { OnnxCardIdentifier, startScanWorkers } from '../src/identify.ts';
 import { meta, tempDir } from './helpers.ts';
@@ -134,7 +134,7 @@ test('a photo the scan worker cannot read is refused, 400 "The image could not b
 		await assert.rejects(
 			id.identify(new TextEncoder().encode('This is a note, not a photo of a card.'), 2),
 			(err) =>
-				err instanceof HttpError && err.status === 400 && err.message === 'The image could not be read',
+				err instanceof HTTPException && err.status === 400 && err.message === 'The image could not be read',
 		);
 		assert.deepEqual(names(await id.identify(await photo(0, 0, 255), 2)), ['Blue', 'Red']);
 	} finally {
@@ -164,7 +164,7 @@ test('closing the scan workers lets each answer the scan in its hand and refuses
 	try {
 		const red = await photo(255, 0, 0);
 		const stopping = (err: unknown) =>
-			err instanceof HttpError && err.status === 503 && err.message === 'The server is stopping';
+			err instanceof HTTPException && err.status === 503 && err.message === 'The server is stopping';
 		// Each worker has a scan in hand when they are told to end, as at a stop's limit.
 		const inHand = workers.scanners.map((scan) => scan(red, 1));
 		const closing = workers.close();

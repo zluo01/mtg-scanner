@@ -6,8 +6,8 @@
  * server's own. It answers each scan with the best index rows, or with why it failed, and ends when told to.
  */
 import { parentPort, workerData } from 'node:worker_threads';
+import { HTTPException } from 'hono/http-exception';
 import { createEmbedder, type Embedder } from './embedder.ts';
-import { HttpError } from './errors.ts';
 import { FlatIndex } from './faiss.ts';
 import { bestRows, type ScanWorkerData, type ScanWorkerOrder, type ScanWorkerReply } from './identify.ts';
 
@@ -46,6 +46,6 @@ async function scan(image: Uint8Array, k: number): Promise<void> {
 		reply({ hits: await bestRows(embedder, index, image, k, rotateRetryBelow) });
 	} catch (err) {
 		const { message, stack } = err as Error;
-		reply({ failed: { message, stack, status: err instanceof HttpError ? err.status : undefined } });
+		reply({ failed: { message, stack, status: err instanceof HTTPException ? err.status : undefined } });
 	}
 }

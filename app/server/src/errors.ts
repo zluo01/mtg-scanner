@@ -1,14 +1,6 @@
-/** An error that maps directly to an HTTP status + JSON error body. */
-export class HttpError extends Error {
-	readonly status: number;
+/** Refusals as Hono's HTTPException: a status and the message the client shows (see `app.ts`, onError). */
+import { HTTPException } from 'hono/http-exception';
 
-	constructor(status: number, message: string) {
-		super(message);
-		this.name = 'HttpError';
-		this.status = status;
-	}
-}
-
-export const badRequest = (message: string): HttpError => new HttpError(400, message);
-export const notFound = (message: string): HttpError => new HttpError(404, message);
-export const conflict = (message: string): HttpError => new HttpError(409, message);
+export const badRequest = (message: string): HTTPException => new HTTPException(400, { message });
+export const notFound = (message: string): HTTPException => new HTTPException(404, { message });
+export const conflict = (message: string): HTTPException => new HTTPException(409, { message });

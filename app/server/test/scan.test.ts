@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { HttpError } from '../src/errors.ts';
+import { HTTPException } from 'hono/http-exception';
 import { ImageStore } from '../src/images.ts';
 import { Library } from '../src/library.ts';
 import {
@@ -110,12 +110,13 @@ test('addScannedCard writes the confirmed printing with its photo, from the inde
 		// A printing the index does not hold is refused, and neither a row nor a photo is left.
 		await assert.rejects(
 			addScannedCard(s, { cardId: 'x', scryfallId: 'sf-nope', foil: false, image: FAKE_JPEG }),
-			(e: unknown) => e instanceof HttpError && e.status === 400 && e.message === 'Unknown printing sf-nope',
+			(e: unknown) =>
+				e instanceof HTTPException && e.status === 400 && e.message === 'Unknown printing sf-nope',
 		);
 		assert.equal(existsSync(s.images.pathFor('x')), false);
 		await assert.rejects(
 			addScannedCard(s, { cardId: 'new-1', scryfallId: 'sf-bolt', foil: false, image: FAKE_JPEG }),
-			(e: unknown) => e instanceof HttpError && e.status === 409,
+			(e: unknown) => e instanceof HTTPException && e.status === 409,
 		);
 		assert.equal(s.cards.count(), 1);
 	} finally {
