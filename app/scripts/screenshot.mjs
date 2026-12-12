@@ -1,5 +1,5 @@
 // Headless Chromium screenshots over the DevTools protocol. No dependencies
-// beyond Node 24 (built-in WebSocket) and a `chromium-browser` binary.
+// beyond Node 26 (built-in WebSocket) and a `chromium-browser` binary.
 //
 //   pnpm screenshot <url> <out.png> [--dark|--light] [--width 430] [--height 932]
 //        [--wait ms] [--click "css"]... [--eval "js"]... [--file "css" "/path"]... [--sleep ms]...

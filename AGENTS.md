@@ -22,7 +22,7 @@ decision and experiment and are kept current.
 ## Layout
 
 - `app/` is one pnpm workspace: `web/` (SolidJS, Vite, Tailwind), `server/`
-  (Hono on Node 24, TypeScript run natively, no build step), `shared/`
+  (Hono on Node 26, TypeScript run natively, no build step), `shared/`
   (API types, and the set + number and name rules both searches use). One
   `node_modules`, one lockfile, one `tsconfig.json`, one
   Biome config. Use pnpm, never npm.

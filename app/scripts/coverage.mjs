@@ -6,7 +6,7 @@
 //   pnpm coverage --update    run the tests and write the baseline
 //
 // Counts are compared, not percentages: deleting tested code lowers a percentage while leaving
-// nothing untested. No dependencies beyond Node 24 (its test runner writes the lcov report).
+// nothing untested. No dependencies beyond Node 26 (its test runner writes the lcov report).
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

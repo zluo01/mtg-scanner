@@ -47,7 +47,7 @@ the phone only needs a browser on the same network.
 ## How it works
 
 ```
-phone browser                                   server (Node 24)
+phone browser                                   server (Node 26)
 ──────────────                                  ────────────────
 photo ─► YOLO OBB detector ─► rectify (488×680) ─► POST /api/identify
          onnxruntime-web        pure-TS homography     in a scan worker thread:
@@ -98,7 +98,7 @@ because one runs in the phone's browser and the other in Node.
 
 | Component | Needs |
 |-----------|-------|
-| Server and frontend build | Node 24 or newer, pnpm 12 (`corepack enable` installs it from `packageManager`) |
+| Server and frontend build | Node 26 or newer, pnpm 12 from pnpm's own installer (`curl -fsSL https://get.pnpm.io/install.sh \| sh -`, [pnpm.io/installation](https://pnpm.io/installation)); it runs the version `packageManager` pins. Node no longer ships Corepack |
 | Container route | Docker with BuildKit, or Docker Compose |
 | Training pipeline (optional) | Python 3.11 in a conda environment with `faiss-gpu` from conda and `training/requirements.txt`; an NVIDIA GPU makes index builds take minutes instead of hours |
 | Phone | Any modern browser. iPhone Safari and Android Chrome are the tested targets |
@@ -332,7 +332,7 @@ make bundle     # pack data/ into bundle/mtg-scanner-data-<date>.tar.gz
 ```
 
 - TypeScript throughout, one `tsconfig.json`, one Biome config, tabs.
-- The server has no build step: Node 24 runs the `.ts` files directly.
+- The server has no build step: Node 26 runs the `.ts` files directly.
 - All SQL lives in `app/server/src/sql/`, one statement per file with
   named parameters; the store only binds parameters and maps rows.
 - Unit tests use the built-in `node --test`; the server's run against an

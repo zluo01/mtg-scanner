@@ -374,7 +374,7 @@ palette. The light tokens are the base, the dark set applies under
 and the dialog backdrop match, and the `theme-color` meta tracks the
 resolved palette for the browser chrome.
 
-### 2. Server -- Hono 5 on Node 24 (`app/server`)
+### 2. Server -- Hono 5 on Node 26 (`app/server`)
 
 One process, TypeScript run natively by Node (no build step). Hono routes
 (`app.ts`) wire together plain modules. The API is one chained group of
@@ -528,7 +528,7 @@ None. Single-user; no user concept in the data model.
 | Icons | `@lucide/solid` | Only remaining UI dependency |
 | Detection | onnxruntime-web (wasm) | On-device; the model is cached by the service worker where one runs (at `localhost` or over https, not over plain http on the LAN) |
 | Server | Hono 5 on `@hono/node-server` 2 | ~14 KB typed router; its typed client (`hono/client`, the same package in `web/`) calls the API; adapters for other hosts exist should a cloud deployment want one |
-| Runtime | Node 24 | Native TypeScript execution, built-in `node:sqlite` and test runner |
+| Runtime | Node 26 | Native TypeScript execution, built-in `node:sqlite` and test runner |
 | Inference | onnxruntime-node + sharp | CPU execution provider; libvips bicubic matches PIL |
 | Parquet | hyparquet | Pure JS reader, snappy built in |
 | Tooling | pnpm, Biome, `node --test` | `app/` is a pnpm workspace: `web/` and `server/` each list their own runtime dependencies; one install, one hoisted `node_modules`, one lockfile, one `tsconfig.json`, one linter, no framework for the unit tests (Playwright, a development dependency, runs the interface layer of Phase 6's integration tests; their server layer runs under `node --test`) |
@@ -1139,6 +1139,7 @@ Experiment 1.
 - [~] Export scripts and the server defaulted to `~/.config/mtg-scanner` -- Superseded: a settings directory is the wrong home for 700 MB of data; everything now defaults to the repository's gitignored `data/`, where the data actually lived
 - [x] Data bundle: `make bundle` packs the four provisioned files into one `.tar.gz` (about 540 MB; the encoder weights do not compress) and `make unbundle` restores it into `DATA_DIR`, so a second machine skips the training pipeline; shared as a download, not in git
 - [x] Delete the untracked `backend/` directory (Rust axum server, 25 GB `target/`) -- removed
+- [x] Node 26 (`engines` `>=26` in `app/` and `app/server/`; 26 is the LTS line since 2026-10-28), with no change to the code. What the release notes of 25 and 26 hold for it: Node no longer ships Corepack (25.0.0), so pnpm 12 comes from pnpm's own installer, a native program that runs the Node on the PATH; `DatabaseSync` keeps its name, since `Database` (26.11.0) is a documentation-only deprecation (DEP0210) that Node 26 before 26.11 does not have; SQLite's defensive mode is on by default (25.5.0, and already in 24.14.0); type stripping is stable (25.2.0, 24.12.0) and `--experimental-transform-types` is gone (26.0.0), which the code, `erasableSyntaxOnly`, never used; `fetch` is Undici 8 (26.0.0); coverage leaves out erased TypeScript lines (26.3.0), which changed no count -- verified on 26.15.0: `pnpm install --frozen-lockfile` (nothing changed), `make check` (284 tests; the coverage table the same as on 24.16.0, line for line), `make integ` (2,257 tests), the route check, `make ui` (22 screens against the references), `make parity` (the same figures as on 24.16.0), and the server as `make start` and `make dev` start it, through an identify, an add and SIGTERM; no warning from Node anywhere, as on 24.16.0
 
 ## Conclusion
 
