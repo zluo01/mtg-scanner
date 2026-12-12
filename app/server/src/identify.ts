@@ -146,6 +146,8 @@ export async function startScanWorkers(
 	{ indexPath, modelPath, rotateRetryBelow }: ScanFiles,
 	{ stopped }: { stopped?: (why: Error) => void } = {},
 ): Promise<ScanWorkers> {
+	// Stops onnxruntime's telemetry upload; set on the main thread, as a worker's setting never reaches it.
+	process.env.ORT_DISABLE_TELEMETRY = '1';
 	const workers = Array.from({ length: SCAN_WORKERS }, () =>
 		scanWorker({ modelPath, rotateRetryBelow }, stopped),
 	);

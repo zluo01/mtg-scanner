@@ -1,10 +1,17 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import sharp from 'sharp';
 import { createEmbedder, EMBED_THREADS, l2Normalize, preprocess } from '../src/embedder.ts';
-import { FAKE_JPEG, tempDir } from './helpers.ts';
+import { FAKE_JPEG, model, RUNTIME_TELEMETRY, tempDir } from './helpers.ts';
+
+// This process's cache folder, set before any session: the runtime's telemetry would keep its files here.
+const cache = await tempDir();
+process.env.XDG_CACHE_HOME = cache.dir;
+after(cache.cleanup);
 
 // Written out, not imported: the model was exported for 384 x 384 inputs.
 const SIDE = 384;
@@ -128,4 +135,17 @@ test('createEmbedder gets as far as loading the model', async () => {
 		else process.env.TMPDIR = TMPDIR;
 		await cleanup();
 	}
+});
+
+test('the runtime keeps no telemetry: once a session is made on the main thread, as make parity makes it, nothing of it is in the cache folder', async () => {
+	const { dir, cleanup } = await tempDir();
+	try {
+		const modelPath = path.join(dir, 'model.onnx');
+		await writeFile(modelPath, model());
+		const embedder = await createEmbedder(modelPath);
+		assert.equal((await embedder.embed(await solid([255, 0, 0]))).length, 768);
+	} finally {
+		await cleanup();
+	}
+	assert.equal(existsSync(path.join(cache.dir, RUNTIME_TELEMETRY)), false, 'no telemetry folder');
 });

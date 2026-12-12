@@ -69,6 +69,8 @@ export function l2Normalize(v: Float32Array): Float32Array {
 export const EMBED_THREADS = Math.max(1, Math.min(os.availableParallelism(), 8));
 
 export async function createEmbedder(modelPath: string): Promise<Embedder> {
+	// Stops onnxruntime's telemetry for a session a main thread makes (make parity), not via startScanWorkers.
+	process.env.ORT_DISABLE_TELEMETRY = '1';
 	const session = await InferenceSession.create(modelPath, {
 		executionProviders: ['cpu'],
 		graphOptimizationLevel: 'all',

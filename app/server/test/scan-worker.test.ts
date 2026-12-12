@@ -6,66 +6,21 @@
  * values, and the index holds the vectors of a red photo and of a blue one.
  */
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import { HTTPException } from 'hono/http-exception';
 import { InferenceSession } from 'onnxruntime-node';
 import sharp from 'sharp';
 import { FlatIndex } from '../src/faiss.ts';
 import { OnnxCardIdentifier, startScanWorkers } from '../src/identify.ts';
-import { meta, tempDir } from './helpers.ts';
+import { meta, model, RUNTIME_TELEMETRY, tempDir } from './helpers.ts';
 
-/** A protocol-buffer field: a whole number, or bytes (text, or a message of fields). */
-function field(number: number, value: number | string | number[]): number[] {
-	const varint = (n: number) => {
-		const out: number[] = [];
-		for (; n > 127; n = Math.floor(n / 128)) out.push((n % 128) | 128);
-		return [...out, n];
-	};
-	if (typeof value === 'number') return [...varint(number * 8), ...varint(value)];
-	const bytes = typeof value === 'string' ? [...Buffer.from(value)] : value;
-	return [...varint(number * 8 + 2), ...varint(bytes.length), ...bytes];
-}
-
-/** The model, in ONNX's own format: the messages and field numbers of onnx.proto. */
-function model(): Uint8Array {
-	// ValueInfoProto: a name, and a TypeProto of a tensor of floats (elem_type 1) of these dimensions.
-	const floats = (name: string, dims: number[]) => {
-		const shape = dims.flatMap((d) => field(1, field(1, d)));
-		const tensor = [...field(1, 1), ...field(2, shape)];
-		return [...field(1, name), ...field(2, field(1, tensor))];
-	};
-	// AttributeProto: a name and a list of whole numbers (type 7, INTS).
-	const ints = (name: string, values: number[]) => [
-		...field(1, name),
-		...values.flatMap((v) => field(8, v)),
-		...field(20, 7),
-	];
-	// NodeProto: input, output, op_type and attributes.
-	const pool = [
-		...field(1, 'pixel_values'),
-		...field(2, 'blocks'),
-		...field(4, 'AveragePool'),
-		...field(5, ints('kernel_shape', [24, 24])),
-		...field(5, ints('strides', [24, 24])),
-	];
-	const flatten = [...field(1, 'blocks'), ...field(2, 'output_embedding'), ...field(4, 'Flatten')];
-	// GraphProto: the two nodes, a name, the input and the output.
-	const graph = [
-		...field(1, pool),
-		...field(1, flatten),
-		...field(2, 'blocks'),
-		...field(11, floats('pixel_values', [1, 3, 384, 384])),
-		...field(12, floats('output_embedding', [1, 768])),
-	];
-	// ModelProto: IR version 8, the standard operators of opset 13, the graph.
-	return Uint8Array.from([
-		...field(1, 8),
-		...field(8, [...field(1, ''), ...field(2, 13)]),
-		...field(7, graph),
-	]);
-}
+// This process's cache folder, set before any session: the runtime's telemetry would keep its files here.
+const cache = await tempDir();
+process.env.XDG_CACHE_HOME = cache.dir;
+after(cache.cleanup);
 
 /**
  * The vector of a photo of one colour, each channel full (1) or empty (-1): 256 values a plane, unit length.
@@ -179,6 +134,19 @@ test('closing the scan workers lets each answer the scan in its hand and refuses
 	} finally {
 		await cleanup();
 	}
+});
+
+test('the runtime keeps no telemetry: once the scan workers have made their sessions and scanned, nothing of it is in the cache folder', async () => {
+	const { modelPath, indexPath, cleanup } = await files();
+	const workers = await startScanWorkers({ indexPath, modelPath });
+	try {
+		const id = new OnnxCardIdentifier(workers.scanners, workers.ntotal, metadata);
+		assert.deepEqual(names(await id.identify(await photo(255, 0, 0), 1)), ['Red']);
+	} finally {
+		await workers.close();
+		await cleanup();
+	}
+	assert.equal(existsSync(path.join(cache.dir, RUNTIME_TELEMETRY)), false, 'no telemetry folder');
 });
 
 test('the scan workers do not start on an index whose vectors are not the size of the model’s', async () => {

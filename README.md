@@ -200,6 +200,11 @@ process each holding a copy of the encoder, so the server goes on
 answering everything else meanwhile. Two devices can scan at once; a
 third scan waits its turn. This is not a setting.
 
+Nothing is sent outside your network but the browser's requests for card art to Scryfall
+(`cards.scryfall.io`). onnxruntime-node sends telemetry to Microsoft by default. The server turns that
+off in its own code (`ORT_DISABLE_TELEMETRY`), set on the main thread, the only thread whose
+environment the runtime reads. There is nothing for you to set.
+
 ## Using the app
 
 - **Scan.** The camera button opens the scanner; the photo picker offers the
