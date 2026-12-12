@@ -149,6 +149,7 @@ session's running total when the reading was taken.
 | The frontend moved to SolidJS 2 (read on 9 December at 16:15) | `claude-fable-5-2` | 7,266 | 23,029,449 | 1,589,713,252 | 3,755,451 | 836.69 |
 | The server upgraded to Hono 5 (read on 9 December at 19:21) | `claude-fable-5-2` | 7,340 | 23,087,684 | 1,600,479,519 | 3,786,194 | 841.01 |
 | Every dependency at its latest version (read on 10 December at 03:14) | `claude-fable-5-2` | 7,420 | 24,001,283 | 1,613,438,881 | 3,829,145 | 859.93 |
+| No telemetry, Node 26, a smaller container (read on 10 December at 05:39) | `claude-fable-5-2` | 7,528 | 24,121,637 | 1,636,848,135 | 3,894,948 | 869.17 |
 
 Cost everywhere in this document is the list-price equivalent, not an
 invoice. Rates per million tokens for Fable 5.2: input $8, cache write
@@ -867,6 +868,38 @@ on these before the commit.
 | Dependencies | Fix | The twelve packages, one at a time, each with its checks | `claude-opus-5-5` | 986 | 510,225 | 161,947,863 | 183,420 | 38.61 |
 
 Read on 10 December at 03:14.
+
+### The four categories used: no telemetry, Node 26, a smaller container
+
+2026-12-10. Three changes, kept apart (Phase 5, checklist, has each in
+full).
+
+- **No telemetry.** Weighing the container's image brought it out:
+  `onnxruntime-node` uploads to Microsoft once in every process and keeps
+  a device id, on by default. Two investigators, apart, each traced the
+  server's connections and found the same; the switch works only from
+  the main thread, so the server's code sets it there, with a test for
+  each place that fails without it. The interface asks no other host for
+  anything but card art.
+- **Node 26**, the LTS line since October, with no change to the code:
+  `make check` (284 tests), `make integ` (240 and 2,017), `make ui` (22
+  screens) and `make parity` pass on 26.15.0 as on 24.
+- **The container**, 317 MB to 267 MB, on Google's distroless Node 26.
+  The two investigators built and ran every base that can be held at
+  Node 26: none is smaller (Node 26's own binary is 26 MB bigger than
+  24's, and Alpine cannot run `onnxruntime-node`).
+
+`make perf` was not run on these before the commit, nor on the
+dependencies; the baseline is still the one of 8 December.
+
+| Category | Stage | Agent | Model | Input tokens | Cache write tokens | Cache read tokens | Output tokens | Cost (USD) |
+|----------|-------|-------|-------|--------------|--------------------|-------------------|---------------|------------|
+| Telemetry, Node 26, container | Scan | The image weighed, every base built and run, the server's connections traced; investigator A | `claude-opus-5-5` | 518 | 862,475 | 65,687,565 | 274,667 | 22.95 |
+| Telemetry, Node 26, container | Scan | The image weighed, every base built and run, the server's connections traced; investigator B | `claude-opus-5-5` | 632 | 882,094 | 100,530,625 | 310,997 | 30.74 |
+| Telemetry, Node 26, container | Fix | The switch and its tests; Node 26 and every check on it | `claude-opus-5-5` | 268 | 772,622 | 36,124,531 | 138,729 | 13.86 |
+| Telemetry, Node 26, container | All stages | The 3 agents above, together | 3 on `claude-opus-5-5` | 1,418 | 2,517,191 | 202,342,721 | 724,393 | 67.55 |
+
+Read on 10 December at 05:39.
 
 ## Components
 

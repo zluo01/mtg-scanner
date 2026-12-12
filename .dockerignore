@@ -1,6 +1,15 @@
 # Build artifacts and dependencies
-app/node_modules/
+**/node_modules/
 app/dist/
+
+# Tests and tooling the image neither builds nor runs
+app/integ/
+app/scripts/
+app/baselines/
+app/e2e/
+app/server/test/
+app/server/scripts/
+app/web/test/
 
 # Training pipeline and data (provisioned into /data at runtime instead)
 training/

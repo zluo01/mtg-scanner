@@ -6,7 +6,8 @@ packages:
 nodeLinker: hoisted
 
 # Packages with post-install hooks need an explicit decision:
-# onnxruntime-node downloads its native binary; protobufjs's hook is not needed.
+# onnxruntime-node's hook only downloads its CUDA and TensorRT providers (285 MB; its CPU
+# binaries are in the package, and the server runs on the CPU); protobufjs's hook is not needed.
 allowBuilds:
-  onnxruntime-node: true
+  onnxruntime-node: false
   protobufjs: false

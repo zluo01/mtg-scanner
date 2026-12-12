@@ -675,12 +675,20 @@ endpoint: the data layer cannot hold two rows to merge.
 
 ### Container
 
-`Dockerfile`: `node:24-slim`. Stage 1 installs everything and builds
-`app/dist`. Stage 2 installs production dependencies only and strips
-onnxruntime-node down to this platform's CPU binaries (the package ships
-darwin/win32/linux builds for x64 and arm64 plus CUDA/TensorRT providers).
-Stage 3 runs `node server/src/index.ts` as the `node` user. Port 3000,
-volume `/data`. No process supervisor: there is one process.
+`Dockerfile`: the build stages are `node:26-slim` with pnpm copied from
+pnpm's own image (Node ships no Corepack since 25). Stage 1 installs
+everything and builds `app/dist`. Stage 2 installs production dependencies
+only and strips onnxruntime-node down to this platform's CPU binaries (the
+package ships darwin/win32/linux builds for x64 and arm64; its install
+script, which only downloads the CUDA and TensorRT providers, is not run:
+`allowBuilds` in `pnpm-workspace.yaml`). Stage 3 is Google's distroless
+`nodejs26-debian13` (Node and the libraries it needs, no shell, no package
+manager), running `server/src/index.ts` as uid 1000. Port 3000, volume
+`/data`. No process supervisor: there is one process. 267 MB (2026-12-10;
+317 MB on `node:24-slim` before): Node itself 153 MB, the system libraries
+28 MB, `node_modules` 71 MB, the built interface 15 MB. No published base
+that can be held at Node 26 gives a smaller image; Alpine cannot be used,
+since onnxruntime-node has no build for its C library.
 
 ## Experiments
 
@@ -1140,12 +1148,13 @@ Experiment 1.
 - [x] Data bundle: `make bundle` packs the four provisioned files into one `.tar.gz` (about 540 MB; the encoder weights do not compress) and `make unbundle` restores it into `DATA_DIR`, so a second machine skips the training pipeline; shared as a download, not in git
 - [x] Delete the untracked `backend/` directory (Rust axum server, 25 GB `target/`) -- removed
 - [x] Node 26 (`engines` `>=26` in `app/` and `app/server/`; 26 is the LTS line since 2026-10-28), with no change to the code. What the release notes of 25 and 26 hold for it: Node no longer ships Corepack (25.0.0), so pnpm 12 comes from pnpm's own installer, a native program that runs the Node on the PATH; `DatabaseSync` keeps its name, since `Database` (26.11.0) is a documentation-only deprecation (DEP0210) that Node 26 before 26.11 does not have; SQLite's defensive mode is on by default (25.5.0, and already in 24.14.0); type stripping is stable (25.2.0, 24.12.0) and `--experimental-transform-types` is gone (26.0.0), which the code, `erasableSyntaxOnly`, never used; `fetch` is Undici 8 (26.0.0); coverage leaves out erased TypeScript lines (26.3.0), which changed no count -- verified on 26.15.0: `pnpm install --frozen-lockfile` (nothing changed), `make check` (284 tests; the coverage table the same as on 24.16.0, line for line), `make integ` (2,257 tests), the route check, `make ui` (22 screens against the references), `make parity` (the same figures as on 24.16.0), and the server as `make start` and `make dev` start it, through an identify, an add and SIGTERM; no warning from Node anywhere, as on 24.16.0
+- [x] Container on distroless Node 26 (`gcr.io/distroless/nodejs26-debian13`), 267 MB where `node:24-slim` gave 317: the build stages on `node:26-slim` with pnpm from pnpm's own image, onnxruntime-node's install script (the 285 MB CUDA and TensorRT download) not run (`allowBuilds`), tests and tooling kept out of the build context, `ORT_DISABLE_TELEMETRY=1` in the image as in the code -- verified with the image on scratch data: health, the page, its script, the wasm and the detector model served, a photo identified (Inferno Titan, m11 146), a card added and read back with its photo, uid 1000, `docker stop` in 0.6 s; a trace of the container's process through start and a scan shows no outgoing connection (Container, above, for the other bases tried)
 
 ## Conclusion
 
 The Phase 5 deliverable is one Node process that serves a SolidJS PWA and
 identifies cards in two worker threads of its own (since Phase 6, decision 38),
-packaged as a 315 MB container with a single
+packaged as a 267 MB container with a single
 mounted data directory. The browser detects and rectifies; the server
 embeds, searches, and persists.
 

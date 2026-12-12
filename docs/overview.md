@@ -215,7 +215,7 @@ mtg-scanner/                             -- Monorepo root
     test/                                -- node --test suites (db, faiss, scan, app, ...)
 
   data/                                  -- Example DATA_DIR (index/, models/); gitignored
-  Dockerfile / docker-compose.yml        -- node:24-slim image, one process
+  Dockerfile / docker-compose.yml        -- distroless Node 26 image, one process
   Makefile                               -- make install | dev | start | check | integ | parity | docker-*
 ```
 

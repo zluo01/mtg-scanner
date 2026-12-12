@@ -84,7 +84,7 @@ skills/         Step-by-step procedures (docs, UI verification, index refresh) f
 AGENTS.md       Working instructions for anyone, human or model, changing this repository
 data/           Default data directory: index, models, library, photos (gitignored)
 bundle/         Output of make bundle (gitignored)
-Dockerfile      Single-process container (node:24-slim, 315 MB), with docker-compose.yml
+Dockerfile      Single-process container (distroless Node 26, 267 MB), with docker-compose.yml
 Makefile        Every workflow below, from the repository root
 ```
 
