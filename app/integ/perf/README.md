@@ -43,7 +43,9 @@ which may be a RAM disk: there SQLite's sync costs nothing (a card change 0 ms, 
 
 **The server** is benchmarked with autocannon through its JavaScript API, over 127.0.0.1: each request
 one call of a fixed number of requests on two connections, for at most two devices at once, with no
-warm-up. An error, a timeout or an answer that is not 2xx fails the run.
+warm-up. An error, a timeout or an answer that is not 2xx fails the run. The server takes the two
+connections' scans in turn, in its one scan worker (Phase 5, Experiment 10), so an identify's time holds
+its wait for the other connection's scan; the saved baseline is of two workers, a scan each.
 
 | Item                            | Request                                                                                                                                                                                  | Requests in the call |
 | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------: |
@@ -126,6 +128,8 @@ autocannon-compare's `latency`, `requests` and `throughput` comparisons (differe
 0.05 to `***` below 0.001) and its verdict, which rests on `throughput` alone; autocannon counts answers
 once a second, so these move by whole seconds of a call. Under the table: the server's memory once ready
 and after its requests, in MiB, saved -> now, and a line naming any item only one of the two runs has.
+The harness starts the server without `GLIBC_TUNABLES`, so this memory is higher than that of a server
+started by `make start` or the image (Phase 5, Experiment 10).
 
 **The second table**, the interface's items: each mean saved and now, the change in %, the 95% interval
 of the difference (now - saved) by Welch's t-test (`ttest`) with its p-value, and a word: `slower` when

@@ -164,7 +164,8 @@ the browser finds and straightens one photo at a time, the server
 identifies one cut-out at a time, so a device never has more than one
 identify request on its way, and the browser goes on to the next photo
 while the server identifies the one before (measured below). The server is
-unchanged: its two workers stay "two devices". Once there are scans the
+unchanged by it; since Experiment 10 it takes the identify requests of
+every device in turn, in one scan worker. Once there are scans the
 first view shows a line with the counts ("5 photos, 2 being identified"), a
 strip of the last five scans (the cut-out card with a mark of its state)
 and the button "Review 5", the owner's "done". The foil switch in the header
@@ -473,22 +474,22 @@ turns it, as it does the framework's (`bodyLimit`'s 413), into the JSON
 | `sql/*.sql`, `sql.ts` | Every statement as its own file, named parameters (`:card_id`), read once at startup by `sql.ts`, which fails the process if one is missing. `schema.sql` and `printing-rule.sql` are the table and the one-row-per-printing index; `update.sql` is static, each column guarded by a `set_*` flag so an omitted field is left alone and an explicit NULL still clears. The count is never written whole: it moves by `count_change` (1 or -1) from the count the row holds, and the same statement matches no row when that would take it below 1 or above 9999, which the store answers with 400 "Copies must stay between 1 and 9999" |
 | `library.ts` | Above the store for the cases involving a photo: addScan (photo saved first, then the row; a card that has a photo keeps it), change (an edit that collides folds in-transaction, carrying a copy more or fewer across), remove, and the one-time dedupeAll for databases from before the rule |
 | `images.ts` | `DATA_DIR/scans/{card_id}.jpg`; keeps the set of ids that have a photo, so `has_photo` is free per card |
-| `faiss.ts` | Parses the real `IndexFlatIP` header (fourcc `IxFI`, d, ntotal, nfloats), reads the vectors into shared memory, and searches with an unrolled typed-array inner-product loop, in the scan workers |
+| `faiss.ts` | Parses the real `IndexFlatIP` header (fourcc `IxFI`, d, ntotal, nfloats), reads the vectors into shared memory, and searches with an unrolled typed-array inner-product loop, in the scan worker |
 | `metadata.ts` | `card_metadata.parquet` via hyparquet (accepts `scryfall_id`/`id`, `set_code`/`set`, `mana_value`/`cmc`) into a `CardCatalog` keyed by `scryfall_id`; supplies the printing attributes attached to every card response, the face names of a two-faced printing among them (`face_names`) |
-| `embedder.ts` | sharp: decode, 384x384 bicubic resize, `/127.5 - 1`; onnxruntime-node runs `siglip2-base.onnx`. Used in the scan workers |
-| `identify.ts` | Starts the scan workers (`SCAN_WORKERS`, two), reads the index once and shares it with them, and hands each scan to the first worker free, the scans waiting let in in the order they arrive, each as soon as a scan before it is answered, failed or not; `bestRows`, the top-k search with the 180-degree rotation retry, which the workers run; turns the rows found into printings from the metadata; `indexed` is the number of printings (distinct Scryfall ids), not of index rows |
-| `scan-worker.ts` | A scan worker, a worker thread of the same process (Phase 6, decision 38): loads a model of its own and takes the shared index, then works through the scans it is given one at a time, the photo's preparation, the model's passes and the search all on its own thread; answers with the rows found, or with the failure (a refusal keeps its status) |
-| `shutdown.ts` | The whole order of a stop, on SIGINT, SIGTERM or a scan worker stopping by itself (`index.ts` only calls it): no new connection, the requests in flight answered; once they are, or at 3 s, the workers told to end and waited for, so that the scan in each one's hand is answered and those still waiting are refused; then the connections still open closed, the database closed, and only then the exit (Experiments 7 and 8) |
+| `embedder.ts` | sharp: decode, 384x384 bicubic resize, `/127.5 - 1`; onnxruntime-node runs `siglip2-base.onnx`. Used in the scan worker |
+| `identify.ts` | Starts the scan worker, reads the index once and gives it to the worker, and hands it the scans one at a time, in the order they arrive, each as soon as the scan before it is answered, failed or not (Experiment 10); `bestRows`, the top-k search with the 180-degree rotation retry, which the worker runs; turns the rows found into printings from the metadata; `indexed` is the number of printings (distinct Scryfall ids), not of index rows |
+| `scan-worker.ts` | The scan worker, a worker thread of the same process (Phase 6, decision 38): loads the model, which stays loaded, and takes the index, then works through the scans it is given one at a time, the photo's preparation, the model's passes and the search all on its own thread; answers with the rows found, or with the failure (a refusal keeps its status) |
+| `shutdown.ts` | The whole order of a stop, on SIGINT, SIGTERM or the scan worker stopping by itself (`index.ts` only calls it): no new connection, the requests in flight answered; once they are, or at 3 s, the worker told to end and waited for, so that the scan in its hand is answered and those still waiting are refused; then the connections still open closed, the database closed, and only then the exit (Experiments 7 and 8) |
 | `scan.ts` | `identifyScan` (thresholds, candidates; stores nothing) and `addScannedCard` (printing from the catalog, refused when the index does not hold it; hands the card + photo to the library) |
 | `search.ts` | The card search. A "set code + collector number" query (`neo 172`, `NEO/172`, `plst tsp-157`) lists those printings first, every language, so a card can be found without its English name; the closest number comes first (the number exactly as typed, then the numbers that add the fewest characters to it, ties in number order). Then the names of the index by the shared name rule (`shared/fuzzy.ts`, section 3), closest first (the fewest typos, then the whole name, its first words, words in any order, inside a word or run together), ties by name, set and number; at most 50. Each printing is listed once: a set + number hit under the row whose number matched, a name hit under the first row the index holds for its id (its front face and first number: the row `CardCatalog.get` returns and a scan stores); it is found by each face's name and by both joined (`Front // Back`), at the closeness of its closest name |
 | `csv.ts` | RFC 4180 parser; writers for the app's export and for Moxfield's layout (double-faced names joined from both faces by the catalog) |
 | `moxfield.ts` | Moxfield import: every field is trimmed; set + collector number (language preferred) -> printing; a file's rows are summed per printing + foil and go through the database upsert (`upsert.sql` adds, `upsert-set.sql` sets); one transaction; rows the index does not know are skipped and reported |
 
 Startup fails fast if any of the four provisioned files is missing, then,
-in parallel, loads the metadata, reads the index (353 MB) into memory the
-scan workers share, and starts the two workers, each loading a model
-(about 2 s on the dev machine), and serves the SPA from `app/dist`. A
-start that fails while the models load ends the workers first and exits
+in parallel, loads the metadata, reads the index (353 MB) into shared
+memory for the scan worker, and starts the worker, which loads the model
+(about 1 s on the dev machine), and serves the SPA from `app/dist`. A
+start that fails while the model loads ends the worker first and exits
 with code 1. Its log line "Ready: 112771
 printings indexed, 0 cards in library" counts printings, distinct Scryfall
 ids, as `/api/health`'s `cards_indexed` does: the index's 114,818 rows hold
@@ -621,33 +622,46 @@ None. Single-user; no user concept in the data model.
 | `PORT` / `HOST` | `3000` / `0.0.0.0` | Listen address |
 | `WEB_DIST` | `app/dist` | Built frontend; empty string = API only |
 
-The model uses as many threads as the machine has cores, at least 1 and
-at most 8. This is not a setting: the `EMBED_THREADS` variable that once
-overrode it was removed in [Phase 6](phase6-validator.md).
+A pass through the model uses one thread per physical core, the
+runtime's own default count, read by the server from `/proc/cpuinfo` (12
+on the dev machine) and given to the runtime, which then pins none of its
+threads; where the listing names no core, the runtime's default
+(Experiment 10). This is not a setting. Until 2026-12-12 it was as many
+as the machine has cores, at most 8; the `EMBED_THREADS` variable that
+once overrode that was removed in [Phase 6](phase6-validator.md).
 
 onnxruntime-node's telemetry is on by default: it uploads to Microsoft and keeps a device id under
 `~/.cache`. The server's code switches it off with `ORT_DISABLE_TELEMETRY=1`, set on the main thread
-before any session (`startScanWorkers`, and `createEmbedder` for a session made on a main thread, as
+before any session (`startScanWorker`, and `createEmbedder` for a session made on a main thread, as
 `make parity` makes one): a worker's setting does not reach the runtime. It is not a setting. The only
 host the app asks outside itself is Scryfall's (`cards.scryfall.io`), for card art, from the browser.
 
-A scan runs in one of two scan workers, worker threads of the server's
-process (`scan-worker.ts`, Phase 6, decision 38), each with a model of its
-own; the index is read once into memory they share. The server's thread
-only hands the photo over and turns the rows found into printings, so
-every other request is answered while a scan is worked on (Experiment 6).
-Two scans are worked on at once, since at most two devices scan at once;
-a third waits its turn. The number is the constant `SCAN_WORKERS`, not a
-setting.
+A scan runs in the scan worker, a worker thread of the server's process
+(`scan-worker.ts`, Phase 6, decision 38), which holds the one model,
+loaded for as long as the server runs; the index is read once into shared
+memory and given to it. The server's thread only hands the photo over and
+turns the rows found into printings, so every other request is answered
+while a scan is worked on (Experiment 6). Scans are worked on one at a
+time, in the order they arrive, from every device (Experiment 10). This is
+not a setting. (Until 2026-12-12 two scan workers, each with a model of its
+own, worked on two scans at once: Experiment 6, replaced by Experiment 10.)
+
+`make start`, `make dev` and the image set
+`GLIBC_TUNABLES=glibc.malloc.mmap_threshold=131072`: glibc's malloc keeps
+its mmap threshold at its own default instead of raising it when the
+model's loading frees large buffers, so what is freed goes back to the
+system (Experiment 10). glibc reads it as the process starts, so the
+server's code cannot set it; a server started another way needs it in its
+environment to get the same memory.
 
 On SIGINT or SIGTERM the server stops taking connections and answers the
-requests in flight. After at most 3 s it tells the workers to end: each
+requests in flight. After at most 3 s it tells the worker to end: it
 finishes the scan in its hand, which is answered; a scan still waiting
 gets 503 "The server is stopping". Then it closes the connections still
-open and the database, and exits (`shutdown.ts`). It never exits while a
+open and the database, and exits (`shutdown.ts`). It never exits while the
 worker is in its model's work: that makes onnxruntime-node abort the
-process (Experiment 7). If a scan worker stops by itself, the server stops
-the same way, with exit code 1.
+process (Experiment 7). If the scan worker stops by itself, the server
+stops the same way, with exit code 1.
 
 ### Data directory
 
@@ -763,8 +777,10 @@ package ships darwin/win32/linux builds for x64 and arm64; its install
 script, which only downloads the CUDA and TensorRT providers, is not run:
 `allowBuilds` in `pnpm-workspace.yaml`). Stage 3 is Google's distroless
 `nodejs26-debian13` (Node and the libraries it needs, no shell, no package
-manager), running `server/src/index.ts` as uid 1000. Port 3000, volume
-`/data`. No process supervisor: there is one process. 267 MB (2026-12-10;
+manager), running `server/src/index.ts` as uid 1000, with
+`GLIBC_TUNABLES=glibc.malloc.mmap_threshold=131072` in its environment
+(Server environment, above). Port 3000, volume `/data`. No process
+supervisor: there is one process. 267 MB (2026-12-10;
 317 MB on `node:24-slim` before): Node itself 153 MB, the system libraries
 28 MB, `node_modules` 71 MB, the built interface 15 MB. No published base
 that can be held at Node 26 gives a smaller image; Alpine cannot be used,
@@ -859,7 +875,8 @@ intra-op thread; this one bounds concurrency at 2 and uses 8 threads.
 (The bound of 2 was the `SCAN_CONCURRENCY` setting, removed in Phase 6.)
 Superseded in Phase 6, decision 38: each pass held the server's one
 thread, so every other request waited for it; the model and the search now
-run in two worker threads of the same process (Experiment 6).
+run in two worker threads of the same process (Experiment 6), and in one
+since Experiment 10.
 
 ### Experiment 4: Browser pipeline end to end in headless Chromium
 
@@ -1017,6 +1034,8 @@ runs of the same pairs came out alike; in all, the pair 17 to 36% sooner,
 the first answer 19 to 53% later. Each worker reading the index for itself
 cost another 330 to 390 MB for nothing, so the index is read once into
 shared memory. Never more than two: at most two devices scan at once.
+-- Replaced in part on 2026-12-12 by Experiment 10: one worker with one
+model, the scans taken in turn; the scan off the server's thread stands.
 
 ### Experiment 7: A stop with scans in work, and a start that fails (decision 38)
 
@@ -1153,6 +1172,217 @@ sooner than the one-at-a-time variant run beside it (14.8 to 25.0 s against
 it: the JS heap came back to 5.6 MiB after twenty scans in both builds. A
 device still has one identify request on its way at a time.
 
+### Experiment 10: One model in one worker, and the memory glibc keeps (2026-12-12)
+
+#### Hypothesis
+The owner asked why the server runs two scan workers, each with a copy of
+the model (Experiment 6). ONNX Runtime's own way is one session that
+several threads call: "Multiple threads can invoke the `Run()` method on
+the same inference session object" (onnxruntime.ai, High level design, Key
+design decisions). onnxruntime-node does not offer that: its `run()` calls
+the native session on the calling thread, inside a `setImmediate`
+(`onnxruntime-node/dist/backend.js`, lines 120 to 131, version 1.31.1),
+so one session's runs are taken one after the other. Two investigators,
+apart, read the code of 21 and 25 projects that use onnxruntime-node: most
+keep one session and take the calls in turn (Transformers.js,
+fastembed-js, Joplin, IMG.LY's background removal); servers that must go on
+answering put that one session in one worker thread (MiniSearch,
+paperless-ai, echogarden's server, ChatLab) or in a child process
+(LiveKit's agents, openclaw, massCode); one runs a pool of workers with a
+session each (PostHog's image sidecar). They also found several photos in
+one run no faster on this CPU, for more memory, and about 1.3 GB of the
+process in glibc's malloc arenas: loading a model frees large buffers,
+which raises malloc's dynamic mmap threshold, and what is freed under it
+stays with the process. glibc's manual (Memory Allocation Tunables,
+`glibc.malloc.mmap_threshold`): "If this tunable is not set, the default
+value is set to '131072' bytes and the threshold is adjusted dynamically
+to suit the allocation patterns of the program." and "If the tunable is
+set, the dynamic adjustment is disabled and the value is set as static."
+The owner decided: one model in one worker, the scans taken in turn, the
+model kept loaded, and the threshold set to its own default.
+
+Expected: every scan answered with the same card and score; a scan alone
+no slower; scans arriving together about one scan's time each, in turn;
+one model's memory less, and with the threshold fixed what the load frees
+given back. The runtime's default number of threads for a pass ("INTRA
+Threads Total = Number of physical CPU Cores", "Default: (not specified or
+0)": onnxruntime.ai, Thread management) as fast as 8 or 12; and the
+session's CPU memory arena off (`enableCpuMemArena: false`, a session
+option onnxruntime-node takes: `onnxruntime-common`'s
+`inference-session.d.ts`, line 102) less memory at no cost in time.
+
+#### Setup
+- Two servers, started in turn, each run alone through the measuring lock
+  with processor priority: the server as it stood (two scan workers, 8
+  threads each), from its sources as found, with the repository's
+  `node_modules`; and the change, with `GLIBC_TUNABLES` as `make start`
+  sets it. Each API only on a scratch data directory linked to the real
+  index and models, with an empty library.
+- Photos: the `m11 146` Scryfall reference (143 KB, one pass) and the same
+  turned upside down (two passes). A scan alone: 20 of each, one after
+  another; 40 scans in all, then the resident size (`VmRSS`). N scans at
+  once (N = 2, 4, 8, 16) of the one-pass photo: one untimed round, then 5
+  (3 for 16), the time to the last answer. Every answer compared with the
+  photo's answer alone. The start: from the spawn to the "Listening" line.
+- The image: built from each tree (`make docker-build` for the change),
+  run as `make docker-run` runs it, on scratch data with the index and
+  models mounted read-only; `docker stats` at listening, 30 s later, and
+  after 40 scans; then health, a photo identified, a card added and read
+  back with its photo, and the stop.
+- The thread count and the arena on the change: the default, 8 and 12 (a
+  scan alone and 8 at once), and the arena on and off (everything above),
+  each in turn with the others; then the change with and without
+  `GLIBC_TUNABLES` (a scan alone, 8 at once, the memory), in turn.
+- Then two reviewers, apart, timed the thread count and the arena again
+  with the worker's thread moved by hand between cores, or held on one
+  core so that its core could not decide a result; and the change as kept
+  was started 8 times afresh, on the host and in the image.
+- The dev machine (Ryzen 9 5900X, 12 cores, 24 logical CPUs), busy with
+  other work as it usually is; load averages are given below.
+
+#### Results
+
+The threads of a pass, on the change without `GLIBC_TUNABLES`, every run
+in turn with the others (load average 3 to 17). The median of the runs'
+medians, and their range, in ms:
+
+| Threads | Runs | A scan alone, one pass | A scan alone, two passes | 8 at once, the last answer |
+|---------|-----:|------------------------|--------------------------|----------------------------|
+| The runtime's default (12 here) | 10 | 268 (229 to 305) | 468 (455 to 582) | 2,148 (1,903 to 2,357) |
+| 8 (the server as it stood) | 7 | 259 (256 to 263) | 509 (505 to 518) | 2,059 (2,040 to 2,096) |
+| 12, set | 8 | 232 (231 to 303) | 455 (440 to 494) | 1,836 (1,810 to 2,150) |
+
+A scan alone with the default came out at one of two speeds, about 230 or
+about 300 ms. The runtime pins the threads of its default count, one to
+each physical core but the first, which it leaves to the calling thread
+(Thread management: "each session will start with the main thread on the
+1st core (not affinitized). Then extra threads per additional physical
+core are created, and affinitized to that core"). The calling thread here
+is the scan worker's, and the system puts it on whatever core it likes.
+Read from `/proc` every 2 ms while 20 scans ran: in two slow runs (295 and
+296 ms) two of the server's threads were on one physical core in 92% and
+67% of the samples of a pass, in a fast run (238 ms) in 10%. The two
+reviewers moved the worker's thread by hand: a scan takes about 230 ms
+with it on the first core, left free, and about 302 ms with it on a core a
+pinned thread holds; the speed follows the thread as the system moves it,
+within a run as well as between runs, and is always the slow one while
+the server's own thread is busy. Given a count, the runtime pins no thread
+("if customer explicitly set the number of threads like showcased above,
+there will be no affinity set to any of the created thread"; and "It is
+normally best to not set thread affinity and let the OS handle thread
+assignment for perf and power reasons"): with the count set to the 12
+physical cores, 4 of 4 and 8 of 8 fresh servers of the reviewers ran at
+the fast speed. (In the runs above, set to 12, 2 of 8 came out at 288 and
+303 ms, at a load of 6 and 9, not explained; none of the 16 fresh starts
+below did.) The default, 8 and 12 gave every scan the same card with
+the same score; 24 threads, tried twice, did not (1.0001627 for 1.0001628),
+and were slower.
+
+The change as kept, the count read from `/proc/cpuinfo` (12), started 8
+times afresh one after another (load 2 to 9): no thread pinned in any; a
+scan alone 223 to 234 ms with one pass and 437 to 452 ms with two, 8 at
+once 1,776 to 1,847 ms; every answer the same card with the same score.
+Its image, 8 fresh containers one after another: the count read there too
+(no thread pinned), a scan alone 225 to 232 ms with one pass and 436 to
+444 ms with two, every answer the same as on the host.
+
+The session's CPU memory arena (`enableCpuMemArena: false`). First timed
+with the worker's thread free to move, three runs each, the arena's runs
+landed on the two speeds above, which decided the comparison: on, 294 to
+358 ms a pass alone; off, 243 to 251. Timed again by the two reviewers
+with the worker's thread held on one core, the arena off was slower on
+every measure, by 2.5 to 3%, the ranges never overlapping:
+
+| CPU memory arena | A scan alone, one pass | 16 at once | Page faults a scan | Memory |
+|------------------|-----------------------:|-----------:|-------------------:|--------|
+| On (the runtime's default) | 224 to 225 ms | 3.58 s | about 2,300 | |
+| Off | 231 ms | 3.67 s | about 41,500 | 0 to 90 MiB less |
+
+The cause, found by one of them: with the arena off and glibc's threshold
+fixed at 128 KiB, every buffer over 128 KiB of every pass is a fresh
+mapping, given back when it is freed, and faulted in again on the next.
+
+`GLIBC_TUNABLES` alone, on the change with the arena off (as it then
+was), in turn (load 5 to 10); medians of three runs each:
+
+| `GLIBC_TUNABLES` | Start | One pass | Two passes | 8 at once | Resident: listening / after 40 scans / at the end / peak (MiB) |
+|------------------|------:|---------:|-----------:|----------:|-----------------------------------------------------------------|
+| Not set | 1,030 ms (1,026 to 1,052) | 244 | 471 | 2,034 | 1,339 / 1,379 / 1,408 / 1,442 |
+| `glibc.malloc.mmap_threshold=131072` | 1,118 ms (1,110 to 1,122) | 238 | 469 | 2,118 | 1,051 / 1,084 / 1,114 / 1,178 |
+
+Every answer was the same in both. The setting gives back about 290 MiB
+of the one-worker server and costs about 90 ms of its start. In two more
+starts of each, read from `/proc` at "Listening": 456,000 and 460,000
+minor page faults with the setting against 387,000 and 406,000 without,
+and 840 to 870 ms of system time against 750 to 780; what the load frees
+is given back and the next buffer is faulted in again.
+
+The server as it stood and the change as kept, in turn, in one sitting
+(load 8 to 11); medians of three runs each, with their range:
+
+| Measure | As it stood: two workers, 8 threads each | One worker, as `make start` starts it |
+|---------|------------------------------------------|---------------------------------------|
+| A scan alone, one pass | 259 ms (256 to 262) | 228 ms (228 to 230) |
+| A scan alone, two passes | 500 ms (499 to 504) | 442 ms (434 to 444) |
+| 2 at once, the last answer | 400 ms (398 to 401) | 444 ms (442 to 449) |
+| 4 at once | 781 ms (779 to 781) | 905 ms (897 to 919) |
+| 8 at once | 1,535 ms (1,528 to 1,561) | 1,802 ms (1,791 to 1,820) |
+| 16 at once | 2,982 ms (2,870 to 3,088) | 3,643 ms (3,607 to 3,644) |
+| Start, spawn to listening (10 starts each) | 1,077 ms (1,047 to 1,095) | 1,098 ms (1,081 to 1,111) |
+| Resident at listening | 1,973 MiB (1,955 to 1,975) | 1,032 MiB (1,029 to 1,032) |
+| Resident after 40 scans | 2,106 MiB (2,088 to 2,117) | 1,123 MiB (1,121 to 1,177) |
+| Resident at the end; peak | 2,053; 2,153 MiB | 1,091; 1,210 MiB |
+| Stop on SIGTERM | exit 0, 183 to 185 ms | exit 0, 100 to 103 ms |
+
+Every answer, alone and at once, was the same card with the same score in
+both. A stop with 12 scans sent at once (route
+`2a.process.stop.sigterm-long-queue`, three tries): all 12 answered, one
+after another about 0.24 s apart, the last in the worker's hand at the 3 s
+limit, and exit 0 3.10 to 3.14 s after the signal.
+
+The image, each run in turn, in the same sitting (load 4 to 9); `docker
+stats`, two runs each:
+
+| Image | Start, `docker run` to listening | At listening | Idle, 30 s on | After 40 scans | `docker stop` |
+|-------|---------------------------------:|-------------:|--------------:|---------------:|---------------|
+| As it stood | 1.35 and 1.37 s | 1.85 and 1.86 GiB | 1.72 and 1.74 GiB | 1.89 and 1.91 GiB | 0.40 and 0.41 s, exit 0 |
+| The change (`make docker-build`) | 1.37 s | 948 and 970 MiB | 843 and 846 MiB | 939 and 942 MiB | 0.33 and 0.35 s, exit 0 |
+
+In both, health answered, the page was served, the photo was identified
+(Inferno Titan, m11 146, 1.0001628, CONFIDENT), a card was added and read
+back with its photo, byte for byte. The image of the change runs
+`GLIBC_TUNABLES` from its environment: its glibc (2.41) lists
+`glibc.malloc.mmap_threshold: 0x20000` (`ld-linux-x86-64.so.2
+--list-tunables`), the image as it stood `0x0`, the dynamic default.
+
+#### Verdict
+
+Adopted (decision 36). One model in one worker answers every scan as two
+did, the same card with the same score, and a scan alone sooner (228
+against 259 ms, one pass). Scans arriving together are answered one after
+another: two at once, as the owner's two devices may send them, are both
+answered in 444 ms against 400, and 16 in 3.6 s against 3.0. The process
+holds about half the memory: 1,123 against 2,106 MiB after 40 scans, and
+the image 939 to 942 MiB against 1.89 to 1.91 GiB in `docker stats`. Of
+that, the glibc setting is about 290 MiB (measured alone above); the rest
+is the second worker and its model. The start is about 20 ms longer (1.10
+against 1.08 s), the setting's page faults.
+
+Threads: one per physical core, the runtime's own default count, but
+given, so that the runtime pins no thread and a pass does not run slow
+when the system puts the worker's thread on a pinned core. 8 was slower.
+The count is not typed in: `embedder.ts` counts the distinct pairs of
+`physical id` and `core id` in `/proc/cpuinfo` (Node counts only logical
+CPUs), 12 here and in the image; where it names no core, the option is
+left out and the runtime's default holds. The first verdict, the default,
+was taken on runs whose speed was the core the worker's thread happened
+to be on.
+
+The CPU memory arena: left on, the runtime's default. The first verdict,
+off, rested on runs that the two speeds decided; held on one core, off is
+2.5 to 3% slower for 0 to 90 MiB, so by the rule set for it (no slower
+beyond the noise) it is not taken.
+
 ## Validation
 
 1. **Functional**: scan a card from the phone camera -> correct match in the library.
@@ -1168,11 +1398,11 @@ device still has one identify request on its way at a time.
 
 Automated: `make check` runs typecheck, Biome, 199 server tests (store,
 FAISS format, the one-row-per-printing library service, identify/add, the
-scans worked on two at a time in the order they arrive, the scan workers on
+scans worked on one at a time in the order they arrive, the scan worker on
 a model and an index made by the test, catalog enrichment, both searches
 and the name rule, HTTP routes incl. validation, body limits, static files and traversal, the
 request log, the client's requests against the routes, CSV parse/write,
-Moxfield import, image preprocessing, configuration) and 94 web tests
+Moxfield import, image preprocessing, the count of cores, configuration) and 95 web tests
 (detector decoding/orientation, homography, the photo's downscale, no card
 cut out of a photo of several, the scanner's queue, UUID fallback, library filters/sort/URL
 state, the library store, the API client, theme, notices, the sheet's fit, owned-printing lookup), and
@@ -1250,7 +1480,8 @@ Experiment 1.
 - [x] Rotation retry (Experiment 2)
 - [~] Concurrency gate: at most `SCAN_CONCURRENCY` passes at once, 2 by default -- Superseded: the setting is removed (Phase 6, decision 33)
 - [~] One scan at a time, in the order they arrive (Phase 6, decision 33) -- Superseded by Phase 6, decision 38 (the line below)
-- [x] A scan does not hold the server (Phase 6, decision 38): two scan workers do a scan's work off the server's thread; a stop waits for them at its limit, then closes the connections, the database and the process -- verified by Experiments 6 to 8 and tests
+- [~] A scan does not hold the server (Phase 6, decision 38): two scan workers do a scan's work off the server's thread; a stop waits for them at its limit, then closes the connections, the database and the process -- verified by Experiments 6 to 8 and tests -- Superseded in part on 2026-12-12: one scan worker with one model, not two (the line below); a scan still does not hold the server, and the stop is as it was
+- [x] One model in one worker (decision 36, Experiment 10): one scan worker with one session, one thread per physical core read from `/proc/cpuinfo` and given so that the runtime pins none, the scans of every device taken in turn; `GLIBC_TUNABLES=glibc.malloc.mmap_threshold=131072` in `make start`, `make dev` and the image -- verified by Experiment 10 (the server as it stood and the change in turn: every answer the same card and score, alone and up to 16 at once; half the memory; 8 fresh servers and 8 fresh containers at one speed, no thread pinned; the image built by `make docker-build` and run on scratch data: health, the page, a photo identified, a card added and read back with its photo, the stop); by the unit tests of the turn, each failing under a break of it (the scans let in at once; a failed scan holding the next), and of the counting of cores; `make check` (294 tests); `make parity` (mean cosine 0.99948, minimum 0.99764, 98 of 100, as before); integration layer 2a (240 tests) and the 45 files of 2b that scan (633 tests), with 10 routes of the maps restated, and the route check; and `make start`, `make dev` and `make dev-server` on scratch data, each server holding the setting in its environment
 - [~] Ranked name search (exact > prefix > word start > substring) -- Superseded in Phase 6: it matched a name's accents and punctuation exactly and listed a printing once per face or number; replaced by the fuzzy name search below
 - [x] RFC 4180 CSV export (now with set name, rarity, colours, mana value)
 - [x] Fuzzy name search shared with the library search (`shared/fuzzy.ts`), each printing listed once and found by every face (Phase 6, decisions 14 and 15) -- unit-tested; the 95 card-search cases of the search's design pass on the real index; seen in headless Chromium at the phone, the tablet and 1080p in both themes
@@ -1261,12 +1492,12 @@ Experiment 1.
 - [x] Moxfield import (`POST /api/import`, one transaction, `set`/`add` modes, language-aware printing lookup, renumbered printings) and export (`?format=moxfield`); `has_photo` from the image store -- verified on the real 1,613-row collection (Experiment 5)
 - [~] Unidentified cards: placeholder rows for NO_MATCH scans and for import rows the index does not know -- Removed in Phase 6 (decision 26 below)
 - [x] Every card has a printing: `POST /api/cards` refuses a missing `scryfall_id`, `PUT` refuses a cleared one, an import skips rows the index does not know, and two triggers in `schema.sql` refuse such a row in the database, new or old -- verified on the real server, on a copy of the 1,726-card library written before the rule, and in headless Chromium at 430x932 and 1280x900 in both themes
-- [x] 197 tests with `node --test` (65 at the end of this phase, the rest added in Phase 6); `check-parity.ts`
+- [x] 199 tests with `node --test` (65 at the end of this phase, the rest added in Phase 6); `check-parity.ts`
 - [x] Backend cleanup, nothing the server does changed: the added card's answer built once, code nothing used removed, casts replaced by types, a printing's public fields and the required files listed once -- verified by `make check` (283 tests) and `make integ` on everything (2,257 tests)
 - [x] Frontend moved to SolidJS 2 (`solid-js` 2.0.5, `@solidjs/web`, `@solidjs/vite-plugin`, `@lucide/solid`), the framework's own in place of what the app did by hand: `class` arrays, the card search as an async memo with `Loading` and `Errored`, changes as actions with an optimistic value, the library's first load in an async store -- verified by `make check` (282 tests), `make ui`, `make integ` (2,257 tests) and `make perf` against the commit (Phase 6, "the frontend moved to SolidJS 2")
 - [x] Hono 5 (`hono` ^5.0.0, `@hono/node-server` ^2.1.11), the framework's own in place of what the server did by hand: refusals are Hono's `HTTPException` (the app's `HttpError` removed), a photo is read with `c.req.bytes()` and the handlers' helpers take Hono's `Context`, the API is one chained group whose four queries `hono/validator` checks, and the interface calls it through Hono's typed client (`hc<AppType>`; `hono` is a dependency of `web` too, and the built script grew from 250,806 to 255,552 bytes, 85,371 to 87,229 gzipped) -- verified by `make check` (282 tests), the same 107, 492 and 44 requests answered alike before and after each step but the first, a wrong path, query key and method in `api.ts` each failing the type check, `make integ` (2,257 tests), `make ui` (22 screens against the references) and the library seen in headless Chromium at 430x932 and 1280x900 in both themes
 - [x] Three answers change with Hono 5, all by the framework, none a request the app sends and none serving a file: a method other than GET or HEAD on a served file, `/` or `/index.html` is Hono's plain `404 Not Found`, where it got the file (`serveStatic` serves GET and HEAD only since `@hono/node-server` 2.1.5); a path holding an encoded line feed is routed like any other (Hono 5's router), so `/api/nope%0Afake` is the API's JSON 404 with one log line (the path in it as sent, next line) and a page path gets the shell; a raw backslash in a request path is the adapter's 400 with no body, before the app, where it was read as a slash (2.1.6, GHSA-jpvv-r467-5p4w). `2a.cards.scans.traversal` takes either refusal, and twelve routes on the maps record the new answers, observed on the real server on Hono 4 and Hono 5 at the same code
-- [x] No telemetry from onnxruntime-node: the server's code sets `ORT_DISABLE_TELEMETRY=1` on the main thread before any session, in `startScanWorkers` (the server and the scan-worker tests) and in `createEmbedder` (a session made on a main thread: `make parity`, the embedder tests); set in a scan worker it does nothing -- verified by a unit test for each place, each failing with its switch taken out (run with no network and no resolver); by `strace -f` of the server as `make start`, `make dev` and the integration harness start it, through an identify, an add and SIGTERM: no `connect`, no lookup, nothing in the scratch `HOME` (with the switch out, the same trace shows the device id written when the sessions are made and lookups of `mobile.events.data.microsoft.com` 9 s later); by `make check` (284 tests), `make parity`, integration layer 2a (240 tests) and the scan files of 2b (119 tests), each leaving its scratch `HOME` without a telemetry folder; and in headless Chromium, the built interface opened, a card scanned and added and Settings opened, at the LAN address and at 127.0.0.1: no request outside the app's origin but the card's art from `cards.scryfall.io`
+- [x] No telemetry from onnxruntime-node: the server's code sets `ORT_DISABLE_TELEMETRY=1` on the main thread before any session, in `startScanWorker` (the server and the scan-worker tests) and in `createEmbedder` (a session made on a main thread: `make parity`, the embedder tests); set in a scan worker it does nothing -- verified by a unit test for each place, each failing with its switch taken out (run with no network and no resolver); by `strace -f` of the server as `make start`, `make dev` and the integration harness start it, through an identify, an add and SIGTERM: no `connect`, no lookup, nothing in the scratch `HOME` (with the switch out, the same trace shows the device id written when the sessions are made and lookups of `mobile.events.data.microsoft.com` 9 s later); by `make check` (284 tests), `make parity`, integration layer 2a (240 tests) and the scan files of 2b (119 tests), each leaving its scratch `HOME` without a telemetry folder; and in headless Chromium, the built interface opened, a card scanned and added and Settings opened, at the LAN address and at 127.0.0.1: no request outside the app's origin but the card's art from `cards.scryfall.io`
 - [x] The request log prints a path as it was sent, still percent-encoded (`new URL(c.req.url).pathname`, as Hono's own logger prints it), not `c.req.path`, which Hono decodes: once Hono 5 routed a path holding a line feed, one request such as `GET /api/x%0AGET%20/api/library%20200%200.4ms%0AGET%20/api/health` wrote three lines, two of them request lines nobody sent, and a "SIGTERM received" line could be forged the same way. The format `METHOD path status N.Nms` and the query left out are as before, and the 500 line names the path the same way; a `%20`, `%5c` or `%00` in a path now shows as sent -- verified on the real server (each such request one line, the app's own requests logged as before, every answer the same), the same 107, 492 and 44 requests answered alike before and after, `make check` (282 tests), `make integ` (2,257 tests) and the route check; seven routes on the maps corrected from that run
 
 ### Packaging
@@ -1281,7 +1512,8 @@ Experiment 1.
 ## Conclusion
 
 The Phase 5 deliverable is one Node process that serves a SolidJS PWA and
-identifies cards in two worker threads of its own (since Phase 6, decision 38),
+identifies cards in a worker thread of its own (since Phase 6, decision 38;
+two until Experiment 10),
 packaged as a 267 MB container with a single
 mounted data directory. The browser detects and rectifies; the server
 embeds, searches, and persists.
@@ -1382,7 +1614,9 @@ unidentified badge; fail-fast startup; single container; one exposed port.
     scans arriving together is finished sooner (the first of the two
     answered later), for 500 to 600 MB more; never more, as at most two
     devices scan at once. A third scan waits for one of the two, in the
-    order they arrive. If a worker stops by itself, the server stops too,
+    order they arrive. (The two replaced on 2026-12-12 by decision 36: one
+    worker, one model, scans taken in turn; `SCAN_WORKERS` is gone.)
+    If a worker stops by itself, the server stops too,
     with exit code 1. Nothing ends the process while a worker is in the
     model's work, which would abort it: a stop ends the workers first, each
     once the scan in its hand is done and answered, and so does a start
@@ -1403,6 +1637,18 @@ unidentified badge; fail-fast startup; single container; one exposed port.
     Phase 6, decisions 13 (closing abandons the photo) and 31 (a drop
     refused while a photo is worked on); decision 32 (one photo is one
     card) stands. No new dependency.
+36. **One model in one worker** (2026-12-12, the owner's decision;
+    Experiment 10). The scan worker of decision 34 stays, so a scan still
+    never holds the server's thread, but there is one, with one session,
+    loaded for as long as the server runs, and the scans of every device
+    are taken in turn, in the order they arrive. The session runs one
+    thread per physical core, the count read from the system and given, so
+    that the runtime pins none of its threads. Where the server is started for use
+    (`make start`, `make dev`, the image) glibc's mmap threshold is fixed
+    at its own default, `GLIBC_TUNABLES=glibc.malloc.mmap_threshold=131072`,
+    so that the memory the model's loading frees goes back to the system;
+    glibc reads it as the process starts, so it is not in the server's
+    code. This replaces the two workers of decision 34.
 
 Carried forward to a cloud deployment, when one is planned: the same Hono
 app in a managed container; the data directory maps to object storage

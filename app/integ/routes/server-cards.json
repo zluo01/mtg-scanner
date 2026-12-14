@@ -862,7 +862,7 @@
 		"action": "two different photos sent at once to POST /api/identify, as two devices may send them; five rounds of six photos, two by two: the three phone photos single-m11-146, single-zen-21 and single-neo-172 (each takes two passes: it scores below 0.90 alone), the m11 146 reference turned upside down (two passes, the rotated one's answer used) and the zen 21 and neo 172 references (one pass); each reply compared with the answer that photo gets alone",
 		"inputClass": "concurrent requests",
 		"expected": "all answered, each with the answer the photo gets alone, its rotated second pass included",
-		"source": "docs/phase5-interface.md, 'Scanning is two calls' (POST /api/identify runs the photo through the index); docs/phase6-validator.md, Open decisions, entry 30 (one photo is one card: one identify per photo, so two devices send at most two at once) and entry 38 (two scan workers)",
+		"source": "docs/phase5-interface.md, 'Scanning is two calls' (POST /api/identify runs the photo through the index); docs/phase6-validator.md, Open decisions, entry 30 (one photo is one card: one identify per photo, so two devices send at most two at once) and entry 38 (the scan worker; one model, scans taken in turn since Phase 5, Experiment 10)",
 		"touches": [
 			"reads: index, model"
 		],

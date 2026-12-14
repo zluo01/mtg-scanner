@@ -150,8 +150,8 @@ export function parseFlatIndexHeader(header: Buffer): { dim: number; ntotal: num
 }
 
 /**
- * Load an `IndexFlatIP` file into memory, shared memory, so that the scan workers can each search the one
- * copy (`identify.ts`).
+ * Load an `IndexFlatIP` file into memory, shared memory, so that it is given to the scan worker without a copy
+ * (`identify.ts`).
  */
 export async function readFlatIndex(file: string): Promise<FlatIndex> {
 	const fh = await open(file, 'r');

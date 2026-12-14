@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
 import sharp from 'sharp';
-import { createEmbedder, EMBED_THREADS, l2Normalize, preprocess } from '../src/embedder.ts';
+import { coreThreads, createEmbedder, l2Normalize, preprocess, readCpuinfo } from '../src/embedder.ts';
 import { FAKE_JPEG, model, RUNTIME_TELEMETRY, tempDir } from './helpers.ts';
 
 // This process's cache folder, set before any session: the runtime's telemetry would keep its files here.
@@ -117,8 +117,18 @@ test('l2Normalize scales a vector to unit length in place', () => {
 	assert.deepEqual(l2Normalize(Float32Array.from([1.001, 0])), Float32Array.from([1, 0]));
 });
 
-test('the model uses as many threads as the machine has cores, at least 1 and at most 8', () => {
-	assert.equal(EMBED_THREADS, Math.max(1, Math.min(os.availableParallelism(), 8)));
+test('a pass gets one thread per physical core of a /proc/cpuinfo listing, and no count where none is named or there is no listing', () => {
+	const processor = (n: number, pkg: number, core: number) =>
+		`processor\t: ${n}\nphysical id\t: ${pkg}\nsiblings\t: 4\ncore id\t\t: ${core}\ncpu cores\t: 2\n`;
+	// Two cores of two threads each, then two packages whose cores have the same ids.
+	const smt = [processor(0, 0, 0), processor(1, 0, 1), processor(2, 0, 0), processor(3, 0, 1)].join('\n');
+	const packages = [processor(0, 0, 0), processor(1, 1, 0)].join('\n');
+	assert.deepEqual(coreThreads(smt), { intraOpNumThreads: 2 });
+	assert.deepEqual(coreThreads(packages), { intraOpNumThreads: 2 });
+	// A listing without core ids, as some kernels write, and a system with no listing to read.
+	const noCores = 'processor\t: 0\nBogoMIPS\t: 50.00\n\nprocessor\t: 1\nBogoMIPS\t: 50.00\n';
+	assert.deepEqual(coreThreads(noCores), {});
+	assert.deepEqual(coreThreads(readCpuinfo(path.join(os.tmpdir(), 'no-such-cpuinfo'))), {});
 });
 
 test('createEmbedder gets as far as loading the model', async () => {

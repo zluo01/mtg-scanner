@@ -53,13 +53,16 @@ COPY app/server ./server
 COPY app/shared ./shared
 COPY --from=build /app/dist ./dist
 # ORT_DISABLE_TELEMETRY: the server sets it itself (identify.ts); here too, so that it holds
-# whatever is run in this image.
+# whatever is run in this image. GLIBC_TUNABLES: glibc's mmap threshold fixed at its own default, so
+# that what the model's loading frees is given back, about 0.3 GB (docs/phase5-interface.md,
+# Experiment 10); glibc reads it as the process starts, so the server's code cannot set it.
 ENV NODE_ENV=production \
 	DATA_DIR=/data \
 	WEB_DIST=/app/dist \
 	HOST=0.0.0.0 \
 	PORT=3000 \
-	ORT_DISABLE_TELEMETRY=1
+	ORT_DISABLE_TELEMETRY=1 \
+	GLIBC_TUNABLES=glibc.malloc.mmap_threshold=131072
 VOLUME ["/data"]
 EXPOSE 3000
 # The uid and gid of the official image's node user, which the data folder's files have had.

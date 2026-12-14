@@ -1,6 +1,6 @@
 /**
  * Entry point. Validates the data directory, loads the metadata and the
- * index once, starts the scan workers with a model each, then serves the API
+ * index once, starts the scan worker with the model, then serves the API
  * and the built frontend from a single Node process.
  */
 import { existsSync, mkdirSync } from 'node:fs';
@@ -10,7 +10,7 @@ import { serve } from '@hono/node-server';
 import { createApp } from './app.ts';
 import { loadConfig } from './config.ts';
 import { CardStore } from './db.ts';
-import { OnnxCardIdentifier, SCAN_WORKERS, startScanWorkers } from './identify.ts';
+import { OnnxCardIdentifier, startScanWorker } from './identify.ts';
 import { ImageStore } from './images.ts';
 import { Library } from './library.ts';
 import { CardCatalog, loadCardMetadata } from './metadata.ts';
@@ -59,22 +59,22 @@ async function main(): Promise<void> {
 		log(`Folded ${folded} duplicate rows and enforced one row per printing + foil`);
 	}
 
-	const starting = timed(`Loaded visual index, and SigLIP2 model in ${SCAN_WORKERS} scan workers`, () =>
-		startScanWorkers(
+	const starting = timed('Loaded visual index, and SigLIP2 model in the scan worker', () =>
+		startScanWorker(
 			{
 				indexPath: config.indexPath,
 				modelPath: config.embedModelPath,
 				rotateRetryBelow: ROTATION_RETRY_THRESHOLD,
 			},
-			// The server cannot work as it should without one: it stops, as it would not have started (exit 1).
+			// The server cannot work as it should without it: it stops, as it would not have started (exit 1).
 			{ stopped: (why) => shutdown(why.message, 1) },
 		),
 	);
-	const [metadata, workers] = await Promise.all([
+	const [metadata, worker] = await Promise.all([
 		timed('Loaded card metadata', () => loadCardMetadata(config.metadataPath)),
 		starting,
 	]).catch(async (err) => {
-		// A start that fails ends the scan workers before the process exits, once their models have loaded: the
+		// A start that fails ends the scan worker before the process exits, once its model has loaded: the
 		// process ending while a model loads takes it down (see shutdown.ts).
 		await starting.then(
 			(started) => started.close(),
@@ -82,7 +82,7 @@ async function main(): Promise<void> {
 		);
 		throw err;
 	});
-	const identifier = new OnnxCardIdentifier(workers.scanners, workers.ntotal, metadata);
+	const identifier = new OnnxCardIdentifier(worker.scan, worker.ntotal, metadata);
 	const catalog = new CardCatalog(metadata);
 	const search = new NameSearch(metadata);
 	log(`Ready: ${identifier.indexed} printings indexed, ${cards.count()} cards in library`);
@@ -104,7 +104,7 @@ async function main(): Promise<void> {
 	// kind; it is given none.
 	function shutdown(reason: string, code: number): void {
 		log(`${reason}, shutting down`);
-		void shutDown({ server: server as Server, workers, cards }, code);
+		void shutDown({ server: server as Server, worker, cards }, code);
 	}
 	process.once('SIGINT', () => shutdown('SIGINT received', 0));
 	process.once('SIGTERM', () => shutdown('SIGTERM received', 0));

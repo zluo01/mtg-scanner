@@ -104,9 +104,8 @@ because one runs in the phone's browser and the other in Node.
 | Training pipeline (optional) | Python 3.11 in a conda environment with `faiss-gpu` from conda and `training/requirements.txt`; an NVIDIA GPU makes index builds take minutes instead of hours |
 | Phone | Any modern browser. iPhone Safari and Android Chrome are the tested targets |
 
-The server runs entirely on CPU and needs 2 to 2.5 GB of memory, most of
-it the index and two copies of the encoder, one for each of its two scan
-workers. It does not need a GPU.
+The server runs entirely on CPU and needs about 1.2 GB of memory, most of
+it the index and the encoder. It does not need a GPU.
 
 ## Quick start
 
@@ -196,10 +195,18 @@ Environment variables read by the server (`app/server/src/config.ts`):
 The server refuses to start, with a list of what is missing, if any
 required file is absent, and it logs one line per API request.
 
-A scan is worked on in one of two scan workers, threads of the server
-process each holding a copy of the encoder, so the server goes on
-answering everything else meanwhile. Two devices can scan at once; a
-third scan waits its turn. This is not a setting.
+A scan is worked on in the scan worker, a thread of the server process
+that holds the encoder, so the server goes on answering everything else
+meanwhile. Scans are worked on one at a time, in the order they arrive
+from every device. This is not a setting.
+
+`make start`, `make dev` and the image set
+`GLIBC_TUNABLES=glibc.malloc.mmap_threshold=131072`. It fixes the C
+library's threshold for giving memory back at its own default, so the
+memory freed once the encoder is loaded, about 0.3 GB, goes back to the
+system instead of staying with the process. The C library reads it when
+the process starts, so the server cannot set it itself: if you start it
+another way, set it there too.
 
 Nothing is sent outside your network but the browser's requests for card art to Scryfall
 (`cards.scryfall.io`). onnxruntime-node sends telemetry to Microsoft by default. The server turns that
@@ -291,9 +298,10 @@ followed by `train_card_detector.py`; see `docs/phase2-card-detection.md`.
 - **Backup.** The data directory is the whole state. `cards.db` (with its
   `-wal` and `-shm` files if present) and `scans/` are the irreplaceable
   parts; the index and models can be rebuilt.
-- **Footprint.** About 2 to 2.5 GB resident (the index and two copies of
-  the encoder); roughly 270 ms per identification on a desktop CPU;
-  startup about 2 s.
+- **Footprint.** About 1.2 GB resident (the index and the encoder),
+  started by `make start` or the image; roughly 250 ms per identification
+  on a desktop CPU, several arriving together answered one after another;
+  startup about 1 s.
 - **Updates.** Pull, `make install`, `make start`. Schema changes are
   applied to the database directly on start. A library written before the
   one-row-per-printing rule is folded once on the next start, logged, and

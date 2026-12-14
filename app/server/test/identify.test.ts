@@ -36,18 +36,18 @@ const index = new FlatIndex(2, Float32Array.from([...unit(1, 0), ...unit(0, 1)])
 const metadata = [meta({ scryfall_id: 'row0', name: 'Row 0' }), meta({ scryfall_id: 'row1', name: 'Row 1' })];
 
 /**
- * An identifier on this index whose scanners (one, or as many as asked) run `bestRows` with this embedder in
- * this thread, as the server's scan workers do in theirs.
+ * An identifier on this index whose scanner runs `bestRows` with this embedder in this thread, as the server's
+ * scan worker does in its own.
  */
-const inThisThread = (embedder: Embedder, rotateRetryBelow?: number, scanners = 1) =>
+const inThisThread = (embedder: Embedder, rotateRetryBelow?: number) =>
 	new OnnxCardIdentifier(
-		Array.from(
-			{ length: scanners },
-			(): Scanner => (image, k) => bestRows(embedder, index, image, k, rotateRetryBelow),
-		),
+		(image, k) => bestRows(embedder, index, image, k, rotateRetryBelow),
 		index.ntotal,
 		metadata,
 	);
+
+/** For an identifier that is not asked to scan. */
+const findsNothing: Scanner = async () => [];
 
 test('retries rotated when the best hit is below the threshold and keeps the better orientation', async () => {
 	const calls: string[] = [];
@@ -109,7 +109,7 @@ test('an empty index identifies nothing, with or without the retry', async () =>
 });
 
 test('indexed counts printings, not index rows: the two rows of a two-faced card are one printing', () => {
-	const id = new OnnxCardIdentifier([], 3, [
+	const id = new OnnxCardIdentifier(findsNothing, 3, [
 		meta({ scryfall_id: 'dfc', name: 'Front Face' }),
 		meta({ scryfall_id: 'dfc', name: 'Back Face' }),
 		meta({ scryfall_id: 'other', name: 'Other' }),
@@ -119,15 +119,15 @@ test('indexed counts printings, not index rows: the two rows of a two-faced card
 
 test('refuses an index whose vectors are not one per metadata row', () => {
 	assert.throws(
-		() => new OnnxCardIdentifier([], 2, metadata.slice(0, 1)),
+		() => new OnnxCardIdentifier(findsNothing, 2, metadata.slice(0, 1)),
 		/Index has 2 vectors but metadata has 1 rows/,
 	);
 });
 
-// The pool (Phase 6, decision 38): two scans at once; the others wait in the order they arrive, and a scan
-// answered, failed or not, lets the next one in.
+// One scan at a time (Phase 5, Experiment 10): the others wait in the order they arrive, and a scan answered,
+// failed or not, lets the next one in.
 
-test('two scans are worked on at once, and those waiting are let in in the order they arrive', async () => {
+test('scans are worked on one at a time, in the order they arrive', async () => {
 	// Each pass, as it begins: its scan (the photo's first byte), and how the test finishes it.
 	const passes: { scan: number; finish: () => void }[] = [];
 	let begun = () => {};
@@ -145,18 +145,17 @@ test('two scans are worked on at once, and those waiting are let in in the order
 			begun();
 		});
 	const scanned = () => passes.map((p) => p.scan);
-	const id = inThisThread(embedder, undefined, 2);
-	const scans = [1, 2, 3, 4].map((n) => id.identify(Uint8Array.of(n), 1));
+	const id = inThisThread(embedder);
+	const scans = [1, 2, 3].map((n) => id.identify(Uint8Array.of(n), 1));
+	await begins(1);
+	assert.deepEqual(scanned(), [1]);
+	passes[0]!.finish();
 	await begins(2);
 	assert.deepEqual(scanned(), [1, 2]);
 	passes[1]!.finish();
 	await begins(3);
 	assert.deepEqual(scanned(), [1, 2, 3]);
-	passes[0]!.finish();
-	await begins(4);
-	assert.deepEqual(scanned(), [1, 2, 3, 4]);
 	passes[2]!.finish();
-	passes[3]!.finish();
 	await Promise.all(scans);
 });
 
@@ -169,7 +168,7 @@ test('a scan that fails lets the next one in, as one that succeeds does', async 
 			return unit(1, 0);
 		},
 	};
-	// One scanner: scan 2 waits behind a failure, scan 3 behind a success, scan 4 behind a failure.
+	// Scan 2 waits behind a failure, scan 3 behind a success, scan 4 behind a failure.
 	const id = inThisThread(embedder);
 	const answers = [1, 2, 3, 4].map((n) =>
 		id.identify(Uint8Array.of(n), 1).then(

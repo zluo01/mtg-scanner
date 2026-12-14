@@ -1,9 +1,9 @@
 /**
- * A scan worker: a worker thread started by `identify.ts` (Phase 6, decision 38). It loads the model, a copy
- * of its own, and is given the index, which the server reads once into memory every worker shares; it says it
- * is ready, then works through the scans it is given, one at a time: the photo made into the model's input,
- * the model's passes and the search of the index all run here, on this thread, so none of them holds the
- * server's own. It answers each scan with the best index rows, or with why it failed, and ends when told to.
+ * The scan worker: a worker thread started by `identify.ts` (Phase 6, decision 38). It loads the model, which
+ * stays loaded, and is given the index, which the server reads into shared memory; it says it is ready, then
+ * works through the scans it is given, one at a time: the photo made into the model's input, the model's
+ * passes and the search of the index all run here, on this thread, so none of them holds the server's own. It
+ * answers each scan with the best index rows, or with why it failed, and ends when told to.
  */
 import { parentPort, workerData } from 'node:worker_threads';
 import { HTTPException } from 'hono/http-exception';

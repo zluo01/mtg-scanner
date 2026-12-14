@@ -5,7 +5,7 @@ import { mock, test } from 'node:test';
 import { shutDown } from '../src/shutdown.ts';
 
 // Phase 5, Server environment: the order of a stop.
-test('a stop answers the requests in flight; at the limit it waits for the scan workers, so that the scan in a worker’s hand is answered, then closes the connections still open and the database, and exits', async (t) => {
+test('a stop answers the requests in flight; at the limit it waits for the scan worker, so that the scan in its hand is answered, then closes the connections still open and the database, and exits', async (t) => {
 	let arrive: (res: http.ServerResponse) => void = () => {};
 	const server = http.createServer((_req, res) => arrive(res));
 	await new Promise<void>((listening) => server.listen(0, '127.0.0.1', listening));
@@ -24,7 +24,7 @@ test('a stop answers the requests in flight; at the limit it waits for the scan 
 		});
 		return { answer, res: await arrived };
 	};
-	// Answered before the limit; a scan in a worker's hand at the limit; still open when the workers have ended.
+	// Answered before the limit; a scan in the worker's hand at the limit; still open when the worker has ended.
 	const [early, inHand, open] = [await inFlight(), await inFlight(), await inFlight()];
 
 	const events: string[] = [];
@@ -32,9 +32,9 @@ test('a stop answers the requests in flight; at the limit it waits for the scan 
 	const toldToEnd = new Promise<void>((resolve) => {
 		told = resolve;
 	});
-	const workers = {
+	const worker = {
 		close: () => {
-			events.push('workers told to end');
+			events.push('worker told to end');
 			told();
 			return new Promise<void>((resolve) => {
 				ended = resolve;
@@ -52,21 +52,21 @@ test('a stop answers the requests in flight; at the limit it waits for the scan 
 	});
 	t.mock.timers.enable({ apis: ['setTimeout'] });
 
-	void shutDown({ server, workers, cards }, 1);
+	void shutDown({ server, worker, cards }, 1);
 	early.res.end('early');
 	assert.equal(await early.answer, 'early');
 	assert.deepEqual(events, [], 'nothing ends before the limit while requests are in flight');
 
 	t.mock.timers.runAll();
 	await toldToEnd;
-	assert.deepEqual(events, ['workers told to end']);
-	assert.equal(open.res.socket?.destroyed, false, 'no connection closed before the workers end');
+	assert.deepEqual(events, ['worker told to end']);
+	assert.equal(open.res.socket?.destroyed, false, 'no connection closed before the worker ends');
 	const reset = assert.rejects(open.answer, { code: 'ECONNRESET' });
 	inHand.res.end('in hand');
 	assert.equal(await inHand.answer, 'in hand');
 	ended();
 	await exited;
 	mock.restoreAll();
-	assert.deepEqual(events, ['workers told to end', 'database closed', 'exit 1']);
+	assert.deepEqual(events, ['worker told to end', 'database closed', 'exit 1']);
 	await reset;
 });

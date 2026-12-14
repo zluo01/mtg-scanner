@@ -7,7 +7,7 @@
  * which is the same as `pixel / 127.5 - 1`. The exported graph
  * (`training/scripts/export_siglip2_onnx.py`) L2-normalises its output.
  */
-import os from 'node:os';
+import { readFileSync } from 'node:fs';
 import { InferenceSession, Tensor } from 'onnxruntime-node';
 import sharp from 'sharp';
 import { badRequest } from './errors.ts';
@@ -65,16 +65,39 @@ export function l2Normalize(v: Float32Array): Float32Array {
 	return v;
 }
 
-/** Threads one pass through the model may use: the machine's cores, at least 1 and at most 8. */
-export const EMBED_THREADS = Math.max(1, Math.min(os.availableParallelism(), 8));
+/**
+ * The threads of a pass from a `/proc/cpuinfo` listing: one per physical core, its distinct pairs of `physical
+ * id` and `core id` (Node counts only logical CPUs); none given where it names no core.
+ */
+export function coreThreads(cpuinfo: string): { intraOpNumThreads?: number } {
+	const cores = new Set<string>();
+	for (const processor of cpuinfo.split(/\n\s*\n/)) {
+		const core = /^core id\s*:\s*(\d+)/m.exec(processor)?.[1];
+		if (core !== undefined) cores.add(`${/^physical id\s*:\s*(\d+)/m.exec(processor)?.[1]}:${core}`);
+	}
+	return cores.size > 0 ? { intraOpNumThreads: cores.size } : {};
+}
+
+/** The system's listing of its processors, or nothing where there is none to read. */
+export function readCpuinfo(file = '/proc/cpuinfo'): string {
+	try {
+		return readFileSync(file, 'utf8');
+	} catch {
+		return '';
+	}
+}
 
 export async function createEmbedder(modelPath: string): Promise<Embedder> {
-	// Stops onnxruntime's telemetry for a session a main thread makes (make parity), not via startScanWorkers.
+	// Stops onnxruntime's telemetry for a session a main thread makes (make parity), not via startScanWorker.
 	process.env.ORT_DISABLE_TELEMETRY = '1';
+	// One thread per physical core, the runtime's default count, but given: by default the runtime pins its
+	// threads, one to each core but the first, which it leaves to the calling thread, and the scan worker's
+	// thread is often put on a pinned core, where a pass takes about 30% longer. Given a count, it pins none
+	// (Phase 5, Experiment 10). Where the cores cannot be read, the runtime's default.
 	const session = await InferenceSession.create(modelPath, {
 		executionProviders: ['cpu'],
 		graphOptimizationLevel: 'all',
-		intraOpNumThreads: EMBED_THREADS,
+		...coreThreads(readCpuinfo()),
 	});
 	if (!session.inputNames.includes(INPUT_NAME) || !session.outputNames.includes(OUTPUT_NAME)) {
 		throw new Error(

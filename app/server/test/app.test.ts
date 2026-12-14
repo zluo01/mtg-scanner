@@ -48,9 +48,9 @@ test('health and empty library', async () => {
 		meta(),
 		meta({ collector_number: '146a' }),
 	];
-	// The identifier counts from the index's metadata; nothing is scanned, so it is given no scanner.
+	// The identifier counts from the index's metadata; nothing is scanned, so its scanner finds nothing.
 	const faced = await harness({
-		identifier: new OnnxCardIdentifier([], rows.length, rows),
+		identifier: new OnnxCardIdentifier(async () => [], rows.length, rows),
 		catalog: new CardCatalog(rows),
 	});
 	try {

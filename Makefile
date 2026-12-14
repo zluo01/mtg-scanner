@@ -28,6 +28,12 @@ APP := app
 
 REQUIRED := index/card_index.faiss index/card_metadata.parquet models/siglip2-base.onnx models/card-detector.onnx
 
+# glibc's malloc: its mmap threshold fixed at its own default, so that what the model's loading frees is given
+# back to the system, about 0.3 GB (docs/phase5-interface.md, Experiment 10). glibc reads it as the process
+# starts, so the server's own code cannot set it; it is set where the server is started for use: here (start,
+# dev) and in the Dockerfile.
+TUNABLES := GLIBC_TUNABLES=glibc.malloc.mmap_threshold=131072
+
 BUNDLE_DIR := bundle
 
 .PHONY: help install dev dev-server dev-web build start test typecheck lint check coverage integ perf ui parity check-data docker-build docker-run compose-up compose-down bundle unbundle
@@ -39,10 +45,10 @@ install:
 	cd $(APP) && pnpm install
 
 dev:
-	cd $(APP) && DATA_DIR="$(DATA_DIR)" PORT=$(PORT) pnpm dev
+	cd $(APP) && $(TUNABLES) DATA_DIR="$(DATA_DIR)" PORT=$(PORT) pnpm dev
 
 dev-server:
-	cd $(APP) && DATA_DIR="$(DATA_DIR)" PORT=$(PORT) pnpm dev:server
+	cd $(APP) && $(TUNABLES) DATA_DIR="$(DATA_DIR)" PORT=$(PORT) pnpm dev:server
 
 dev-web:
 	cd $(APP) && pnpm dev:web
@@ -51,7 +57,7 @@ build:
 	cd $(APP) && pnpm build
 
 start: build
-	cd $(APP) && DATA_DIR="$(DATA_DIR)" PORT=$(PORT) pnpm start
+	cd $(APP) && $(TUNABLES) DATA_DIR="$(DATA_DIR)" PORT=$(PORT) pnpm start
 
 test:
 	cd $(APP) && pnpm test

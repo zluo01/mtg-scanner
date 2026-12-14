@@ -7522,7 +7522,7 @@
 		"action": "device 1 takes Inferno Titan and Kor Outfitter, device 2 Inferno Titan and Azusa, at once; each Review 2 and Add 2",
 		"inputClass": "valid",
 		"expected": "each lists only its own two, in its own order, and adds them (\"Added 2 cards\"); Inferno Titan added on both is one card ×2; the library holds every card and each screen, brought up to date, shows it",
-		"source": "docs/phase5-interface.md, Components 1, Scanner UI; server/src/identify.ts (two scan workers: two devices)",
+		"source": "docs/phase5-interface.md, Components 1, Scanner UI; server/src/identify.ts (one scan worker: the scans of both devices taken in turn)",
 		"touches": [],
 		"failures": [],
 		"viewports": "",
