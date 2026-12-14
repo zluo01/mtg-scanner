@@ -91,7 +91,7 @@ docs/           Design history, experiments and decisions, by phase
 skills/         Step-by-step procedures (docs, UI verification, index refresh) for people and agents
 AGENTS.md       Working instructions for anyone, human or model, changing this repository
 data/           Default data directory: index, models, library, photos (gitignored)
-bundle/         Output of make bundle (gitignored)
+bundle/         Output of make bundle and make docker-export (gitignored)
 Dockerfile      Single-process container (distroless Node 26, 252 MB), with docker-compose.yml
 Makefile        Every workflow below, from the repository root
 ```
@@ -187,6 +187,15 @@ make compose-down
 
 The data directory is mounted at `/data`; the database and photos are
 written into it, so it is the only thing to back up.
+
+For a machine that has Docker but not this repository, `make docker-export`
+builds the image and saves it as `bundle/mtg-scanner-image-<date>.tgz`.
+Copy the file over, then:
+
+```sh
+docker load -i mtg-scanner-image-<date>.tgz
+docker run --rm -p 3000:3000 -v /path/to/data:/data mtg-scanner:local
+```
 
 ## Configuration
 
@@ -353,6 +362,7 @@ make ui         # screenshot check: every screen against this machine's referenc
 make parity     # Node preprocessing vs the Python-built index (needs training images on disk)
 make dev        # Vite + API server with reload
 make bundle     # pack data/ into bundle/mtg-scanner-data-<date>.tar.gz
+make docker-export  # build the image and save it as bundle/mtg-scanner-image-<date>.tgz
 ```
 
 - TypeScript throughout, one `tsconfig.json`, one Biome config, tabs.

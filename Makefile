@@ -13,6 +13,7 @@
 #   make parity         Compare Node embeddings with the Python-built index
 #   make docker-build   Build the container image
 #   make docker-run     Run the image with DATA_DIR mounted at /data
+#   make docker-export  Build the image and save it as bundle/mtg-scanner-image-<date>.tgz
 #   make bundle         Pack DATA_DIR's index + models into bundle/mtg-scanner-data-<date>.tar.gz
 #   make unbundle       Unpack a bundle into DATA_DIR: make unbundle BUNDLE=path/to/file.tar.gz
 #
@@ -36,10 +37,10 @@ TUNABLES := GLIBC_TUNABLES=glibc.malloc.mmap_threshold=131072
 
 BUNDLE_DIR := bundle
 
-.PHONY: help install dev dev-server dev-web build start test typecheck lint check coverage integ perf ui parity check-data docker-build docker-run compose-up compose-down bundle unbundle
+.PHONY: help install dev dev-server dev-web build start test typecheck lint check coverage integ perf ui parity check-data docker-build docker-run docker-export compose-up compose-down bundle unbundle
 
 help:
-	@sed -n '2,19p' Makefile | sed 's/^# \{0,1\}//'
+	@sed -n '2,20p' Makefile | sed 's/^# \{0,1\}//'
 
 install:
 	cd $(APP) && pnpm install
@@ -107,6 +108,14 @@ docker-build:
 
 docker-run: check-data
 	docker run --rm -it -p $(PORT):3000 -v "$(DATA_DIR)":/data --name mtg-scanner $(IMAGE_TAG)
+
+# The image as one file, for a machine that has Docker but not this repository: built, saved with its tag
+# (`docker save`) and gzipped. There: docker load -i <file>, then run it as docker-run does.
+docker-export: docker-build
+	@mkdir -p $(BUNDLE_DIR)
+	@out="$(BUNDLE_DIR)/mtg-scanner-image-$$(date -u +%Y%m%d)"; \
+	docker save -o "$$out.tar" $(IMAGE_TAG) && gzip -c "$$out.tar" > "$$out.tgz" && rm "$$out.tar" && \
+	ls -lh "$$out.tgz"
 
 compose-up: check-data
 	DATA_DIR="$(DATA_DIR)" PORT=$(PORT) docker compose up --build

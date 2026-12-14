@@ -859,6 +859,11 @@ interface 15 MB. No published base
 that can be held at Node 26 gives a smaller image; Alpine cannot be used,
 since onnxruntime-node has no build for its C library.
 
+`make docker-export` builds the image and saves it with its tag as
+`bundle/mtg-scanner-image-<date>.tgz` (`docker save`, gzipped: 85 MB for
+the 252 MB image), for a machine that has Docker but not the repository;
+`docker load -i` reads the file as it is.
+
 ## Experiments
 
 ### Experiment 1: Preprocessing parity between Node and the Python pipeline
@@ -2211,6 +2216,7 @@ Experiment 1.
 - [x] Dockerfile (single process, node:24-slim, GPU providers stripped) + compose; container verified with real data
 - [~] Export scripts and the server defaulted to `~/.config/mtg-scanner` -- Superseded: a settings directory is the wrong home for 700 MB of data; everything now defaults to the repository's gitignored `data/`, where the data actually lived
 - [x] Data bundle: `make bundle` packs the four provisioned files into one `.tar.gz` (about 540 MB; the encoder weights do not compress) and `make unbundle` restores it into `DATA_DIR`, so a second machine skips the training pipeline; shared as a download, not in git
+- [x] Image export: `make docker-export` builds the image and saves it as `bundle/mtg-scanner-image-<date>.tgz` (`docker save`, gzipped, 85 MB); the archive holds the image just built, tagged `mtg-scanner:local`, and `docker load -i` loads it (2026-12-13)
 - [x] Delete the untracked `backend/` directory (Rust axum server, 25 GB `target/`) -- removed
 - [x] Node 26 (`engines` `>=26` in `app/` and `app/server/`; 26 is the LTS line since 2026-10-28), with no change to the code. What the release notes of 25 and 26 hold for it: Node no longer ships Corepack (25.0.0), so pnpm 12 comes from pnpm's own installer, a native program that runs the Node on the PATH; `DatabaseSync` keeps its name, since `Database` (26.11.0) is a documentation-only deprecation (DEP0210) that Node 26 before 26.11 does not have; SQLite's defensive mode is on by default (25.5.0, and already in 24.14.0); type stripping is stable (25.2.0, 24.12.0) and `--experimental-transform-types` is gone (26.0.0), which the code, `erasableSyntaxOnly`, never used; `fetch` is Undici 8 (26.0.0); coverage leaves out erased TypeScript lines (26.3.0), which changed no count -- verified on 26.15.0: `pnpm install --frozen-lockfile` (nothing changed), `make check` (284 tests; the coverage table the same as on 24.16.0, line for line), `make integ` (2,257 tests), the route check, `make ui` (22 screens against the references), `make parity` (the same figures as on 24.16.0), and the server as `make start` and `make dev` start it, through an identify, an add and SIGTERM; no warning from Node anywhere, as on 24.16.0
 - [x] Container on distroless Node 26 (`gcr.io/distroless/nodejs26-debian13`), 267 MB where `node:24-slim` gave 317: the build stages on `node:26-slim` with pnpm from pnpm's own image, onnxruntime-node's install script (the 285 MB CUDA and TensorRT download) not run (`allowBuilds`), tests and tooling kept out of the build context, `ORT_DISABLE_TELEMETRY=1` in the image as in the code -- verified with the image on scratch data: health, the page, its script, the wasm and the detector model served, a photo identified (Inferno Titan, m11 146), a card added and read back with its photo, uid 1000, `docker stop` in 0.6 s; a trace of the container's process through start and a scan shows no outgoing connection (Container, above, for the other bases tried)
