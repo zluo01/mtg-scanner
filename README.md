@@ -11,7 +11,8 @@ the phone only needs a browser on the same network.
 
 - **Detection in the browser.** A YOLO oriented-box model (onnxruntime-web)
   finds the card in the photo, and a homography straightens it before
-  anything leaves the phone. One photo is one card.
+  anything leaves the phone, in a web worker, so the page answers while
+  photos are worked on. One photo is one card.
 - **Identification on the server.** A frozen SigLIP2 encoder
   (onnxruntime-node, CPU) turns the straightened card into a vector and a
   brute-force cosine search over about 112,000 Scryfall printings picks the
@@ -51,7 +52,7 @@ phone browser                                   server (Node 26)
 ──────────────                                  ────────────────
 photo ─► YOLO OBB detector ─► rectify (488×680) ─► POST /api/identify
          onnxruntime-web        pure-TS homography     in a scan worker thread:
-                                                       sharp resize 384×384
+         (both in a web worker, off the page's thread) sharp resize 384×384
                                                        SigLIP2 → 768-d vector
                                                        cosine search, FAISS IndexFlatIP
                                                   ◄─ confidence + 5 candidates

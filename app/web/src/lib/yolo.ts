@@ -1,5 +1,6 @@
 /**
- * Card detection in the browser with onnxruntime-web (wasm backend).
+ * Card detection in the browser with onnxruntime-web (wasm backend), in the scan worker (`scan-worker.ts`):
+ * the run of the model is one call that holds its thread, so it is not the page's.
  *
  * The model (`/models/card-detector.onnx`, served by the API server) is a
  * YOLO26n-OBB trained on synthetic card scenes. It takes a `[1, 3, 640, 640]`
@@ -46,9 +47,7 @@ function letterbox(source: ImageBitmap) {
 	const drawH = Math.round(height * scale);
 	const padX = Math.floor((IMGSZ - drawW) / 2);
 	const padY = Math.floor((IMGSZ - drawH) / 2);
-	const canvas = document.createElement('canvas');
-	canvas.width = IMGSZ;
-	canvas.height = IMGSZ;
+	const canvas = new OffscreenCanvas(IMGSZ, IMGSZ);
 	const ctx = canvas.getContext('2d', { willReadFrequently: true });
 	if (!ctx) throw new Error('2D canvas unavailable');
 	ctx.fillStyle = 'rgb(114,114,114)';

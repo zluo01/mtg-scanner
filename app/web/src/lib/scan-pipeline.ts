@@ -1,40 +1,26 @@
 /**
- * Camera frame or uploaded photo -> the card found in it, rectified and
- * JPEG-encoded, ready for `POST /api/identify`.
+ * A photo -> the card found in it, rectified and JPEG-encoded, ready for
+ * `POST /api/identify`. Runs in the scan worker (`scan-worker.ts`), off the
+ * page's thread.
  */
-import { newCardId } from './ids.ts';
 import { canvasToJpeg, type Quad, rectifyCard } from './rectify.ts';
 import { detectCards } from './yolo.ts';
 
 /** Longest side a photo is reduced to before detection (plenty for a 488x680 crop). */
 const MAX_PHOTO_SIDE = 2048;
 
-export interface DetectedCard {
-	/** Client-generated id; becomes the library `card_id`. */
-	cardId: string;
-	/** Rectified 488x680 JPEG. */
-	jpeg: Blob;
-	/** Object URL of `jpeg` for previews. Release with `releaseDetection`. */
-	previewUrl: string;
-}
-
 /**
- * How many cards the photo holds, and the card cut out of it when it holds
- * exactly one. One photo is one card (Phase 6, decision 30): a photo with
- * none or several is not taken, so nothing of it is cut out.
+ * How many cards the photo holds, and the JPEG of the card cut out of it
+ * when it holds exactly one. One photo is one card (Phase 6, decision 30): a
+ * photo with none or several is not taken, so nothing of it is cut out.
  */
-export async function detectAndRectify(
+export async function cutOut(
 	source: ImageBitmap,
 	detect: (source: ImageBitmap) => Promise<Quad[]> = detectCards,
-): Promise<{ found: number; card: DetectedCard | null }> {
+): Promise<{ found: number; jpeg: Blob | null }> {
 	const cards = await detect(source);
-	if (cards.length !== 1) return { found: cards.length, card: null };
-	const jpeg = await canvasToJpeg(rectifyCard(source, cards[0]!), 0.9);
-	return { found: 1, card: { cardId: newCardId(), jpeg, previewUrl: URL.createObjectURL(jpeg) } };
-}
-
-export function releaseDetection(card: DetectedCard): void {
-	URL.revokeObjectURL(card.previewUrl);
+	if (cards.length !== 1) return { found: cards.length, jpeg: null };
+	return { found: 1, jpeg: await canvasToJpeg(rectifyCard(source, cards[0]!), 0.9) };
 }
 
 /**

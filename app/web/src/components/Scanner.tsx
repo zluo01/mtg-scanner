@@ -1,10 +1,11 @@
 /**
  * The scanner: take photos one after another while the earlier ones are worked on, then review them all in
  * a list and add them. Each photo joins the queue (`lib/scan-queue.ts`): the card is found and straightened
- * in the browser, then identified on the server, one photo at a time, and its result shows in the strip and
- * the list. "Review N" opens the list; a row opens the review of its scan; "Add N" adds every match and every
- * card the person chose. Nothing is stored until Add or "Add N". Closing the sheet only hides it: the scans
- * and the work on them stay until the page is reloaded. One photo is one card (Phase 6, decision 30).
+ * in the browser, in a worker off the page's thread (`lib/scan-client.ts`), then identified on the server,
+ * one photo at a time, and its result shows in the strip and the list. "Review N" opens the list; a row opens
+ * the review of its scan; "Add N" adds every match and every card the person chose. Nothing is stored until
+ * Add or "Add N". Closing the sheet only hides it: the scans and the work on them stay until the page is
+ * reloaded. One photo is one card (Phase 6, decision 30).
  *
  * "Take a photo" opens the phone's camera (`capture`), "Choose photos" the library or a desktop's files, and
  * on a desktop photos can be dropped on the zone. Over plain http (the usual LAN setup)
@@ -25,10 +26,9 @@ import { findOwned } from '~/lib/duplicates';
 import { scryfallImageUrl } from '~/lib/images';
 import { LibraryContext } from '~/lib/library';
 import { markPainted } from '~/lib/marks';
-import { detectAndRectify, fileToBitmap, releaseDetection } from '~/lib/scan-pipeline';
+import { cutPhoto, loadDetector, releaseDetection } from '~/lib/scan-client';
 import { addable, counts, createScanQueue, kindOf, printingOf, type Scan } from '~/lib/scan-queue';
 import { notify } from '~/lib/toast';
-import { loadDetector } from '~/lib/yolo';
 
 /** Formats every browser can decode; deliberately not `image/*` (see header). */
 const ACCEPT = 'image/jpeg,image/png,image/webp';
@@ -46,14 +46,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 export function createScans() {
 	const [list, setList] = createSignal<readonly Scan[]>([]);
 	const queue = createScanQueue({
-		cut: async (photo) => {
-			const bitmap = await fileToBitmap(photo);
-			try {
-				return await detectAndRectify(bitmap);
-			} finally {
-				bitmap.close();
-			}
-		},
+		cut: cutPhoto,
 		identify: (jpeg) => api.identify(jpeg),
 		release: releaseDetection,
 		changed: (scans) => setList(scans),

@@ -127,7 +127,19 @@ and Collector Number columns") is refused with the server's message in the
 sheet, and nothing is stored. Imported cards have no scan photo: the
 grid shows the printing's art and the detail hides the photo toggle.
 
-Browser-side pipeline (`app/web/src/lib/`):
+Browser-side pipeline (`app/web/src/lib/`). The photo's whole preparation
+runs in a worker of the app's own, off the page's thread (Experiment 11):
+- `scan-worker.ts` is that worker, a module worker that Vite builds as a
+  file of its own (`assets/scan-worker-*.js`); it loads the detector, and
+  for each photo it is handed it runs `scan-pipeline.ts` and hands back
+  how many cards were found and the JPEG of the one. `scan-client.ts` is
+  the page's side: it starts the worker when the scanner first opens,
+  hands it each photo, and gives the JPEG that comes back its card id and
+  its preview URL. The page's own script no longer holds the detector or
+  onnxruntime-web. A worker has no document to make a `<canvas>` in, so
+  the canvases of `yolo.ts` and `rectify.ts` are `OffscreenCanvas`es, and
+  the JPEG comes from `convertToBlob` (MDN, OffscreenCanvas: "This feature
+  is available in Web Workers").
 - `yolo.ts` loads `/models/card-detector.onnx` with onnxruntime-web (wasm
   backend; the runtime's wasm + loader are emitted by Vite as hashed
   assets, so they always match the installed library version).
@@ -140,10 +152,10 @@ Browser-side pipeline (`app/web/src/lib/`):
 - `rectify.ts` warps the quad to 488x680 with a DLT homography and bilinear
   sampling (pure TypeScript; OpenCV.js was never needed and its loader was
   removed).
-- `scan-pipeline.ts` chains detect -> rectify -> JPEG. It counts the boxes
-  found and cuts out a `DetectedCard` only when there is exactly one: one
-  photo is one card (Phase 6, decision 30), so nothing of a photo with
-  none or several is rectified or encoded.
+- `scan-pipeline.ts` decodes and shrinks the photo, then chains detect ->
+  rectify -> JPEG. It counts the boxes found and cuts out the card only
+  when there is exactly one: one photo is one card (Phase 6, decision 30),
+  so nothing of a photo with none or several is rectified or encoded.
 - `scan-queue.ts` holds the scanner's scans in the order taken and their
   rules: one photo found and cut out at a time, one identify request on its
   way at a time (the next photo is found meanwhile), a discarded scan's
@@ -160,7 +172,8 @@ with `multiple`, for the library and for a desktop; on a desktop one or
 several files can be dropped on the zone. Neither button is ever disabled
 because photos are being worked on, and a drop is always taken. Every photo
 joins a queue in the order it was taken (`lib/scan-queue.ts`, unit-tested):
-the browser finds and straightens one photo at a time, the server
+the browser finds and straightens one photo at a time, in the scan worker,
+so the page goes on answering meanwhile (Experiment 11), the server
 identifies one cut-out at a time, so a device never has more than one
 identify request on its way, and the browser goes on to the next photo
 while the server identifies the one before (measured below). The server is
@@ -222,7 +235,8 @@ photo dropped while another was worked on was refused (Phase 6, decision
 
 Measured on the built app against the real server and index (headless
 Chromium at the phone's size; twenty 12 MP photos chosen at once): Experiment
-9 below, for the times and the page's memory.
+9 below, for the times and the page's memory; Experiment 11, for the page
+answering while photos are worked on.
 
 Scanner UI before 2026-12-11 (superseded by the above): one action,
 "Choose a photo", backed by a single file input.
@@ -333,7 +347,15 @@ from the accept list, iOS transcodes HEIC photos to JPEG on selection
 (library and camera), which is the only dependency-free way to take iPhone
 photos; a HEIC that still arrives gets an explanatory notice. Photos are
 downscaled to 2048 px on the long side before detection so 48 MP shots stay
-within mobile canvas limits. A dismissed system picker fires a bubbling
+within mobile canvas limits. The scan worker has at the LAN address all it
+uses: a module worker, `OffscreenCanvas` with `getImageData` and
+`convertToBlob`, and `createImageBitmap` with a resize (Experiment 11).
+The page there is not cross-origin isolated, so it has no
+`SharedArrayBuffer`, and onnxruntime-web runs the detector on one thread,
+by its own rule (the installed package's `lib/backend-wasm.ts`, lines 43
+and 44: "when crossOriginIsolated is false, SharedArrayBuffer is not
+available so WebAssembly threads will not work. In this case, we will set
+numThreads to 1"). A dismissed system picker fires a bubbling
 `cancel` event on the input; the sheet only reacts to its own `cancel`
 (Escape), otherwise closing the picker closed the sheet.
 
@@ -440,8 +462,11 @@ exactly where it was.
 
 PWA: `manifest.webmanifest` + `sw.js` with three buckets (app shell
 stale-while-revalidate, `/models/*` and wasm cache-first, `/api` and
-`/scans` network-only). A browser registers a service worker only at
-`localhost` or over https, so over plain http on the LAN the app can
+`/scans` network-only). The scan worker's own requests (its script, the
+runtime's loader and wasm, the model) go through the service worker like
+the page's, so it needed no change (Experiment 11). A browser registers
+a service worker only at `localhost` or over https, so over plain http
+on the LAN the app can
 still be added to the home screen, but nothing is cached by the worker
 and the app does not open while the server is down.
 
@@ -1383,6 +1408,215 @@ off, rested on runs that the two speeds decided; held on one core, off is
 2.5 to 3% slower for 0 to 90 MiB, so by the rule set for it (no slower
 beyond the noise) it is not taken.
 
+### Experiment 11: A photo prepared off the page's thread (2026-12-12)
+
+#### Hypothesis
+
+The owner tried scanning many cards in a row (Experiment 9) and found the
+whole interface frozen while photos were worked on. Two investigators,
+working apart, proved why. Each photo's preparation ran on the page's own
+thread as one task that never gave the thread back: the shrink of the
+decoded photo, the detector's run (onnxruntime-web's wasm, one synchronous
+call, 75 to 85% of the task), the reading of pixels and the straightening.
+The queue ran one photo's task after another, so for most of a batch no
+frame was drawn and no press was answered. The same task was in the
+single-photo scanner before, hidden behind its waiting screen, and opening
+the scanner cost one more, the detector loading. With the photo's whole
+preparation in a module worker of the app's own, and the detector loaded
+there, no long task of the scan is left on the page, a press made while
+photos are worked on is answered as on a page at rest, the time to a
+result does not change, and every cut-out, and so every identification,
+is the same.
+
+#### Setup
+
+- Two builds of the interface: the tree as it was (the photo prepared on
+  the page's thread) and the change. Each built by Vite, served by the
+  real server on scratch data (the real index and models linked), and
+  opened in headless Chromium 158 at the phone's size (440x956 at 3x,
+  touch) over the LAN address, plain http, as a phone opens it.
+- Investigator A's measuring script: fifteen photos chosen at once (the
+  integration photos in turn, among them one with no card and the binder
+  page; the 12 MP phone photos; the 48 MP ones), with the processor
+  unslowed and slowed four and six times by DevTools' throttling
+  (`Emulation.setCPUThrottlingRate`, what the Performance panel's 4x and
+  6x send). Presses go through the DevTools session 0.7 s apart, whatever
+  the page is doing: in one run "Take a photo" once and then the foil
+  switch, in a second "Review" once and then drags of the list. The page
+  reports Long Tasks, its frames (`requestAnimationFrame`), Event Timing
+  (an interaction's longest entry), the first scroll after a drag and the
+  app's marks; the identify requests' bodies are hashed (SHA-256) with
+  their answers.
+- DevTools' throttling slows the page's thread, not a dedicated worker's
+  (the investigation's probe; here, the change's times to a result at 4x
+  and 6x, which do not grow). After the change the slowed rows show a slow
+  phone's page while the worker runs at the desktop's speed, so their
+  times to a result are not a slow phone's.
+- Each run alone through the machine's measuring lock, with processor
+  priority; the load average was 23 to 32 from other work.
+
+#### Results
+
+Each cell is before -> after (one figure where both are the same). The
+longest task is the page's longest Long Task in the first-view run / in
+the list run. "No frame" is the share of the batch spent in gaps of more
+than 100 ms between two frames. A press is its Event Timing duration, from
+the touch to the next frame painted: "Take a photo" once, the foil switch
+(median / longest of the batch's presses), "Review" once. For the drags
+of the list (median / longest): the wait from a drag's first touch until
+the page handled it, and until the list's first scroll event (counted only
+for the drags made before the list reached its end). The results are
+timed from the pick by the app's own marks.
+
+| Photos | Slowed | Longest task, ms | No frame | Take a photo, ms | Foil switch, ms | Review, ms | Drag handled, ms | List scrolled, ms | First result, ms | Last result, ms |
+| ------ | -----: | ---------------: | -------: | ---------------: | --------------: | ---------: | ---------------: | ----------------: | ---------------: | --------------: |
+| none (at rest) | 1x | 291 -> 0 | 5% -> 0% | - | 32 / 32 -> 24 / 32 | - | - | - | - | - |
+| none (at rest) | 4x | 0 | 0% | - | 32 / 40 | - | - | - | - | - |
+| none (at rest) | 6x | 0 | 0% | - | 32 / 48 -> 40 / 40 | - | - | - | - | - |
+| scenes | 1x | 420 / 401 -> 0 / 0 | 76% -> 0% | 80 -> 32 | 312 / 616 -> 32 / 40 | 72 -> 40 | 240 / 571 -> 9 / 19 | 267 / 608 -> 51 / 51 | 802 -> 818 | 6,436 -> 6,400 |
+| scenes | 4x | 1,570 / 1,600 -> 0 / 0 | 88% -> 0% | 872 -> 40 | 680 / 1,576 -> 32 / 40 | 840 -> 48 | 787 / 2,332 -> 23 / 42 | 1,207 / 1,907 -> 70 / 70 | 3,186 -> 867 | 23,804 -> 6,332 |
+| scenes | 6x | 2,299 / 2,305 -> 0 / 0 | 90% -> 0% | 1,664 -> 64 | 1,232 / 4,232 -> 40 / 72 | 1,440 -> 88 | 869 / 2,156 -> 22 / 28 | 775 / 1,476 -> 62 / 62 | 4,925 -> 700 | 35,729 -> 6,340 |
+| 12 MP | 1x | 545 / 546 -> 0 / 0 | 75% -> 0% | 448 -> 32 | 272 / 488 -> 32 / 40 | 496 -> 88 | 152 / 365 -> 14 / 29 | 140 / 308 -> 68 / 68 | 1,182 -> 990 | 9,315 -> 8,940 |
+| 12 MP | 4x | 1,906 / 1,916 -> 0 / 0 | 89% -> 0% | 1,216 -> 64 | 776 / 1,840 -> 32 / 40 | 1,352 -> 64 | 817 / 1,904 -> 18 / 28 | 457 / 1,158 -> 59 / 59 | 3,967 -> 1,098 | 30,514 -> 9,309 |
+| 12 MP | 6x | 2,955 / 2,946 -> 0 / 56 | 90% -> 0% | 2,104 -> 40 | 1,304 / 2,832 -> 40 / 80 | 2,264 -> 96 | 1,230 / 2,677 -> 23 / 71 | 2,497 / 4,600 -> 71 / 71 | 6,111 -> 990 | 46,614 -> 9,254 |
+| 48 MP | 1x | 529 / 576 -> 0 / 0 | 57% -> 0% | 32 -> 40 | 176 / 304 -> 32 / 40 | 56 -> 48 | 105 / 503 -> 6 / 26 | 29 / 63 -> 58 / 58 | 1,440 -> 1,103 | 11,122 -> 11,339 |
+| 48 MP | 4x | 2,038 / 1,955 -> 0 / 0 | 83% -> 0% | 1,296 -> 56 | 808 / 1,880 -> 32 / 56 | 1,480 -> 96 | 832 / 1,967 -> 17 / 25 | 734 / 1,433 -> 57 / 57 | 4,355 -> 1,214 | 33,485 -> 11,900 |
+| 48 MP | 6x | 3,018 / 3,258 -> 0 / 73 | 85% -> 0% | 2,448 -> 56 | 1,136 / 2,832 -> 48 / 72 | 2,160 -> 96 | 1,209 / 3,278 -> 18 / 49 | 1,109 / 2,508 -> 113 / 113 | 6,436 -> 1,034 | 49,719 -> 10,912 |
+
+After the change the only long tasks, at 6x and in the list runs (56 ms;
+73 and 59 ms), are the press on "Review" drawing the list: their long
+animation frame names the click (`DIV#root.onclick`, Solid's delegated
+handler). Before, the longest frame of every batch was the photo's task,
+which the browser could only name "Promise.resolve" at a place in the
+bundle. Unslowed, where the photo is prepared at the same speed in both,
+the times to the first and to the last result are the same within the
+runs' spread (after against before: first 818 against 802 ms, 990
+against 1,182, 1,103 against 1,440; last 6.4 against 6.4 s, 8.9 against
+9.3, 11.3 against 11.1).
+
+- **The cut-outs and the identifications.** In every one of the nine
+  batches of the first-view runs, each identify request carried the same
+  bytes before and after the change, in the same order (120 requests in
+  all, of 7 distinct cut-outs), and each got the same card and confidence;
+  the photos without a card or with more than one gave no request in
+  either. The 7 cut-outs, sent once more to a server of their own: Inferno
+  Titan (m11 146) at 0.9823, 0.9816 and 0.9811, Kor Outfitter (zen 21) at
+  0.9857, 0.9805 and 0.9793, Azusa's Many Journeys (neo 172) at 0.9825,
+  every one CONFIDENT; the same bytes give the same scores.
+- **Opening the scanner.** Before, opening it cost the page one task of
+  291 ms, the detector's session made on the page's thread; after, none.
+- **The build.** The page's own script went from 269.0 to 189.2 kB (91.7
+  to 64.1 kB gzipped): onnxruntime-web and the detector left it for the
+  worker's file, 80.5 kB. The runtime's loader and wasm are the same files.
+- **What a person sees.** A whole session on each tree's development
+  build (Vite's dev server in front of the real server, the phone's size,
+  the LAN address) went through the same states and words: the HEIC
+  notice, photos by "Take a photo" and "Choose photos", one without a
+  card, the binder page, an identify refused and tried again, a review
+  and Add, "Add N", a scan discarded while it was worked on, a close and
+  a reopen, and the model refused ("The card detector did not load:
+  Failed to fetch"). With the worker's own script refused, the notice is
+  "The card detector did not load: The scanner did not start", which
+  only the change can say. Neither session logged a warning or an error
+  of the app or of SolidJS, only the browser's own line for a request the
+  session refused. The change adds, in development only, one
+  more pair of Vite's own debug lines per page ("[vite] connecting..."
+  and "[vite] connected."): Vite rewrites onnxruntime-web's dynamic import
+  of its loader with a helper from its client, and in a module worker
+  that client is a copy of its own (`dist/node/chunks/node.js` of the
+  installed Vite, lines 27930 to 27951; only a classic worker gets the
+  helper inlined). The built app has no such client.
+- **The service worker.** At 127.0.0.1, where it registers, the worker's
+  requests (its script, the runtime's loader, the wasm and the model) are
+  answered by the service worker; after a reload the wasm and the model
+  come from its cache without the network, and the worker's script and
+  the loader from its cache, refreshed in the background, as the page's
+  own scripts are (investigator B's script).
+- **Memory.** The renderer's resident memory at its peak in a batch (the
+  worker is a thread of the renderer) is about the same: unslowed, 639 MiB
+  before and 673 after with the scenes, 873 and 849 with 12 MP photos,
+  1,225 and 1,187 with 48 MP ones (one page through all the runs of a
+  build, so each row holds what the runs before it left).
+
+The performance check's new item (`scanner-press`, its manual
+`app/integ/perf/README.md`) states the same in the check's own setting, a
+library of 3,500 cards behind the scanner: the foil switch tapped 50
+times (Event Timing, ms), each run of the check's session alone through
+the lock, its server, library and browser made afresh for each build.
+
+| Setting | Before: p50 / p90 / p99 | After: p50 / p90 / p99 |
+| ------- | ----------------------- | ---------------------- |
+| nothing worked on | 24 / 32 / 64 | 24 / 32 / 48 |
+| while 12 MP photos are worked on | 336 / 520 / 560 | 48 / 64 / 120 |
+
+Before, 43 of the 50 presses made while photos were worked on took 104 ms
+or more (Event Timing's default threshold for an entry it reports); after,
+one did. After, a press while photos are worked on takes twice what it
+takes at rest at the median (the page meanwhile draws each result coming
+in, and the worker shares the processor), a seventh of what it took
+before.
+
+The integration test `2b.cards.scans.answers`
+(`app/integ/web/scans-answers.spec.ts`, at all five viewports) states
+what a person needs in the browser's own measure, with nothing typed in:
+three photos chosen at once, and from the scanner's opening until every
+photo has its result the browser reports no long task of the page's
+thread (the Long Tasks API: "any uninterrupted period where the main UI
+thread is busy for 50ms or longer", MDN). It is investigator B's
+proposal, which failed three times in five on B's own trial build when
+the harness ran its five tests side by side on a loaded machine (long
+tasks of 163 to 176 ms). Here the file was run whole by the harness,
+five tests at once on a machine already loaded by other work (load
+average 45 to 60), five times on each tree in turn: on the tree as it was
+every test of every run failed (25 of 25; long tasks of 52 to 2,182 ms),
+on the change every test of every run passed (25 of 25). Its form was
+first tried with probes run the same way, which also pressed the foil
+switch through the DevTools session and recorded each long animation
+frame (five whole runs on each tree, at load averages of 50 to 63):
+before, every one of the 25 tests saw the photos hold the page (0.4 to
+2.1 s a photo) and presses wait up to 2.2 s; after, in 25 tests with a
+photo scanned first and 15 without (three runs of the cold form), no long
+task and no long animation frame, presses at most 128 ms. Why B's trial
+build failed was not established (no copy of it was made); this build
+never failed it.
+
+The ways tried and not taken, from the investigation's runs (the same
+script, 12 MP batches, longest task on the page unslowed / at 4x / at 6x;
+the tree as it was: 547 / 1,933 / 2,944 ms):
+
+| Way | What it does | Longest task | Why not |
+| --- | ------------ | -----------: | ------- |
+| onnxruntime-web's own proxy worker (`env.wasm.proxy = true`) | the runtime runs the model in a worker of its own | - | fails in this build as it is ("document is not defined" in its worker) |
+| the same, with the runtime in a chunk of its own | only the model's run leaves the page | 156 / 423 / 606 ms | the decoding, the reading of pixels and the straightening stay: the page still blocks for each photo |
+| yielding to the page between the steps | the steps as separate tasks | 348 / 1,343 / 1,910 ms | the model's run is one call that cannot be split |
+| wasm threads, WebGPU | the model faster | - | neither exists over plain http at a LAN address: the page is not cross-origin isolated (no `SharedArrayBuffer`, even with the COOP and COEP headers sent) and has no `navigator.gpu` |
+
+Both trials of the worker set Vite's `worker.format` to `'es'`. Without
+it (Vite's default is `'iife'`, its `index.d.ts`: "Output format for
+worker bundle @default 'iife'") the worker is built as one file that
+runs as the module worker it is started as, and a probe of five photos
+gave the same bytes and answers as the `'es'` build, so the setting is
+not made.
+
+#### Verdict
+
+Adopted (decision 37). With the photo prepared in the worker nothing of a
+photo's work holds the page: no long task is left of it, unslowed or
+slowed six times (the only ones, at 6x, are a press on "Review" drawing
+the list, 56 to 73 ms), where before each photo held the page for 0.4 to
+0.6 s unslowed, 1.6 to 2.0 s at 4x and 2.3 to 3.3 s at 6x, and for 57 to
+90% of a batch no frame was drawn. A press while photos are worked on is
+answered as on a page at rest on the empty library of the script's runs,
+and in twice that at the median beside the performance check's 3,500
+cards (48 against 24 ms; 336 before); the time to a result is unchanged
+where both builds ran at the same speed (unslowed). Every cut-out is the
+same bytes, so every identification is the same, and the page holds no
+more memory. Nothing a person sees is otherwise different: the same
+states, notices and controls, and one new wording for a worker whose
+script does not load. What the slowed rows cannot say is how fast a slow
+phone's worker prepares a photo: DevTools' throttling does not reach the
+worker.
+
 ## Validation
 
 1. **Functional**: scan a card from the phone camera -> correct match in the library.
@@ -1463,6 +1697,7 @@ Experiment 1.
 - [x] A change or a delete of a card that is gone (Phase 6, decision 29): the server's 404, told by `ApiError.status` (`isNotFound`, `lib/api.ts`) and never by its words, gives the ordinary notice "<name> was already removed." with the card's own name, takes the card off the screen at once (`library.remove`: the tile goes, the toolbar's count follows, the detail closes) and asks for the library to be loaded again the quiet way a return loads it (`reload`, `lib/library.ts`); every other failure is as it was -- in the last round, verified by the integration test `2b.library.return.gone-during-load` (One fewer copy answered 404 while a return's load is held: the notice, the tile gone, the detail closed and "3 cards" before the load is let through and after), which passed at all five viewports and failed at the phone and 1080p under the app as it was before the round (no removal); by `2b.cards.detail.count-plus.fail.real-404`, added beside the minus route, which alone failed at the phone and 1080p with the rule left out for One more copy; by the five routes' shared test now also asserting the notice drawn in the theme's ink colour and not the error colour (all ten tests at the phone and 1080p failed with the notice made an error notice) and the toolbar reading "1 card" (those ten and `gone-during-load` failed with the count left as it was); `detail-b-gone` and `library-return-race` passed whole, 50 tests; `detail-b-refused` and `library-return-detail` passed at the phone and 1080p; and in the real app at 1920x1080 with 1,700 cards over a 20 Mbit/s link (reviewer B's proxy and script), one click that focuses the window and presses One fewer copy left the detail open in 5 of 5 trials before the round and closed it in 10 of 10 after, the 404 read before the return's load every time. In the first round, verified by a unit test (a 404 with or without the server's error is "not found"; a 500 or a 400 whose words say "not found", and a request nothing answered, are not); by the integration tests `2b.cards.detail.count.fail.real-404`, `foil.fail.real-404`, `printing.fail.real-404` and `delete.fail.real-404`, which passed at all five viewports and each failed at 1080p under the server's message shown in place of the name, under it shown beside the name, and under no load of the library, with the printing test alone failing under the name of the printing picked, while the four `fail.500` tests failed under the rule applied to every failure; and in headless Chromium against the real server at 430x932 and 1280x900 in both themes, the card deleted by a request of another device and each of the five actions (one copy more, one fewer, the foil switch, another printing picked, delete) tried from its detail still open: the 404, the one notice by the card's name, one load of the library, the tile gone, "1 card" in the toolbar and the detail closed; a 500 still showed "Internal server error" and kept the card and its detail
 - [x] User Timing marks for the performance check (Phase 6, decision 37): eleven one-line marks and the end marks' helper `lib/marks.ts`, which sets a mark after the frame that shows the result -- verified by the check reading every flow's measure, by a slowdown put into a scan and the card search's debounce taken out showing in their measures, by Chromium's traces (no end mark before the frame that paints the result), by a unit test (`web/test/marks.test.ts`), and by the integration tests of the marked flows (764 pass)
 - [x] Frontend cleanup, nothing seen or done differently: what nothing used removed (image kinds left from the removed viewfinder, the detector's unread box fields and options, styles Tailwind's preflight already sets, unused props, types, exports, guards and a build setting); `capitalize`, the list-facet type, the dark palette and `Dialog`'s fit written once; the review's confidence derived, not kept; casts replaced by types -- verified with `make check` (286 tests), `make integ` on everything (2,257 tests), `make ui` (22 screens against the references) and the eleven timing marks in place
+- [x] A photo prepared off the page's thread (decision 37, Experiment 11), after the owner found the interface frozen while photos were worked on: the photo's whole preparation (decoding and shrinking, the detector's input and run, the straightening, the JPEG) in a module worker of the app's own (`lib/scan-worker.ts`, the page's side `lib/scan-client.ts`), the detector loaded there, the canvases `OffscreenCanvas`es; the page keeps the queue and the interface; no change to the server, the service worker or Vite's settings -- verified by Experiment 11 (investigator A's script on both builds at the phone's size over the LAN address, unslowed and slowed four and six times: no long task of a photo's work left on the page, presses answered as at rest, the times to a result unchanged, the 120 cut-outs the same bytes with the same answers); by the performance check's new item `scanner-press`, run on both through the check's own session (while 12 MP photos are worked on, the foil switch p50 336 ms before and 48 after, 24 at rest); by the new integration test `2b.cards.scans.answers` (no long task while three photos are worked on), which failed at every viewport in each of five whole runs of its file on the tree as it was and passed at every viewport in each of five on the change, five tests at once on a machine at load 45 to 60; by the development build through a whole session on both trees (the same states and notices; no warning or error; Vite's own debug lines once more per page in development, from the worker); at 127.0.0.1 the worker's script, the runtime's loader and wasm and the model served by the service worker after a reload; by pictures of a batch in progress at 430x932 and 1920x1080 in both themes; `make check` (294 tests, the coverage baseline moved up where the change left fewer lines uncovered); `make integ` on everything (layer 2a 240 tests, layer 2b 2,110, all passed, the new test among them; the tests that hold or refuse the detector's model by routing its request, and `2b.sw.scanner-models`, pass with the worker making that request); the route check; and `make ui` (14 screens match; the 9 that scanning many cards in a row altered differ, the same 9 by the same pixels on the tree as it was, two of them with no reference, which the run was kept from saving)
 - [x] Scanning many cards in a row (decision 35): "Take a photo" and "Choose photos", a drop always taken, every photo queued in order (`lib/scan-queue.ts`), one identify request at a time per device with the next photo found meanwhile, the count line, the strip of the last five, "Review N", the list (a row a scan, each state in words, Try again, Discard, "Discard all" asked once, "Scan more", "Add N" with its progress, its stop at a failure and its one notice), the review views opened from a row with "Back to the list", the person's choice and an Add on its way kept with the scan, a close that only hides the scanner, and the count on the scan button; two timing marks added (`scan-add-all:pressed`, `scan-add-all:shown`) -- verified by the queue's unit tests (`web/test/scan-queue.test.ts`, 10: the order, one find and one identify at a time, a discard of a scan in work, Try again, what "Add N" takes, an Add on its way not sent twice) and `make check` (294 tests); by `make integ` on everything (layer 2a 240 passed, layer 2b 2,095 passed) with the scanner's and the review's tests restated, one helper (`scanToReview`) in place of the copies of "a photo, then its review", and 18 new routes (photos in a row, several in one pick and in one drop, every state of a row, Review while identifying, a correction kept, "Add N" and its fold and its failure, Try again, Discard of one and of all, close and reopen, the count on the scan button, two devices, foil per photo, an Add kept through a close and a reopen, Back held while adding); the route check; `make ui` (the 7 screens this change alters differ, the 14 others match); in headless Chromium against the real server on scratch data, built and in development, at 440x956 and 1920x1080 in both themes, a whole session: photos in a row, one without a card, a best guess corrected, "Add N", a close and a reopen (Experiment 9 for a session of twenty)
 
 
@@ -1649,6 +1884,18 @@ unidentified badge; fail-fast startup; single container; one exposed port.
     so that the memory the model's loading frees goes back to the system;
     glibc reads it as the process starts, so it is not in the server's
     code. This replaces the two workers of decision 34.
+37. **A photo is prepared in a worker of the app's own** (2026-12-12;
+    Experiment 11). The owner found the whole interface frozen while
+    photos were worked on: each photo's preparation (its decoding and
+    shrinking, the detector's run, the reading of pixels, the
+    straightening, the JPEG) ran on the page's thread as one task, and
+    the queue of decision 35 ran them back to back. It now runs in a
+    module worker (`lib/scan-worker.ts`), the web platform's own way,
+    which Vite builds as a file of its own; the page keeps the queue and
+    everything a person sees, and gets back the cut-out JPEG. The
+    detector is loaded in the worker too. The cut-outs are the same
+    bytes as before, so the identifications are the same. No new
+    dependency, and no change to the server or the service worker.
 
 Carried forward to a cloud deployment, when one is planned: the same Hono
 app in a managed container; the data directory maps to object storage

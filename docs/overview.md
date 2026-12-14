@@ -14,13 +14,13 @@ Instead of reading card text via OCR (fragile on phone photos), we identify card
 Phone Camera Photo
         |
         v
-  [Stage 1] Card Boundary Detection (YOLO26n-OBB, single class)   -- in the browser
+  [Stage 1] Card Boundary Detection (YOLO26n-OBB, single class)   -- in the browser, in a web worker
         |       Finds the card rectangle in the photo
         |       Outputs an oriented box; normalised to portrait so the
         |       card's own frame gives the corner order
         |       One photo is one card: a photo with more than one is not taken
         v
-  [Stage 2] Perspective Rectification (pure-TS homography)          -- in the browser
+  [Stage 2] Perspective Rectification (pure-TS homography)          -- in the browser, in a web worker
         |       Warps detected card to a clean 488x680 front-facing image
         v
   [Stage 3] Visual Embedding Search (SigLIP2 Base p16-384 + flat IP index)   -- on the server
@@ -191,7 +191,8 @@ mtg-scanner/                             -- Monorepo root
         url-state.ts                     -- Search/sort <-> URL
         yolo.ts / yolo-decode.ts         -- Browser detection (onnxruntime-web) + pure decoding/NMS/orientation
         rectify.ts                       -- Homography rectification to 488x680
-        scan-pipeline.ts                 -- Detect + rectify + JPEG encode
+        scan-pipeline.ts                 -- Decode + detect + rectify + JPEG encode, in the scan worker
+        scan-worker.ts / scan-client.ts  -- The scan worker (a photo's preparation off the page's thread) + the page's side of it
         scan-queue.ts                    -- The scanner's scans in the order taken: one cut-out and one identify at a time, what "Add N" takes
     public/                              -- manifest.webmanifest, sw.js, icons/
     test/                                -- node --test unit tests for the pure modules (detection/rectification math, filters, sheet fit, the library's reload, ...)

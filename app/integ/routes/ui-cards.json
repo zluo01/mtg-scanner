@@ -7457,6 +7457,35 @@
 		}
 	},
 	{
+		"id": "2b.cards.scans.answers",
+		"layer": "2b",
+		"area": "cards",
+		"state": "scanner open at its first view",
+		"action": "Choose photos: single-m11-146.jpg, single-zen-21.jpg and single-neo-172.jpg in one pick",
+		"inputClass": "valid",
+		"expected": "while they are worked on the page still answers: from the scanner's opening until every photo has its result the browser reports no long task of the page's thread (the Long Tasks API: busy for 50 ms or longer); nothing stored",
+		"source": "docs/phase5-interface.md, Experiment 11 and decision 37 (a photo prepared off the page's thread); the owner: \"when there is some scanning happen, the whole ui is forzen\"",
+		"touches": [],
+		"failures": [],
+		"viewports": "",
+		"observed": "",
+		"notes": "Added with the photo prepared in a worker (2026-12-12); the form of investigator B's proposal.",
+		"repeats": "",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test",
+			"at": [
+				"phone",
+				"tablet",
+				"1080p",
+				"2k",
+				"4k"
+			]
+		}
+	},
+	{
 		"id": "2b.cards.scans.close-reopen",
 		"layer": "2b",
 		"area": "cards",

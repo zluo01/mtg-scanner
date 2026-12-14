@@ -12,7 +12,7 @@
 import type { Locator, Page } from '@playwright/test';
 import ttest from 'ttest';
 import type { Server } from '../harness/server.ts';
-import { clearMarks, flow, interaction, measured, onScreen, opening, settled } from './measures.ts';
+import { clearMarks, flow, interaction, measured, onScreen, opening, settled, taps } from './measures.ts';
 import {
 	addScan,
 	dataDir,
@@ -86,6 +86,13 @@ const pagesOf = (ctx: Kept): Page[] =>
 /** Nearest-rank percentile of the runs (as the server's start is read in run.ts). */
 const at = (sorted: number[], p: number) => sorted[Math.ceil((p / 100) * sorted.length) - 1]!;
 
+/** The figures of an item's timed runs. */
+function percentiles(times: number[]): Measured['figures'] {
+	const sorted = [...times].sort((a, b) => a - b);
+	const [p50, p90, p97_5, p99] = [50, 90, 97.5, 99].map((p) => at(sorted, p));
+	return { p50, p90, p97_5, p99 };
+}
+
 /**
  * An item of the interface: once its pages have settled from their opening (`settled`), its untimed runs
  * (`Steps.untimed`), then RUNS runs; the figures are their percentiles, the result every timed run.
@@ -106,9 +113,7 @@ const item = <C extends Kept>(behaviour: string, setting: string, steps: Steps<C
 		} finally {
 			await steps.close?.(s, ctx, round);
 		}
-		const sorted = [...times].sort((a, b) => a - b);
-		const [p50, p90, p97_5, p99] = [50, 90, 97.5, 99].map((p) => at(sorted, p));
-		return { figures: { p50, p90, p97_5, p99 }, result: { by: steps.by, marks: steps.marks, times } };
+		return { figures: percentiles(times), result: { by: steps.by, marks: steps.marks, times } };
 	},
 });
 
@@ -182,6 +187,43 @@ async function discard(p: Page) {
 	await dialog.getByRole('button', { name: 'Discard all' }).tap();
 	await dialog.getByRole('button', { name: 'Choose photos' }).waitFor();
 }
+
+/** Photos chosen at once while the foil switch is pressed, and chosen again once their cards are cut out. */
+const BATCH = 10;
+
+/**
+ * The scanner's foil switch pressed again and again (`taps`: sent without waiting for the page, each timed by
+ * Event Timing), on a page at rest, or while phone photos are worked on, ten chosen at once and ten more as
+ * soon as the last of them is cut out (its identify request sent), so that a photo is always being prepared.
+ * One photo is scanned first, untimed: the detector is loaded and the sheet as tall as a batch makes it. Of
+ * the 1 + RUNS taps, the first is untimed.
+ */
+const foilPresses = (setting: string, working: boolean): Item => ({
+	name: `scanner-press | ${setting}`,
+	measure: async (s) => {
+		const { page: p } = await scanner(s);
+		try {
+			await flow(p, MARKS.scan, () => choosePhoto(p, s.files.phone));
+			await settled(p);
+			const box = (await sheet(p, 'Scan cards').locator('button[aria-pressed]').boundingBox())!;
+			let chosen = 0;
+			let cut = 0;
+			p.on('request', (r) => {
+				if (r.url().endsWith('/api/identify')) cut++;
+			});
+			const more = async () => {
+				if (!working || cut < chosen) return;
+				await choosePhoto(p, ...Array<string>(BATCH).fill(s.files.phone));
+				chosen += BATCH;
+			};
+			const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+			const times = (await taps(p, point, 1 + RUNS, more)).slice(1);
+			return { figures: percentiles(times), result: { by: 'Event Timing', times } };
+		} finally {
+			await p.context().close();
+		}
+	},
+});
 
 const later = (setting: string, photo: (s: Session) => string) =>
 	item<Paged>('scan', setting, {
@@ -460,6 +502,8 @@ export const WEB_ITEMS: Item[] = [
 			for (const { page: p } of devices) await p.context().close();
 		},
 	}),
+	foilPresses('the foil switch, nothing worked on', false),
+	foilPresses(`the foil switch while ${PHONE_MP} MP photos are worked on`, true),
 	...[
 		{ setting: 'a card not held', held: false },
 		{ setting: 'a copy of a card held', held: true },

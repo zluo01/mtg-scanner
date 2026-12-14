@@ -140,14 +140,14 @@
 		"functions": 0
 	},
 	"web/src/lib/rectify.ts": {
-		"lines": 70,
+		"lines": 64,
 		"branches": 0,
 		"functions": 3
 	},
 	"web/src/lib/scan-pipeline.ts": {
-		"lines": 4,
+		"lines": 1,
 		"branches": 1,
-		"functions": 1
+		"functions": 0
 	},
 	"web/src/lib/scan-queue.ts": {
 		"lines": 4,
@@ -180,7 +180,7 @@
 		"functions": 0
 	},
 	"web/src/lib/yolo.ts": {
-		"lines": 64,
+		"lines": 62,
 		"branches": 0,
 		"functions": 3
 	}

@@ -81,9 +81,7 @@ export function applyHomography(m: Matrix3, x: number, y: number): [number, numb
 
 function toImageData(source: ImageBitmap): ImageData {
 	const { width: w, height: h } = source;
-	const canvas = document.createElement('canvas');
-	canvas.width = w;
-	canvas.height = h;
+	const canvas = new OffscreenCanvas(w, h);
 	const ctx = canvas.getContext('2d', { willReadFrequently: true });
 	if (!ctx) throw new Error('2D canvas unavailable');
 	ctx.drawImage(source, 0, 0, w, h);
@@ -99,7 +97,7 @@ export function rectifyCard(
 	corners: Quad,
 	width = CARD_WIDTH,
 	height = CARD_HEIGHT,
-): HTMLCanvasElement {
+): OffscreenCanvas {
 	const src = toImageData(source);
 	const dst: Quad = [
 		[0, 0],
@@ -143,17 +141,13 @@ export function rectifyCard(
 		}
 	}
 
-	const canvas = document.createElement('canvas');
-	canvas.width = width;
-	canvas.height = height;
+	const canvas = new OffscreenCanvas(width, height);
 	const ctx = canvas.getContext('2d');
 	if (!ctx) throw new Error('2D canvas unavailable');
 	ctx.putImageData(out, 0, 0);
 	return canvas;
 }
 
-export function canvasToJpeg(canvas: HTMLCanvasElement, quality = 0.9): Promise<Blob> {
-	return new Promise((resolve, reject) => {
-		canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('JPEG encoding failed'))), 'image/jpeg', quality);
-	});
+export function canvasToJpeg(canvas: OffscreenCanvas, quality = 0.9): Promise<Blob> {
+	return canvas.convertToBlob({ type: 'image/jpeg', quality });
 }

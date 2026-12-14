@@ -12,7 +12,7 @@ const hooks = registerHooks({
 			? { url: 'data:text/javascript,export default ""', shortCircuit: true }
 			: next(specifier, context),
 });
-const { detectAndRectify, fileToBitmap } = await import('../src/lib/scan-pipeline.ts');
+const { cutOut, fileToBitmap } = await import('../src/lib/scan-pipeline.ts');
 hooks.deregister();
 
 /** A decoded photo, as far as the downscale reads it. */
@@ -66,9 +66,9 @@ test('a photo in which several cards are found, or none, is not cut out: only ho
 	const found = (n: number) => async () => Array.from({ length: n }, () => corners);
 	const photo = {} as ImageBitmap;
 
-	// A card is cut out by rectify.ts, which needs the browser's image and canvas elements; Node has none, so a
-	// card cut out here would make the call fail.
-	assert.deepEqual(await detectAndRectify(photo, found(3)), { found: 3, card: null });
-	assert.deepEqual(await detectAndRectify(photo, found(2)), { found: 2, card: null });
-	assert.deepEqual(await detectAndRectify(photo, found(0)), { found: 0, card: null });
+	// A card is cut out by rectify.ts, which needs the browser's images and canvases; Node has none, so a card
+	// cut out here would make the call fail.
+	assert.deepEqual(await cutOut(photo, found(3)), { found: 3, jpeg: null });
+	assert.deepEqual(await cutOut(photo, found(2)), { found: 2, jpeg: null });
+	assert.deepEqual(await cutOut(photo, found(0)), { found: 0, jpeg: null });
 });

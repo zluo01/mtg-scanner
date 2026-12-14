@@ -17,6 +17,7 @@
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import type { Page } from '@playwright/test';
 
 type WebVitals = typeof import('web-vitals');
@@ -210,6 +211,76 @@ export async function interaction(
 		},
 		{ ...before, below: BELOW_THRESHOLD },
 	);
+}
+
+/** A tap: the finger down for this long. */
+const TAP_MS = 60;
+/** One tap this long after the one before, whatever the page is doing. */
+const TAP_EVERY_MS = 700;
+
+/**
+ * Taps at `point`, `count` of them at a steady pace, each sent through the DevTools session without waiting
+ * for the page (Playwright's `tap` first checks the element in the page, which needs the page's thread, so
+ * a tap of its own is never sent while that thread is held), and the Event Timing duration of each, taken as
+ * `interaction` takes it: the longest entry of its interaction, or `BELOW_THRESHOLD` when it has none. A
+ * tap's events carry the time it was sent, so an entry belongs to the last tap sent before it, give or take
+ * half the pace (the browser rounds the times it reports). `meanwhile` runs before each tap. The entries are
+ * read once the page has handled every tap, as `interaction` reads them; every tap must have been counted as
+ * an interaction.
+ */
+export async function taps(
+	page: Page,
+	point: { x: number; y: number },
+	count: number,
+	meanwhile: () => Promise<unknown>,
+): Promise<number[]> {
+	const cdp = await page.context().newCDPSession(page);
+	const { origin, before } = await page.evaluate(() => {
+		const { events, expected } = (window as unknown as { __vitals: InPage }).__vitals;
+		events.length = 0;
+		expected.length = 0;
+		return { origin: performance.timeOrigin, before: performance.interactionCount };
+	});
+	const touch = (type: 'touchStart' | 'touchEnd', at: number) =>
+		cdp.send('Input.dispatchTouchEvent', {
+			type,
+			timestamp: at / 1000,
+			touchPoints: type === 'touchEnd' ? [] : [point],
+		});
+	const starts: number[] = [];
+	const sent: Promise<unknown>[] = [];
+	for (let n = 0; n < count; n++) {
+		await meanwhile();
+		const at = Date.now();
+		starts.push(at - origin);
+		sent.push(touch('touchStart', at));
+		await sleep(TAP_MS);
+		sent.push(touch('touchEnd', at + TAP_MS));
+		await sleep(TAP_EVERY_MS - TAP_MS);
+	}
+	await Promise.all(sent);
+	await cdp.detach();
+	const events = await page.evaluate(
+		async ({ before, count }) => {
+			const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+			const { events, expected } = (window as unknown as { __vitals: InPage }).__vitals;
+			const came = (x: { name: string; start: number }) =>
+				events.some((e) => e.name === x.name && e.start === x.start);
+			while (!expected.every(came)) await frame();
+			await frame();
+			await frame();
+			await new Promise((resolve) => requestIdleCallback(resolve));
+			const made = performance.interactionCount - before;
+			if (made !== count) throw new Error(`perf: ${count} taps made ${made} interactions`);
+			return events;
+		},
+		{ before, count },
+	);
+	const tapOf = (start: number) => starts.findLastIndex((s) => s <= start + TAP_EVERY_MS / 2);
+	return starts.map((_, n) => {
+		const mine = events.filter((e) => tapOf(e.start) === n);
+		return mine.length > 0 ? Math.max(...mine.map((e) => e.duration)) : BELOW_THRESHOLD;
+	});
 }
 
 /** Before a flow: the page's marks and measures cleared, so that the next two are the flow's. */
