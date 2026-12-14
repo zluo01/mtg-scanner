@@ -6,8 +6,19 @@
  */
 import type { Locator, Page } from '@playwright/test';
 import type { Confidence } from '../../shared/api.ts';
-import { addCard, importCards, indexOf, photo, printing, type Server } from '../harness/server.ts';
-import { expect, type OpenOptions, press, test, VIEWPORTS, type Viewport } from '../harness/web.ts';
+import { addCard, importCards, indexOf, printing, type Server } from '../harness/server.ts';
+import {
+	choosePhotos,
+	expect,
+	identifyRequests,
+	type OpenOptions,
+	press,
+	scansDone,
+	scanToReview,
+	test,
+	VIEWPORTS,
+	type Viewport,
+} from '../harness/web.ts';
 
 /** The phone, the tablet and 1080p (Phase 6, Configuration); 2K and 4K draw 1080p's layout. */
 const SIZES: Viewport[] = ['phone', 'tablet', '1080p'];
@@ -37,15 +48,44 @@ const sheet = (page: Page, name: string) => page.getByRole('dialog', { name });
 
 async function scanner(page: Page): Promise<Locator> {
 	await press(page.getByRole('button', { name: 'Scan a card' }));
-	await expect(sheet(page, 'Scan cards').getByRole('button', { name: 'Choose a photo' })).toBeVisible();
+	await expect(sheet(page, 'Scan cards').getByRole('button', { name: 'Choose photos' })).toBeVisible();
 	return sheet(page, 'Scan cards');
 }
 
-/** A photo chosen in the open scanner, as a person's picker gives it; resolves at the heading it leads to. */
+/** A photo, then its review from the list (`scanToReview`); resolves at the heading it leads to. */
 async function scan(page: Page, file: string, heading: string): Promise<Locator> {
-	const scanning = await scanner(page);
-	await scanning.locator('input[type=file]').setInputFiles(photo(file));
+	const scanning = await scanToReview(page, file);
 	await expect(scanning.getByRole('heading', { level: 2 })).toHaveText(heading);
+	return scanning;
+}
+
+/**
+ * Seven photos in one pick, one of each state a scan can be in: Inferno Titan, held, a match; Kor Outfitter
+ * a best guess; Azusa not recognised; no card; more than one card; Inferno Titan again, its identify refused
+ * by the network; Kor Outfitter again, its identify never answered. Resolves once only that one is left.
+ */
+async function everyState(page: Page): Promise<Locator> {
+	const scanning = await scanner(page);
+	await identifyRequests(page, {
+		fail: [4],
+		hold: [5],
+		change: (answer, n) =>
+			n === 2 || n === 3
+				? { ...answer, confidence: n === 2 ? 'AMBIGUOUS' : 'NO_MATCH', similarity: n === 2 ? 0.55 : 0.3 }
+				: answer,
+	});
+	await choosePhotos(
+		scanning,
+		'single-m11-146.jpg',
+		'single-zen-21.jpg',
+		'single-neo-172.jpg',
+		'empty.jpg',
+		'binder.jpg',
+		'single-m11-146.jpg',
+		'single-zen-21.jpg',
+	);
+	await scansDone(scanning, 6);
+	await expect(scanning.getByText('7 photos, 1 being identified', { exact: true })).toBeVisible();
 	return scanning;
 }
 
@@ -142,18 +182,27 @@ const SCREENS: Record<string, Screen> = {
 	scanner: { reach: scanner },
 	'scanner-working': {
 		reach: async (page) => {
-			// The identify is never answered: the photo stays under the spinner.
+			// The identify is never answered: the scan stays under its spinner in the strip.
 			await page.route('**/api/identify', () => {});
 			const scanning = await scanner(page);
-			await scanning.locator('input[type=file]').setInputFiles(photo('single-m11-146.jpg'));
-			await expect(scanning.getByText('Identifying', { exact: true })).toBeVisible();
+			await choosePhotos(scanning, 'single-m11-146.jpg');
+			await expect(scanning.getByRole('listitem').locator('img')).toBeVisible();
+			await expect(scanning.getByText('1 photo, 1 being identified', { exact: true })).toBeVisible();
 		},
 	},
-	'scanner-no-card': {
+	'scanner-scans': {
 		reach: async (page) => {
-			const scanning = await scanner(page);
-			await scanning.locator('input[type=file]').setInputFiles(photo('empty.jpg'));
-			await expect(scanning.getByText('No card found. Fill the frame and keep the card flat.')).toBeVisible();
+			const scanning = await everyState(page);
+			// The strip shows the last five.
+			await expect(scanning.getByRole('listitem')).toHaveCount(5);
+		},
+	},
+	'scans-list': {
+		reach: async (page) => {
+			const scanning = await everyState(page);
+			await press(scanning.getByRole('button', { name: 'Review 7' }));
+			await expect(scanning.getByRole('listitem')).toHaveCount(7);
+			await expect(scanning.getByRole('button', { name: 'Add 1' })).toBeVisible();
 		},
 	},
 	'review-match': { reach: (page) => scan(page, 'single-m11-146.jpg', 'Match found') },

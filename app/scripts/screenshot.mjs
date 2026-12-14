@@ -9,10 +9,10 @@
 // browser profile is used every run so the service worker never serves a
 // previous build. Console errors and uncaught exceptions are printed.
 //
-// Example: open the scanner, upload a photo, capture the review screen.
-//   pnpm screenshot http://127.0.0.1:3000/ review.png --dark \
+// Example: open the scanner, choose a photo, capture the scanner with it in the strip.
+//   pnpm screenshot http://127.0.0.1:3000/ scanner.png --dark \
 //     --click 'button[aria-label="Scan a card"]' --sleep 3000 \
-//     --file 'input[type=file]' /path/to/photo.jpg --sleep 12000
+//     --file 'input[type=file][multiple]' /path/to/photo.jpg --sleep 12000
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

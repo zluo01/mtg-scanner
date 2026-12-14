@@ -149,6 +149,11 @@
 		"branches": 1,
 		"functions": 1
 	},
+	"web/src/lib/scan-queue.ts": {
+		"lines": 4,
+		"branches": 3,
+		"functions": 2
+	},
 	"web/src/lib/sheet-fit.ts": {
 		"lines": 0,
 		"branches": 0,

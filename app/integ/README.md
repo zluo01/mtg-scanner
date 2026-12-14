@@ -316,7 +316,12 @@ A file of `web/`, `*.spec.ts`, run by Playwright. Import `test`, `expect` and th
   `{ dy: 300, moves: 10, everyMs: 16 }`: 1.9 px/ms, so it is also a flick (over 0.6 px/ms). A test of
   the 96 px rule alone moves slower than 0.6 px/ms.
 - `ready(page)` after a reload; `assertGridMatchesLibrary(page, server)` mid-route.
-- A photo is chosen as a person's picker would: `dialog.locator('input[type=file]').setInputFiles(photo('single-m11-146.jpg'))`.
+- Photos are chosen as a person's picker gives them: `choosePhotos(scanner, 'single-m11-146.jpg', ...)` sets
+  them on the scanner's "Choose photos" input (`openScanner(page)` opens the scanner first). "A photo, then
+  its review" is one helper, `scanToReview(page, file, { foil })`: the scanner opened, the photo chosen,
+  "Review N", and the row opened once identified. `identifyRequests(page, { hold, fail, change })` holds,
+  fails or relabels the identify answers by their number. `scansDone(scanner, n)` waits for `n` photos to
+  be worked on one at a time, so that a wait for several scans is several waits, each within the bound.
 - A file the app downloads is taken through Playwright's download event: start
   `const saved = page.waitForEvent('download')` before the action (it is bounded, like every action),
   then read the file through `await bounded('the download', (await saved).path())`, `bounded` from
@@ -496,7 +501,7 @@ Generated at the start of every run by `training/scripts/tools/make_test_scenes.
 `scenes.json` (seeded; the same bytes every run, and the same as the mapping and verify stages used):
 `single-m11-146.jpg` (Inferno Titan, tilted 8 degrees), `single-zen-21.jpg` (Kor Outfitter, -12),
 `single-neo-172.jpg` (Azusa's Many Journeys, upright), `binder.jpg` (a 2x2 page: blb 280, zen 21, tsp
-157, 10e 100; the detector finds three, so the scanner does not take it: one photo is one card, Phase 6,
+157, 10e 100; the detector finds three, so the scan says "More than one card found": one photo is one card, Phase 6,
 open decision 30), `empty.jpg` (no card; also served as all card art).
 
 ## No limit typed in
@@ -529,8 +534,9 @@ which the scanner no longer takes. And after its server's stop it ran the proces
 (`server/process-load-*.test.ts`, bursts of identifies at once), whose longest single wait was its
 last event: run alone on 2026-12-01, the five files of that time (bursts of up to forty photos, and
 sixteen photos of 7 MB) took 51 s in all and their longest wait was 19.2 s, the last answer of the
-forty. Since one photo is one card and a photo dropped while another is worked on is ignored, a
-device has one identify in flight at a time; no load test is left, and that event went too.
+forty. Since one photo is one card and the scanner sends one identify at a time (its queue, Phase 5,
+Components 1), a device has one identify in flight at a time; no load test is left, and that event
+went too.
 
 - `testBytes`: one job alone, taken once: the peak memory of its server and of its own process (which
   reads the index for the end-of-route check) plus its browser's. It gives `machine.jobsAtOnce`; the

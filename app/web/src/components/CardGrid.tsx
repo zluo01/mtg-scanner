@@ -13,6 +13,8 @@ export interface CardGridProps {
 	query: string;
 	/** Whether any filter is active (for the empty-result message). */
 	filtered: boolean;
+	/** Scans waiting in the scanner: the empty library's scan button shows how many. */
+	waiting: number;
 	onSelect: (card: CardEntry) => void;
 	onScan: () => void;
 	onImport: () => void;
@@ -22,7 +24,10 @@ export interface CardGridProps {
 
 export function CardGrid(props: CardGridProps) {
 	return (
-		<Show when={props.total > 0} fallback={<EmptyLibrary onScan={props.onScan} onImport={props.onImport} />}>
+		<Show
+			when={props.total > 0}
+			fallback={<EmptyLibrary waiting={props.waiting} onScan={props.onScan} onImport={props.onImport} />}
+		>
 			<Show
 				when={props.cards.length > 0}
 				fallback={
@@ -87,7 +92,7 @@ function CardTile(props: { card: CardEntry; onClick: () => void }) {
 	);
 }
 
-function EmptyLibrary(props: { onScan: () => void; onImport: () => void }) {
+function EmptyLibrary(props: { waiting: number; onScan: () => void; onImport: () => void }) {
 	return (
 		<div class="mx-auto flex max-w-xs flex-col items-center pt-16 text-center">
 			<div class="card-slot flex w-40 items-center justify-center text-muted">
@@ -98,9 +103,18 @@ function EmptyLibrary(props: { onScan: () => void; onImport: () => void }) {
 				Point the camera at a card and it's identified and saved. Already keep a collection on Moxfield? Bring
 				it over.
 			</p>
-			<Button variant="primary" size="lg" class="mt-7" onClick={props.onScan}>
+			<Button
+				variant="primary"
+				size="lg"
+				class="mt-7"
+				onClick={props.onScan}
+				aria-label={props.waiting > 0 ? `Scan a card, ${props.waiting} to review` : undefined}
+			>
 				<Camera class="h-5 w-5" />
 				Scan a card
+				<Show when={props.waiting > 0}>
+					<Badge variant="count">{props.waiting}</Badge>
+				</Show>
 			</Button>
 			<Button variant="ghost" class="mt-2" onClick={props.onImport}>
 				Import from Moxfield

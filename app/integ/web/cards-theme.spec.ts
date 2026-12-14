@@ -1,5 +1,5 @@
-import { importCards, photo, printing } from '../harness/server.ts';
-import { ALL_VIEWPORTS, expect, press, test } from '../harness/web.ts';
+import { importCards, printing } from '../harness/server.ts';
+import { ALL_VIEWPORTS, expect, press, scanToReview, test } from '../harness/web.ts';
 
 /** The light palette's sheet surface (styles.css, `--surface` of the base set). */
 const LIGHT_SURFACE = 'rgb(255, 255, 255)';
@@ -21,9 +21,7 @@ for (const vp of ALL_VIEWPORTS) {
 		await press(detail.getByRole('button', { name: 'Close' }));
 		await expect(detail).toBeHidden();
 
-		await press(page.getByRole('button', { name: 'Scan a card' }));
-		const scanner = page.getByRole('dialog', { name: 'Scan cards' });
-		await scanner.locator('input[type=file]').setInputFiles(photo('single-zen-21.jpg'));
+		const scanner = await scanToReview(page, 'single-zen-21.jpg');
 		await expect(scanner.getByRole('heading', { level: 2, name: 'Match found' })).toBeVisible();
 		await expect(scanner, "the review's surface").toHaveCSS('background-color', LIGHT_SURFACE);
 	});

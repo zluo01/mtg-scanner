@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
-import { importCards, photo, printing } from '../harness/server.ts';
-import { ALL_VIEWPORTS, expect, press, test, type Viewport } from '../harness/web.ts';
+import { importCards, printing } from '../harness/server.ts';
+import { ALL_VIEWPORTS, expect, scanToReview, test, type Viewport } from '../harness/web.ts';
 
 /**
  * Coming back to the app's tab (Phase 6, decision 24). `back()` is a real return: the window's focus
@@ -79,9 +79,7 @@ for (const vp of ALL_VIEWPORTS) {
 		);
 		const page = await open(server, vp, { colorScheme: scheme(vp) });
 		const back = await returnable(page);
-		await press(page.getByRole('button', { name: 'Scan a card' }));
-		const scanner = page.getByRole('dialog', { name: 'Scan cards' });
-		await scanner.locator('input[type=file]').setInputFiles(photo('single-neo-172.jpg'));
+		const scanner = await scanToReview(page, 'single-neo-172.jpg');
 		const title = scanner.getByRole('heading', { level: 2 });
 		await expect(title).toHaveText('Match found');
 		await expect(scanner.getByRole('heading', { level: 3 })).toHaveText(azusa.name);

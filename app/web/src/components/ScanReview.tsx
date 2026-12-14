@@ -1,76 +1,60 @@
 /**
- * Review one scan before it goes into the library. Nothing has been stored
- * yet: the server only identified the photo. The user confirms the
- * printing, corrects it (candidates or search), sets foil, and Add writes
- * the card with its photo in one call; Discard or closing the sheet leaves
- * nothing behind. A card already owned in that printing + foil simply gains
- * a copy (the server folds it), and the review says so beforehand.
+ * Review one scan of the list before it goes into the library. Nothing has
+ * been stored yet: the server only identified the photo. The user confirms
+ * the printing, corrects it (candidates or search), sets foil, and Add
+ * writes the card with its photo in one call; Discard leaves nothing behind.
+ * What the user picks (the printing, foil) is kept with the scan, so the
+ * list shows it and Back to the list keeps it, and so is an Add on its way:
+ * while it is, the review's controls are held ("Adding"), however often the
+ * review is left and opened again. A card already owned in that printing +
+ * foil simply gains a copy (the server folds it), and the review says so
+ * beforehand.
  */
-import type {
-	AddCardResponse,
-	CardEntry,
-	Confidence,
-	IdentifyResponse,
-	ScanCandidate,
-	ScryfallCard,
-} from '@shared/api';
-import {
-	action,
-	createMemo,
-	createOptimistic,
-	createSignal,
-	For,
-	Match,
-	Show,
-	Switch,
-	useContext,
-} from 'solid-js';
+import type { Confidence, ScanCandidate, ScryfallCard } from '@shared/api';
+import { createMemo, createSignal, For, Match, Show, Switch, useContext } from 'solid-js';
 import { CardSearch } from '~/components/CardSearch';
 import { Badge } from '~/components/ui/Badge';
 import { Button } from '~/components/ui/Button';
 import { CardImage } from '~/components/ui/CardImage';
 import { SheetFooter, SheetHeader } from '~/components/ui/Dialog';
 import { FoilToggle } from '~/components/ui/FoilToggle';
-import { api, errorMessage } from '~/lib/api';
 import { findOwned } from '~/lib/duplicates';
 import { scryfallImageUrl } from '~/lib/images';
 import { LibraryContext } from '~/lib/library';
-import { notify } from '~/lib/toast';
+import { printingOf, type Scan } from '~/lib/scan-queue';
 
 export interface ScanReviewProps {
-	result: IdentifyResponse;
-	/** Client-generated id the card will get. */
-	cardId: string;
-	/** The rectified card photo to store, and its object URL for display. */
-	image: Blob;
-	previewUrl: string;
-	/** Foil as set in the scanner; editable here. */
-	foil: boolean;
-	/** The card was added (or folded into) `card`. */
-	onAdded: (card: CardEntry) => void;
+	/** An identified scan: its result, its cut-out, and what the user picked for it. */
+	scan: Scan;
+	/** A printing picked; kept with the scan. */
+	onChoose: (printing: ScryfallCard) => void;
+	onFoil: (foil: boolean) => void;
+	/** Add pressed: the scanner sends it, and marks the scan as being added until the answer comes. */
+	onAdd: () => void;
 	/** The scan was dropped; nothing was stored. */
 	onDiscarded: () => void;
-	onClose: () => void;
+	/** Back to the list, the scan kept as it is. */
+	onBack: () => void;
 }
 
 type View = 'main' | 'candidates' | 'search';
+const BACK = 'Back to the list';
 
 export function ScanReview(props: ScanReviewProps) {
 	const library = useContext(LibraryContext);
+	const result = () => props.scan.result!;
 	/** The printing the user has settled on; `null` until one is chosen for a scan that matched nothing. */
-	const [draft, setDraft] = createSignal<ScryfallCard | null>(() => {
-		const top = props.result.candidates[0];
-		return props.result.confidence === 'NO_MATCH' || !top ? null : top;
-	});
-	const [foil, setFoil] = createSignal(() => props.foil);
+	const draft = () => printingOf(props.scan);
+	const foil = () => props.scan.foil;
+	const corrected = () => props.scan.chosen !== null;
 	const [view, setView] = createSignal<View>('main');
-	const [busy, setBusy] = createOptimistic(false);
-	const [corrected, setCorrected] = createSignal(false);
+	/** The scan's Add is on its way. */
+	const busy = () => props.scan.adding;
 	/** CONFIDENT once the user has picked the printing themselves. */
-	const confidence = (): Confidence => (corrected() ? 'CONFIDENT' : props.result.confidence);
+	const confidence = (): Confidence => (corrected() ? 'CONFIDENT' : result().confidence);
 
-	const pct = () => Math.round(props.result.similarity * 100);
-	const alternatives = () => props.result.candidates.filter((c) => c.scryfall_id !== draft()?.scryfall_id);
+	const pct = () => Math.round(result().similarity * 100);
+	const alternatives = () => result().candidates.filter((c) => c.scryfall_id !== draft()?.scryfall_id);
 	/** The card this scan will join, if the printing + foil is already owned. */
 	const owned = createMemo(() => {
 		const d = draft();
@@ -79,28 +63,9 @@ export function ScanReview(props: ScanReviewProps) {
 
 	/** Pick a different printing; back to the main view so foil can still be set. */
 	const correct = (pick: ScryfallCard) => {
-		setDraft(pick);
-		setCorrected(true);
+		props.onChoose(pick);
 		setView('main');
 	};
-
-	/** Add is an action: the controls are held ("Adding") until it settles. */
-	const add = action(function* () {
-		const printing = draft();
-		if (!printing) return;
-		performance.mark('scan-add:pressed');
-		setBusy(true);
-		try {
-			const { card }: AddCardResponse = yield api.addScan(props.cardId, props.image, {
-				scryfall_id: printing.scryfall_id,
-				foil: foil(),
-			});
-			library.upsert(card);
-			props.onAdded(card);
-		} catch (err) {
-			notify(errorMessage(err), 'error');
-		}
-	});
 
 	const CandidateTile = (p: { candidate: ScanCandidate }) => (
 		<button
@@ -129,7 +94,7 @@ export function ScanReview(props: ScanReviewProps) {
 	return (
 		<Switch>
 			<Match when={view() === 'search'}>
-				<SheetHeader title="Find the card" onClose={props.onClose} />
+				<SheetHeader title="Find the card" onClose={props.onBack} back={BACK} disabled={busy()} />
 				<CardSearch initialQuery={draft()?.name ?? ''} onSelect={correct} />
 				<SheetFooter>
 					<Button onClick={() => setView('main')} disabled={busy()}>
@@ -139,7 +104,7 @@ export function ScanReview(props: ScanReviewProps) {
 			</Match>
 
 			<Match when={view() === 'candidates'}>
-				<SheetHeader title="Pick the printing" onClose={props.onClose} />
+				<SheetHeader title="Pick the printing" onClose={props.onBack} back={BACK} disabled={busy()} />
 				<div class="min-h-0 flex-1 overflow-y-auto px-5 py-4">
 					<p class="mb-4 text-[14px] text-muted">The closest printings in the index. Tap the right one.</p>
 					<div class="grid grid-cols-3 gap-3">
@@ -158,9 +123,9 @@ export function ScanReview(props: ScanReviewProps) {
 			</Match>
 
 			<Match when={confidence() === 'NO_MATCH'}>
-				<SheetHeader title="Not recognised" onClose={props.onClose} />
+				<SheetHeader title="Not recognised" onClose={props.onBack} back={BACK} disabled={busy()} />
 				<div class="flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-5 py-4 text-center">
-					<CardImage src={props.previewUrl} class="w-36" />
+					<CardImage src={props.scan.card!.previewUrl} class="w-36" />
 					<p class="mt-5 max-w-xs text-[15px] text-muted">
 						No printing in the index looks like this photo. Search for the card to add it, or discard the
 						photo.
@@ -189,11 +154,11 @@ export function ScanReview(props: ScanReviewProps) {
 			</Match>
 
 			<Match when={true}>
-				<SheetHeader title={mainTitle()} onClose={props.onClose} />
+				<SheetHeader title={mainTitle()} onClose={props.onBack} back={BACK} disabled={busy()} />
 				<div class="min-h-0 flex-1 overflow-y-auto px-5 py-4">
 					<div class="grid grid-cols-2 gap-4">
 						<figure>
-							<CardImage src={props.previewUrl} />
+							<CardImage src={props.scan.card!.previewUrl} />
 							<figcaption class="mt-1.5 text-center text-[12px] text-muted">Your photo</figcaption>
 						</figure>
 						<Show when={draft()}>
@@ -228,7 +193,7 @@ export function ScanReview(props: ScanReviewProps) {
 
 					<div class="mt-4 flex items-center justify-between rounded-control bg-raised py-1.5 pr-1.5 pl-3">
 						<span class="text-[14px]">Foil printing</span>
-						<FoilToggle on={foil()} onToggle={() => setFoil((f) => !f)} disabled={busy()} />
+						<FoilToggle on={foil()} onToggle={() => props.onFoil(!foil())} disabled={busy()} />
 					</div>
 
 					<Show when={confidence() === 'AMBIGUOUS'}>
@@ -248,7 +213,7 @@ export function ScanReview(props: ScanReviewProps) {
 					>
 						Wrong card
 					</Button>
-					<Button variant="primary" onClick={add} disabled={busy()}>
+					<Button variant="primary" onClick={() => props.onAdd()} disabled={busy()}>
 						{busy() ? 'Adding' : 'Add'}
 					</Button>
 				</SheetFooter>

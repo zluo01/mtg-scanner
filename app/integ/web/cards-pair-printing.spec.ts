@@ -1,15 +1,13 @@
 import type { Locator, Page, Response } from '@playwright/test';
-import { addCard, type Printing, photo, printing, rows } from '../harness/server.ts';
-import { ALL_VIEWPORTS, expect, press, test } from '../harness/web.ts';
+import { addCard, type Printing, printing, rows } from '../harness/server.ts';
+import { ALL_VIEWPORTS, expect, press, scanToReview, test } from '../harness/web.ts';
 
 /** Kor Outfitter's two printings: Zendikar 21, and Game Night: Free-for-All 14 (a set name with a colon). */
 const korPrintings = () => Promise.all([printing('zen', '21'), printing('gn3', '14')]);
 
 /** The scanner opened, single-zen-21.jpg chosen, Add pressed and the scanner closed: the POST's answer. */
 async function scanKorAndAdd(page: Page) {
-	await press(page.getByRole('button', { name: 'Scan a card' }));
-	const scanner = page.getByRole('dialog', { name: 'Scan cards' });
-	await scanner.locator('input[type=file]').setInputFiles(photo('single-zen-21.jpg'));
+	const scanner = await scanToReview(page, 'single-zen-21.jpg');
 	await expect(scanner.getByRole('button', { name: 'Add', exact: true })).toBeVisible();
 	await expect(scanner.getByText(/already have/), 'that printing not held').toHaveCount(0);
 	const sent = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/cards');

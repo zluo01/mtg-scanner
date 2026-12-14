@@ -1,19 +1,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { photo, photos, printing, rows } from '../harness/server.ts';
-import { ALL_VIEWPORTS, expect, press, test } from '../harness/web.ts';
+import { photos, printing, rows } from '../harness/server.ts';
+import { ALL_VIEWPORTS, expect, press, scanToReview, test } from '../harness/web.ts';
 
 // Choosing a photo and adding the card exist at every viewport.
 for (const vp of ALL_VIEWPORTS) {
-	test(`2b.cards.review.confident.add at ${vp}: Add stores the scan as a new card with its photo, and the scanner returns to the pick step with a confirmation`, async ({
+	test(`2b.cards.review.confident.add at ${vp}: Add stores the scan as a new card with its photo, and the scanner, its list now empty, returns to its first view with a confirmation`, async ({
 		server,
 		open,
 	}) => {
 		const titan = await printing('m11', '146');
 		const page = await open(server, vp);
-		await press(page.getByRole('button', { name: 'Scan a card' }));
-		const scanner = page.getByRole('dialog', { name: 'Scan cards' });
-		await scanner.locator('input[type=file]').setInputFiles(photo('single-m11-146.jpg'));
+		const scanner = await scanToReview(page, 'single-m11-146.jpg');
 		await expect(scanner.getByRole('heading', { name: 'Match found' })).toBeVisible();
 		await expect(scanner.getByRole('heading', { name: titan.name })).toBeVisible();
 
@@ -42,9 +40,10 @@ for (const vp of ALL_VIEWPORTS) {
 			'the photo, as sent',
 		).toBe(true);
 		await expect(
-			scanner.getByRole('button', { name: 'Choose a photo' }),
-			'back at the pick step',
+			scanner.getByRole('button', { name: 'Choose photos' }),
+			'back at the first view',
 		).toBeVisible();
+		await expect(scanner.getByRole('button', { name: /^Review/ }), 'no scan left').toHaveCount(0);
 		// The scanner sheet draws the notices shown while it is open (Phase 6, open decision 17); a notice
 		// is a button bearing its message. The route gives no wording, so only the card's name is looked for.
 		await expect(

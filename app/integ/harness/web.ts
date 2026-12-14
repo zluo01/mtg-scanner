@@ -13,7 +13,7 @@ import {
 	type Locator,
 	type Page,
 } from '@playwright/test';
-import type { CardEntry } from '../../shared/api.ts';
+import type { CardEntry, IdentifyResponse } from '../../shared/api.ts';
 import { LAUNCH, titleViewport, VIEWPORT_NAMES, type Viewport, WAIT_MS } from './config.ts';
 import {
 	type Launch,
@@ -173,6 +173,92 @@ export async function runClockOut(page: Page): Promise<void> {
  */
 export function canBeSeen(target: Locator): Promise<boolean> {
 	return target.evaluate((el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
+}
+
+/** The scanner, opened by its button, at its first view (taking photos). */
+export async function openScanner(page: Page): Promise<Locator> {
+	await press(page.getByRole('button', { name: 'Scan a card' }));
+	const scanner = page.getByRole('dialog', { name: 'Scan cards' });
+	await expect(scanner.getByRole('heading', { level: 2, name: 'Scan', exact: true })).toBeVisible();
+	return scanner;
+}
+
+/** Photos chosen in the open scanner with "Choose photos", in one pick, as a person's picker gives them. */
+export function choosePhotos(scanner: Locator, ...files: string[]): Promise<void> {
+	return scanner.locator('input[type=file][multiple]').setInputFiles(files.map((file) => photo(file)));
+}
+
+/**
+ * At the scanner's first view: waits until `count` of its photos have been worked on, as its count line
+ * says ("5 photos, 2 being identified"), one photo at a time. The scans are worked on one after another, so
+ * each step is one photo's work, a wait of its own within the bound (README.md, "No limit typed in").
+ */
+export async function scansDone(scanner: Locator, count: number): Promise<void> {
+	const line = scanner.getByText(/^\d+ photos?(, \d+ being identified)?$/);
+	const done = async () => {
+		const said = /^(\d+) photos?(?:, (\d+) being identified)?$/.exec((await line.allTextContents())[0] ?? '');
+		return said ? Number(said[1]) - Number(said[2] ?? 0) : 0;
+	};
+	for (let n = 1; n <= count; n++)
+		await expect.poll(done, `${n} of ${count} worked on`).toBeGreaterThanOrEqual(n);
+}
+
+/** From the scanner's first view: "Review N", then the last scan's row opened once its result is in. */
+export async function reviewLast(scanner: Locator): Promise<Locator> {
+	await press(scanner.getByRole('button', { name: /^Review \d+$/ }));
+	const row = scanner.getByRole('listitem').last();
+	await expect(row.getByRole('status'), 'its result in').toHaveCount(0);
+	await press(row.getByRole('button'));
+	return scanner;
+}
+
+/**
+ * A photo, then its review: the scanner opened by its button, its Foil switch pressed first when asked,
+ * the photo chosen, "Review N", and its row opened once it is identified. Resolves with the scanner.
+ */
+export async function scanToReview(
+	page: Page,
+	file: string,
+	options: { foil?: boolean } = {},
+): Promise<Locator> {
+	const scanner = await openScanner(page);
+	if (options.foil) {
+		// At the first view the scanner's own Foil switch is the one control that is pressed or not.
+		const foil = scanner.locator('button[aria-pressed]');
+		await press(foil);
+		await expect(foil).toHaveAttribute('aria-pressed', 'true');
+	}
+	await choosePhotos(scanner, file);
+	return reviewLast(scanner);
+}
+
+/**
+ * The identify requests of a page, as they come, numbered from 1: each sent on to the server once let go
+ * (those in `hold` wait for `release(n)`), its real answer passed through `change` on the way back (a
+ * confidence set, as the server would give it for another photo), or refused as a network failure when
+ * in `fail`. `sent` holds each request's photo, in order.
+ */
+export async function identifyRequests(
+	page: Page,
+	options: {
+		hold?: number[];
+		fail?: number[];
+		change?: (answer: IdentifyResponse, n: number) => IdentifyResponse;
+	} = {},
+) {
+	const sent: Buffer[] = [];
+	const gates = new Map<number, () => void>();
+	const held = new Map<number, Promise<void>>();
+	for (const n of options.hold ?? []) held.set(n, new Promise((go) => gates.set(n, go)));
+	await page.route('**/api/identify', async (route) => {
+		const n = sent.push(route.request().postDataBuffer()!);
+		await held.get(n);
+		if (options.fail?.includes(n)) return route.abort('connectionrefused');
+		const response = await route.fetch();
+		const answer = (await response.json()) as IdentifyResponse;
+		await route.fulfill({ response, json: options.change ? options.change(answer, n) : answer });
+	});
+	return { sent, release: (n: number) => gates.get(n)!() };
 }
 
 /** What the library screen has finished loading: no spinner in the main area. */

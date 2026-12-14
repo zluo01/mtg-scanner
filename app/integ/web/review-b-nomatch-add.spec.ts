@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Locator, Page } from '@playwright/test';
-import { type Printing, photo, printing, rows, snapshot } from '../harness/server.ts';
-import { ALL_VIEWPORTS, expect, press, runClockOut, test } from '../harness/web.ts';
+import { type Printing, printing, rows, snapshot } from '../harness/server.ts';
+import { ALL_VIEWPORTS, expect, press, runClockOut, scanToReview, test } from '../harness/web.ts';
 
 // `nomatch.search.pick` looks for something that must not happen (something stored or sent to be stored).
 // It takes the page's clock before its action, once the search has answered (the search's typing waits on
@@ -28,9 +28,7 @@ async function searched(page: Page, azusa: Printing): Promise<{ scanner: Locator
 			json: { ...(await real.json()), confidence: 'NO_MATCH', similarity: 0.3 },
 		});
 	});
-	await press(page.getByRole('button', { name: 'Scan a card' }));
-	const scanner = page.getByRole('dialog', { name: 'Scan cards' });
-	await scanner.locator('input[type=file]').setInputFiles(photo('single-m11-146.jpg'));
+	const scanner = await scanToReview(page, 'single-m11-146.jpg');
 	await expect(scanner.getByRole('heading', { level: 2 })).toHaveText('Not recognised');
 	await press(scanner.getByRole('button', { name: 'Search', exact: true }));
 	await scanner.getByRole('searchbox').fill(azusa.name);

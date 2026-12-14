@@ -98,12 +98,17 @@ async function job(alone: boolean): Promise<{ bytes: number; times: Times }> {
 	const dialog = page.locator('dialog[open]');
 	await page.getByRole('button', { name: 'Scan a card' }).first().tap({ timeout: 0 });
 	await time('scan, single card, detector cold', async () => {
-		await dialog.locator('input[type=file]').setInputFiles(photo('single-m11-146.jpg'), { timeout: 0 });
-		await dialog.getByRole('button', { name: 'Add', exact: true }).waitFor({ timeout: 0 });
+		await dialog
+			.locator('input[type=file][multiple]')
+			.setInputFiles(photo('single-m11-146.jpg'), { timeout: 0 });
+		await dialog.getByText('1 photo', { exact: true }).waitFor({ timeout: 0 });
 	});
+	// Its review, opened from the list.
+	await dialog.getByRole('button', { name: 'Review 1' }).tap({ timeout: 0 });
+	await dialog.getByRole('listitem').getByRole('button').tap({ timeout: 0 });
 	await time('add', async () => {
 		await dialog.getByRole('button', { name: 'Add', exact: true }).tap({ timeout: 0 });
-		await dialog.getByRole('button', { name: 'Choose a photo' }).waitFor({ timeout: 0 });
+		await dialog.getByRole('button', { name: 'Choose photos' }).waitFor({ timeout: 0 });
 	});
 	// What every route ends with; it also reads the index into this process, as a test's does.
 	await storeProblems(server);

@@ -9,7 +9,7 @@
  * a sheet is open (wheel and keys); the touch handler here lets a move
  * through only when a scrollable region inside the sheet can take it.
  */
-import { X } from '@lucide/solid';
+import { ChevronLeft, X } from '@lucide/solid';
 import type { JSX } from '@solidjs/web';
 import { createEffect, onCleanup, onSettled, Show } from 'solid-js';
 import { Toasts } from '~/components/Toasts';
@@ -228,17 +228,29 @@ export function Dialog(props: DialogProps) {
 	);
 }
 
-/** Standard sheet header: title, optional trailing control, close. */
-export function SheetHeader(props: { title: string; onClose: () => void; trailing?: JSX.Element }) {
+/**
+ * Standard sheet header: title, optional trailing control, close. With `back`, the button goes back
+ * instead, and `back` is its name; `disabled` holds it.
+ */
+export function SheetHeader(props: {
+	title: string;
+	onClose: () => void;
+	back?: string;
+	disabled?: boolean;
+	trailing?: JSX.Element;
+}) {
 	return (
 		<div class="flex h-14 shrink-0 items-center gap-2 border-b border-line px-2">
 			<button
 				type="button"
 				onClick={props.onClose}
-				aria-label="Close"
-				class="flex h-11 w-11 items-center justify-center rounded-control text-ink hover:bg-raised"
+				aria-label={props.back ?? 'Close'}
+				disabled={props.disabled}
+				class="flex h-11 w-11 items-center justify-center rounded-control text-ink hover:bg-raised disabled:opacity-45"
 			>
-				<X class="h-5 w-5" />
+				<Show when={props.back} fallback={<X class="h-5 w-5" />}>
+					<ChevronLeft class="h-5 w-5" />
+				</Show>
 			</button>
 			<h2 class="flex-1 truncate text-[17px] font-semibold">{props.title}</h2>
 			{props.trailing}

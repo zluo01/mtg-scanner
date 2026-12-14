@@ -1,21 +1,19 @@
 import type { Page } from '@playwright/test';
 import type { IdentifyResponse } from '../../shared/api.ts';
-import { addCard, importCards, photo, printing, snapshot } from '../harness/server.ts';
-import { ALL_VIEWPORTS, expect, press, runClockOut, test } from '../harness/web.ts';
+import { addCard, importCards, printing, snapshot } from '../harness/server.ts';
+import { ALL_VIEWPORTS, expect, press, runClockOut, scanToReview, test } from '../harness/web.ts';
 
 // Every test here looks for something that must not happen (something sent or stored). The page's clock is
-// taken after the scanner opens and before the photo is chosen, and run out (runClockOut, README.md,
-// "Where the expectation is that something does not happen") after the route's action, before the look.
-// What the photo and the foil switch set going: the photo is worked on in the page and the review shown
-// (Scanner.process, ScanReview.tsx); the switch changes the draft, and with it the owned line, at once; no
+// taken once the review is shown, and run out (runClockOut, README.md, "Where the expectation is that
+// something does not happen") after the route's action, before the look. What the foil switch sets going
+// (ScanReview.tsx): it changes the scan's foil, and with it the owned line, at once; no
 // timer of the app's own, no animation but the spinner, which only turns (its end is Infinity); no shadow
 // root or frame; the app stores only through Add's request. None of it is on the README's list of what a
 // turn does not wait for.
 
 /**
- * The scanner opened by "Scan a card" and a photo chosen, with the page's clock taken in between; the review
- * once shown. From then on every request the page sends to /api/ is noted: the review works on a draft, so
- * the switch sends nothing.
+ * A photo, then its review (`scanToReview`), and the page's clock taken. From then on every request the
+ * page sends to /api/ is noted: the review works on the scan, not a stored card, so the switch sends nothing.
  */
 async function scan(page: Page, file: string) {
 	// Every card the page sends to be added, from before the photo.
@@ -23,11 +21,9 @@ async function scan(page: Page, file: string) {
 	page.on('request', (r) => {
 		if (new URL(r.url()).pathname === '/api/cards') adds.push(r.url());
 	});
-	await press(page.getByRole('button', { name: 'Scan a card' }));
-	const scanner = page.getByRole('dialog', { name: 'Scan cards' });
-	await page.clock.install();
-	await scanner.locator('input[type=file]').setInputFiles(photo(file));
+	const scanner = await scanToReview(page, file);
 	await expect(scanner.getByRole('button', { name: 'Add', exact: true })).toBeVisible();
+	await page.clock.install();
 	const sent: string[] = [];
 	page.on('request', (r) => {
 		if (new URL(r.url()).pathname.startsWith('/api/')) sent.push(`${r.method()} ${r.url()}`);

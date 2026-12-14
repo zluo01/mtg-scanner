@@ -5,7 +5,7 @@ import { CardDetail } from '~/components/CardDetail';
 import { CardGrid } from '~/components/CardGrid';
 import { FilterSheet } from '~/components/FilterSheet';
 import { Header } from '~/components/Header';
-import { Scanner } from '~/components/Scanner';
+import { createScans, Scanner } from '~/components/Scanner';
 import { SettingsSheet } from '~/components/SettingsSheet';
 import { SortSheet } from '~/components/SortSheet';
 import { Toasts } from '~/components/Toasts';
@@ -19,6 +19,9 @@ import { createUrlState } from '~/lib/url-state';
 export function App() {
 	const library = createLibrary();
 	const url = createUrlState();
+	/** The scanner's scans: they outlive the sheet until the page is reloaded. */
+	const scans = createScans();
+	const waiting = () => scans.list().length;
 	const [selectedId, setSelectedId] = createSignal<string | null>(null);
 	const [scannerOpen, setScannerOpen] = createSignal(false);
 	const [sortOpen, setSortOpen] = createSignal(false);
@@ -77,6 +80,7 @@ export function App() {
 								total={library.cards().length}
 								query={url.query()}
 								filtered={activeFilterCount(url.filters()) > 0}
+								waiting={waiting()}
 								onSelect={(card) => setSelectedId(card.card_id)}
 								onScan={() => setScannerOpen(true)}
 								onImport={() => setSettingsOpen(true)}
@@ -86,18 +90,24 @@ export function App() {
 						</Show>
 					</main>
 
+					{/* While scans wait to be reviewed, the button shows how many (in an empty library, the grid's). */}
 					<Show when={!empty()}>
 						<button
 							type="button"
 							onClick={() => setScannerOpen(true)}
-							aria-label="Scan a card"
+							aria-label={waiting() > 0 ? `Scan a card, ${waiting()} to review` : 'Scan a card'}
 							class="fixed right-5 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-30 flex h-16 w-16 items-center justify-center rounded-full bg-accent text-on-accent shadow-[0_8px_24px_rgba(0,0,0,0.35)] transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
 						>
 							<Camera class="h-7 w-7" />
+							<Show when={waiting() > 0}>
+								<span class="absolute -top-1 -right-1 flex h-6 min-w-6 items-center justify-center rounded-full bg-ink px-1.5 text-[13px] font-semibold text-bg">
+									{waiting()}
+								</span>
+							</Show>
 						</button>
 					</Show>
 
-					<Scanner open={scannerOpen()} onClose={() => setScannerOpen(false)} />
+					<Scanner open={scannerOpen()} onClose={() => setScannerOpen(false)} scans={scans} />
 					<CardDetail card={selected()} onClose={() => setSelectedId(null)} onSelect={setSelectedId} />
 					<SortSheet
 						open={sortOpen()}

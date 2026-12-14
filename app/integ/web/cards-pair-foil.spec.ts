@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
-import { addCard, photo, printing, rows, type Server } from '../harness/server.ts';
-import { ALL_VIEWPORTS, expect, press, test } from '../harness/web.ts';
+import { addCard, printing, rows, type Server } from '../harness/server.ts';
+import { ALL_VIEWPORTS, expect, press, scanToReview, test } from '../harness/web.ts';
 
 /** Kor Outfitter (zen 21) scanned `n` times, foil or not: one card of `n` copies, with a photo. */
 async function korOf(server: Server, n: number, foil = false) {
@@ -13,10 +13,7 @@ async function korOf(server: Server, n: number, foil = false) {
 
 /** The scanner opened from the page, Foil set as asked and `file` chosen: its review, once identified. */
 async function reviewOf(page: Page, file: string, foil = false): Promise<Locator> {
-	await press(page.getByRole('button', { name: 'Scan a card' }));
-	const scanner = page.getByRole('dialog', { name: 'Scan cards' });
-	if (foil) await press(scanner.getByRole('button', { name: 'Not foil' }));
-	await scanner.locator('input[type=file]').setInputFiles(photo(file));
+	const scanner = await scanToReview(page, file, { foil });
 	await expect(scanner.getByRole('button', { name: 'Add', exact: true })).toBeVisible();
 	return scanner;
 }

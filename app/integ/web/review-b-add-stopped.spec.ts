@@ -1,5 +1,5 @@
-import { importCards, photo, snapshot } from '../harness/server.ts';
-import { ALL_VIEWPORTS, expect, press, runClockOut, test } from '../harness/web.ts';
+import { importCards, snapshot } from '../harness/server.ts';
+import { ALL_VIEWPORTS, expect, press, runClockOut, scanToReview, test } from '../harness/web.ts';
 
 /** What the client says when nothing answers (Phase 5, section 3). */
 const NETWORK_ERROR = 'Network error. Is the server running?';
@@ -23,11 +23,9 @@ for (const vp of ALL_VIEWPORTS) {
 	}) => {
 		await importCards(server, 'Count,Name,Edition,Collector Number\n3,Kor Outfitter,zen,21\n');
 		const page = await open(server, vp);
-		await press(page.getByRole('button', { name: 'Scan a card' }));
-		const scanner = page.getByRole('dialog', { name: 'Scan cards' });
 		// What is stored from before the photo is chosen: a card stored once the photo is worked on is seen.
 		const stored = snapshot(server);
-		await scanner.locator('input[type=file]').setInputFiles(photo('single-zen-21.jpg'));
+		const scanner = await scanToReview(page, 'single-zen-21.jpg');
 		await expect(scanner.getByRole('heading', { level: 2 })).toHaveText('Match found');
 		await server.stop();
 		await page.clock.install();

@@ -1,6 +1,6 @@
-import type { Locator, Page } from '@playwright/test';
-import { photo, printing, type Server, snapshot } from '../harness/server.ts';
-import { ALL_VIEWPORTS, expect, press, ready, runClockOut, test } from '../harness/web.ts';
+import type { Page } from '@playwright/test';
+import { printing, type Server, snapshot } from '../harness/server.ts';
+import { ALL_VIEWPORTS, expect, press, ready, runClockOut, scanToReview, test } from '../harness/web.ts';
 
 // Both tests look for something that must not happen after a reload (something stored or sent to be stored,
 // a sheet open). Each takes the page's clock before the reload, which keeps it, and runs it out
@@ -26,11 +26,9 @@ function writes(page: Page): string[] {
  * request sent to be stored from before the photo was chosen.
  */
 async function pickThePrinting(page: Page, server: Server) {
-	await press(page.getByRole('button', { name: 'Scan a card' }));
-	const scanner: Locator = page.getByRole('dialog', { name: 'Scan cards' });
 	const stored = snapshot(server);
 	const sent = writes(page);
-	await scanner.locator('input[type=file]').setInputFiles(photo('single-zen-21.jpg'));
+	const scanner = await scanToReview(page, 'single-zen-21.jpg');
 	await expect(scanner.getByRole('heading', { level: 2 })).toHaveText('Match found');
 	await press(scanner.getByRole('button', { name: 'Wrong card' }));
 	await expect(scanner.getByRole('heading', { level: 2 })).toHaveText('Pick the printing');

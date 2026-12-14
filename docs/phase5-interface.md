@@ -144,8 +144,87 @@ Browser-side pipeline (`app/web/src/lib/`):
   found and cuts out a `DetectedCard` only when there is exactly one: one
   photo is one card (Phase 6, decision 30), so nothing of a photo with
   none or several is rectified or encoded.
+- `scan-queue.ts` holds the scanner's scans in the order taken and their
+  rules: one photo found and cut out at a time, one identify request on its
+  way at a time (the next photo is found meanwhile), a discarded scan's
+  answer dropped, and what "Add N" takes. Plain functions over a list with
+  the work handed in, unit-tested without a browser.
 
-Scanner UI: one action, "Choose a photo", backed by a single file input.
+Scanner UI, scanning many cards in a row (2026-12-11; it replaces the
+single-photo flow described after it, which is kept below as it was). The
+owner asked to keep taking photos while identification runs in the
+background, then say "done" and review them all. The scanner's first view
+has two buttons: "Take a photo", a file input with `capture="environment"`
+that opens the phone's camera directly, and "Choose photos", a file input
+with `multiple`, for the library and for a desktop; on a desktop one or
+several files can be dropped on the zone. Neither button is ever disabled
+because photos are being worked on, and a drop is always taken. Every photo
+joins a queue in the order it was taken (`lib/scan-queue.ts`, unit-tested):
+the browser finds and straightens one photo at a time, the server
+identifies one cut-out at a time, so a device never has more than one
+identify request on its way, and the browser goes on to the next photo
+while the server identifies the one before (measured below). The server is
+unchanged: its two workers stay "two devices". Once there are scans the
+first view shows a line with the counts ("5 photos, 2 being identified"), a
+strip of the last five scans (the cut-out card with a mark of its state)
+and the button "Review 5", the owner's "done". The foil switch in the header
+applies to the photos taken while it is on. An HEIC photo and a detector
+that fails to load stay notices under the zone; "No card found", "More than
+one card found" and a failed identify are no longer notices but that scan's
+state. Kept for each scan: the straightened 488x680 JPEG and its object URL,
+the card id, foil, the server's answer and the person's choice; the
+original photo is let go as soon as the card is cut out (kept only while it
+waits, and after a failure in the browser, so that Try again can look
+again), and the working bitmaps once the cut is done.
+
+The list ("Review scans") has one row a scan, in the order taken: the
+cut-out, then the printing (art, name, set and number, "Foil") or the state
+in words (Identifying, Best guess, Not recognised, No card found with "Fill
+the frame and keep the card flat.", More than one card found with "Scan one
+card per photo.", Scan failed with its message), and "You already have this
+card" where it applies. A row with a result opens the review views below,
+unchanged but for the header's button, "Back to the list" where Close was;
+Add or Discard there returns to the list without that row. What the person
+chose for a scan (the printing, foil) is kept with the scan, not in the
+review view, so the list shows it and going back does not lose it. So is an
+Add on its way: the scan is marked as being added from the press until the
+answer (`add` in `lib/scan-queue.ts`), its review's controls are held,
+Back to the list among them, its row reads "Adding" and cannot be opened,
+and "Add N" does not count it, whatever is closed or opened meanwhile; once
+added it leaves the list, and if it fails it is as it was. A row
+with no card or more than one can only be discarded; a failed scan has
+"Try again" (the same cut-out sent again; when it failed in the browser,
+as when the card detector did not load, the photo worked on again) and Discard; a scan still being
+identified can be discarded, and its answer is then dropped when it comes
+(the next identify still waits for it). At the foot: "Scan more" (back to
+taking photos, the list kept), "Discard all" (asks once, as Delete does)
+and the primary "Add N". N counts the matches and the scans whose card the
+person chose; a best guess or a scan not recognised is never taken by it.
+It adds them one after another through the same request a single Add
+makes, reads "Adding 3 of 12", takes each row away as it is added, and
+stops at the first that fails with the usual error notice, the rest
+staying; scans still being identified are left and go on updating. When
+all are added, one notice: "Added 12 cards". An empty list is the first
+view again. The same card twice is two rows; the server folds the second
+add into the first as ×2.
+
+Closing (Close, Escape, a press outside, a swipe down) only hides the
+scanner. The scans, and the work on them, stay until the page is reloaded;
+opening the scanner again shows the view it was hidden in (taking photos,
+the list, or a scan's review), and while scans wait the button that opens
+the scanner (the floating one, or the empty library's) shows how many. A
+reload loses the scans not added, as it lost a review before. Nothing is
+stored until Add or "Add N". This replaces two decisions of their time: a
+photo dropped while another was worked on was refused (Phase 6, decision
+31), and closing the scanner abandoned the photo it was working on (Phase
+6, decision 13); both are marked replaced there.
+
+Measured on the built app against the real server and index (headless
+Chromium at the phone's size; twenty 12 MP photos chosen at once): Experiment
+9 below, for the times and the page's memory.
+
+Scanner UI before 2026-12-11 (superseded by the above): one action,
+"Choose a photo", backed by a single file input.
 On phones the system picker itself offers the camera, so there is no
 in-page viewfinder: an earlier cut had a live `getUserMedia` preview with
 a detection overlay and a separate "Take photo" capture input, and both
@@ -177,11 +256,12 @@ adding cards, until a reload.
 Closing the sheet while a photo is being worked on abandons it: nothing it
 would produce (a review, or a "More than one card found", "No card found"
 or "Scan failed" notice) is shown later, and a photo closed during detection
-is never sent for identification (Phase 6, decision 13). Once Add is
+is never sent for identification (Phase 6, decision 13). (Superseded on
+2026-12-11: closing only hides the scanner, and the scans stay.) Once Add is
 pressed, closing does not stop it: the card is stored and its notice
-appears.
+appears; this still holds, for Add and for "Add N".
 
-In a review, "Wrong card" opens "Pick the printing" (the other
+In a review (reached from the list since 2026-12-11), "Wrong card" opens "Pick the printing" (the other
 candidates), or "Find the card" (the card search) when there are none;
 "Search instead" goes from the first to the second. Back from either
 returns to the review (from "Find the card" too, not to "Pick the
@@ -1027,6 +1107,52 @@ Adopted. The workers are told to end at the limit and waited for, so the
 scan in each one's hand is answered and those still waiting are refused;
 only then the connections, the database and the exit.
 
+### Experiment 9: Scanning many cards in a row, and the next photo found while one is identified (2026-12-11)
+
+#### Hypothesis
+With the photos worked on in a queue, one identify request at a time per
+device, the browser can find and straighten the next photo while the
+server identifies the one before, and a session of twenty photos ends
+sooner than when each photo waits for the one before to be identified,
+with the page's memory bounded either way: one photo decoded at a time, and
+for each scan only its cut-out kept.
+
+#### Setup
+The built app on scratch data (the real index and models linked; a library
+of its own) and the real server, in headless Chromium at the phone's size
+(440x956 at 3x, touch), over the LAN address. Twenty 12 MP phone photos
+(the performance check's Inferno Titan and Kor Outfitter scenes, in turn)
+chosen in one pick, once the detector had loaded; timed from the pick to
+"20 photos" (all identified), with the page's JS heap sampled every 200 ms
+(DevTools `Performance.getMetrics`), then "Review 20" and "Add 20". Two
+builds: the queue as it is (the next photo found while one is identified),
+and a variant built from it with one line changed so that a photo is found
+only when no identify is on its way and no cut-out waits for one. Runs in
+the order pipelined, sequential, sequential, pipelined, pipelined, on a
+machine busy with other work (load average 31 to 39).
+
+#### Results
+| Build | All 20 identified | First result | Per photo | JS heap before / peak / after GC |
+| ----- | ----------------: | -----------: | --------: | -------------------------------- |
+| next photo found meanwhile | 14.8 s | 1.4 s | 0.72 s | 4.7 / 7.2 / 5.6 MiB |
+| one photo at a time | 26.3 s | 1.3 s | 1.29 s | 4.7 / 11.8 / 5.6 MiB |
+| one photo at a time | 34.7 s | 1.1 s | 1.72 s | 4.7 / 7.2 / 5.6 MiB |
+| next photo found meanwhile | 21.4 s | 2.7 s | 1.06 s | 4.9 / 11.7 / 5.6 MiB |
+| next photo found meanwhile | 25.0 s | 1.7 s | 1.22 s | 4.9 / 11.7 / 5.6 MiB |
+
+The server's log showed the identify requests one after another. Each
+cut-out is a JPEG of 98 to 115 kB, held as a Blob outside the JS heap (about
+2 MB for twenty). The list of twenty was drawn in 0.1 to 0.25 s, and "Add
+20" (all folding into two cards) took 150 to 345 ms from the press to the
+frame that shows the list emptied.
+
+#### Verdict
+Adopted. Finding the next photo while one is identified ended every run
+sooner than the one-at-a-time variant run beside it (14.8 to 25.0 s against
+26.3 and 34.7 s, on a busy machine), and the page's memory did not grow with
+it: the JS heap came back to 5.6 MiB after twenty scans in both builds. A
+device still has one identify request on its way at a time.
+
 ## Validation
 
 1. **Functional**: scan a card from the phone camera -> correct match in the library.
@@ -1040,15 +1166,15 @@ only then the connections, the database and the exit.
 9. **Moxfield round trip**: import the real collection export, re-import, export, compare (Experiment 5).
 10. **Folding**: on the review library (1,650 rows written before the rule) startup folded 31 rows into 1,619; a scan of an owned printing raised its count with the review reading "It's now ×7"; "Wrong card" moved that one copy to the other printing and left the review open with foil still editable; Discard took the copy back out, leaving every count as before. (This was the scan-first review, since superseded: a scan now stores nothing until Add, the review says how many copies are held and what Add makes it, and Discard has nothing to take back.)
 
-Automated: `make check` runs typecheck, Biome, 197 server tests (store,
+Automated: `make check` runs typecheck, Biome, 199 server tests (store,
 FAISS format, the one-row-per-printing library service, identify/add, the
 scans worked on two at a time in the order they arrive, the scan workers on
 a model and an index made by the test, catalog enrichment, both searches
 and the name rule, HTTP routes incl. validation, body limits, static files and traversal, the
 request log, the client's requests against the routes, CSV parse/write,
-Moxfield import, image preprocessing, configuration) and 85 web tests
+Moxfield import, image preprocessing, configuration) and 94 web tests
 (detector decoding/orientation, homography, the photo's downscale, no card
-cut out of a photo of several, UUID fallback, library filters/sort/URL
+cut out of a photo of several, the scanner's queue, UUID fallback, library filters/sort/URL
 state, the library store, the API client, theme, notices, the sheet's fit, owned-printing lookup), and
 compares their coverage with the baseline. The defects these tests found, and what was done about each,
 are recorded in [Phase 6](phase6-validator.md). `make parity` runs
@@ -1094,7 +1220,7 @@ Experiment 1.
 - [x] Settings sheet: Moxfield CSV / full CSV downloads, Moxfield import with count mode and a result summary; photo-less cards show art or an empty frame (Experiment 5 screenshots on phone and desktop)
 - [x] Appearance setting (System / Light / Dark) persisted and applied before first paint; verified in headless Chromium with the OS emulated the opposite way and across a reload
 - [x] Copies change by one: plus and minus send `count_change`, never the total, and show the count the server answers; the delete question names the photo only for a card that has one (Phase 6, decisions 12 and 20) -- verified by unit tests and in headless Chromium at the phone, the tablet and 1080p in both themes, with another device changing the count through the API
-- [x] Closing the scanner abandons the photo it is working on; a card whose Add was pressed is still added (Phase 6, decision 13) -- verified in headless Chromium at the phone, the tablet and 1080p: closed during detection or identification, for one card or a binder page, nothing waits on reopening and no identify request follows the close
+- [~] Closing the scanner abandons the photo it is working on; a card whose Add was pressed is still added (Phase 6, decision 13) -- Superseded on 2026-12-11 by scanning many cards in a row: closing only hides the scanner, the scans stay (an Add pressed still completes). Verified then in headless Chromium at the phone, the tablet and 1080p: closed during detection or identification, for one card or a binder page, nothing waits on reopening and no identify request follows the close
 - [x] Notices drawn above an open sheet, a tap on one only dismissing it (Phase 6, decision 17) -- verified in headless Chromium at all five viewports of Phase 6, by the colour drawn at the notice and the element found at its centre
 - [x] The import report worded for the mode it ran in, the notice counting the rows that went in, the mode and the report gone once Settings closes (Phase 6, decisions 18, 20 and 26) -- verified in headless Chromium at the phone, the tablet and 1080p
 - [x] The toolbar count blank while an empty library loads; "No printings found" only once a search has come back empty (Phase 6, decision 20) -- verified in headless Chromium at the phone, the tablet and 1080p, with the requests held back
@@ -1102,11 +1228,13 @@ Experiment 1.
 - [x] The library loaded again when the app comes back into view, kept in a store by card id, so that a card that did not change keeps its tile and an open card detail keeps what it shows; a change that fails put back (from a copy taken before it until the move to SolidJS 2; since, the detail's guess, an optimistic value, goes when the change's action settles) (Phase 6, decision 24) -- the reload rule unit-tested (`lib/library.ts`); verified in headless Chromium at the phone, the tablet and 1080p in both themes, with a real return by window focus and a simulated `visibilitychange`
 - [x] Library search by the shared name rule (`shared/fuzzy.ts`), only the fewest typos shown, a set name read by its words, a two-faced card found by either face (Phase 6, decisions 14 and 28) -- unit-tested; seen in headless Chromium at the phone, the tablet and 1080p in both themes, by the name rule and by a two-faced card's back face, a typo of it, its front face and both faces
 - [x] A reload opens the page at its top: `history.scrollRestoration` set to `manual` in `index.tsx` before the first render (Phase 6, decision 21) -- verified in headless Chromium: without the line the reloaded page came back at the old scroll position in 19 of 80 runs at 2K and 4K, with it in none of 80; sorting with the page scrolled, the view kept in the address and a return to the tab unchanged at all five viewports
-- [x] One photo is one card (Phase 6, decision 30): the scanner keeps its single "Choose a photo" action (picker offers camera on phones, drag-and-drop on desktop), preview and foil toggle, and its pick step reads "One card per photo"; a photo in which more than one card is found is not taken ("More than one card found. Scan one card per photo.", kept until dismissed, the scanner back at its pick step; nothing of the photo cut out, sent or stored); the review of a page (`BatchReview`, "Card 1 of 3", Skip, Try again, the end summary, "Scan more") removed -- verified by a unit test (`lib/scan-pipeline.ts`: nothing of a photo of several cards is cut out), by the integration test `2b.cards.scanner.choose.several`, which passed at all five viewports and failed at the phone under each of four breaks (the page's first card reviewed; its cards sent to be identified and the answers dropped; the notice gone by itself after three seconds; the notice faded to opacity 0 and left in the page, which the scanner's other notice tests now fail under too), and in headless Chromium against the real server at 430x932 and 1280x900 in both themes: the notice under the photo, no identify request in the server's log, nothing stored, and a photo of one card chosen next reviewed and added
-- [x] A dropped photo is taken only when "Choose a photo" could be pressed (Phase 6, decision 31): while a photo is worked on, the drop zone is not highlighted and answers a drag that it does not take it, so no drop arrives and nothing is sent, shown or noted -- verified by the integration tests `2b.cards.scanner.drag.over`, `2b.cards.scanner.drop` and `2b.cards.scanner.drop.while-working`, which drive a real drag of the file through the DevTools session and passed at 1080p, 2K and 4K; at 1080p, `drop.while-working` failed under the app as it was before the decision, under the zone taking the drag while a photo is worked on (the drop's own check kept), and under a notice shown for such a drag, the other two passing each time; with the dragover's condition turned round, `drag.over` and `drop` failed (no drop taken at the pick step) and `drop.while-working` too (the zone taking the drag mid-work); and in headless Chromium at 1280x900 against the real server, with real drops of a file sent through the DevTools session: at the pick step the zone is highlighted and the photo taken; while a photo is worked on the zone is not highlighted, and the photo shown, the address and the one identify request stay as they were until the first photo's review; on a review, which has no drop zone, a drop changes nothing
+- [x] One photo is one card (Phase 6, decision 30; still so, but since 2026-12-11 "More than one card found" is that scan's state in the list, not a notice, and the single "Choose a photo" became two buttons): the scanner keeps its single "Choose a photo" action (picker offers camera on phones, drag-and-drop on desktop), preview and foil toggle, and its pick step reads "One card per photo"; a photo in which more than one card is found is not taken ("More than one card found. Scan one card per photo.", kept until dismissed, the scanner back at its pick step; nothing of the photo cut out, sent or stored); the review of a page (`BatchReview`, "Card 1 of 3", Skip, Try again, the end summary, "Scan more") removed -- verified by a unit test (`lib/scan-pipeline.ts`: nothing of a photo of several cards is cut out), by the integration test `2b.cards.scanner.choose.several`, which passed at all five viewports and failed at the phone under each of four breaks (the page's first card reviewed; its cards sent to be identified and the answers dropped; the notice gone by itself after three seconds; the notice faded to opacity 0 and left in the page, which the scanner's other notice tests now fail under too), and in headless Chromium against the real server at 430x932 and 1280x900 in both themes: the notice under the photo, no identify request in the server's log, nothing stored, and a photo of one card chosen next reviewed and added
+- [~] A dropped photo is taken only when "Choose a photo" could be pressed (Phase 6, decision 31): while a photo is worked on, the drop zone is not highlighted and answers a drag that it does not take it, so no drop arrives and nothing is sent, shown or noted -- Superseded on 2026-12-11 by scanning many cards in a row: a drop is always taken and joins the queue. Verified then by the integration tests `2b.cards.scanner.drag.over`, `2b.cards.scanner.drop` and `2b.cards.scanner.drop.while-working`, which drive a real drag of the file through the DevTools session and passed at 1080p, 2K and 4K; at 1080p, `drop.while-working` failed under the app as it was before the decision, under the zone taking the drag while a photo is worked on (the drop's own check kept), and under a notice shown for such a drag, the other two passing each time; with the dragover's condition turned round, `drag.over` and `drop` failed (no drop taken at the pick step) and `drop.while-working` too (the zone taking the drag mid-work); and in headless Chromium at 1280x900 against the real server, with real drops of a file sent through the DevTools session: at the pick step the zone is highlighted and the photo taken; while a photo is worked on the zone is not highlighted, and the photo shown, the address and the one identify request stay as they were until the first photo's review; on a review, which has no drop zone, a drop changes nothing
 - [x] A change or a delete of a card that is gone (Phase 6, decision 29): the server's 404, told by `ApiError.status` (`isNotFound`, `lib/api.ts`) and never by its words, gives the ordinary notice "<name> was already removed." with the card's own name, takes the card off the screen at once (`library.remove`: the tile goes, the toolbar's count follows, the detail closes) and asks for the library to be loaded again the quiet way a return loads it (`reload`, `lib/library.ts`); every other failure is as it was -- in the last round, verified by the integration test `2b.library.return.gone-during-load` (One fewer copy answered 404 while a return's load is held: the notice, the tile gone, the detail closed and "3 cards" before the load is let through and after), which passed at all five viewports and failed at the phone and 1080p under the app as it was before the round (no removal); by `2b.cards.detail.count-plus.fail.real-404`, added beside the minus route, which alone failed at the phone and 1080p with the rule left out for One more copy; by the five routes' shared test now also asserting the notice drawn in the theme's ink colour and not the error colour (all ten tests at the phone and 1080p failed with the notice made an error notice) and the toolbar reading "1 card" (those ten and `gone-during-load` failed with the count left as it was); `detail-b-gone` and `library-return-race` passed whole, 50 tests; `detail-b-refused` and `library-return-detail` passed at the phone and 1080p; and in the real app at 1920x1080 with 1,700 cards over a 20 Mbit/s link (reviewer B's proxy and script), one click that focuses the window and presses One fewer copy left the detail open in 5 of 5 trials before the round and closed it in 10 of 10 after, the 404 read before the return's load every time. In the first round, verified by a unit test (a 404 with or without the server's error is "not found"; a 500 or a 400 whose words say "not found", and a request nothing answered, are not); by the integration tests `2b.cards.detail.count.fail.real-404`, `foil.fail.real-404`, `printing.fail.real-404` and `delete.fail.real-404`, which passed at all five viewports and each failed at 1080p under the server's message shown in place of the name, under it shown beside the name, and under no load of the library, with the printing test alone failing under the name of the printing picked, while the four `fail.500` tests failed under the rule applied to every failure; and in headless Chromium against the real server at 430x932 and 1280x900 in both themes, the card deleted by a request of another device and each of the five actions (one copy more, one fewer, the foil switch, another printing picked, delete) tried from its detail still open: the 404, the one notice by the card's name, one load of the library, the tile gone, "1 card" in the toolbar and the detail closed; a 500 still showed "Internal server error" and kept the card and its detail
 - [x] User Timing marks for the performance check (Phase 6, decision 37): eleven one-line marks and the end marks' helper `lib/marks.ts`, which sets a mark after the frame that shows the result -- verified by the check reading every flow's measure, by a slowdown put into a scan and the card search's debounce taken out showing in their measures, by Chromium's traces (no end mark before the frame that paints the result), by a unit test (`web/test/marks.test.ts`), and by the integration tests of the marked flows (764 pass)
 - [x] Frontend cleanup, nothing seen or done differently: what nothing used removed (image kinds left from the removed viewfinder, the detector's unread box fields and options, styles Tailwind's preflight already sets, unused props, types, exports, guards and a build setting); `capitalize`, the list-facet type, the dark palette and `Dialog`'s fit written once; the review's confidence derived, not kept; casts replaced by types -- verified with `make check` (286 tests), `make integ` on everything (2,257 tests), `make ui` (22 screens against the references) and the eleven timing marks in place
+- [x] Scanning many cards in a row (decision 35): "Take a photo" and "Choose photos", a drop always taken, every photo queued in order (`lib/scan-queue.ts`), one identify request at a time per device with the next photo found meanwhile, the count line, the strip of the last five, "Review N", the list (a row a scan, each state in words, Try again, Discard, "Discard all" asked once, "Scan more", "Add N" with its progress, its stop at a failure and its one notice), the review views opened from a row with "Back to the list", the person's choice and an Add on its way kept with the scan, a close that only hides the scanner, and the count on the scan button; two timing marks added (`scan-add-all:pressed`, `scan-add-all:shown`) -- verified by the queue's unit tests (`web/test/scan-queue.test.ts`, 10: the order, one find and one identify at a time, a discard of a scan in work, Try again, what "Add N" takes, an Add on its way not sent twice) and `make check` (294 tests); by `make integ` on everything (layer 2a 240 passed, layer 2b 2,095 passed) with the scanner's and the review's tests restated, one helper (`scanToReview`) in place of the copies of "a photo, then its review", and 18 new routes (photos in a row, several in one pick and in one drop, every state of a row, Review while identifying, a correction kept, "Add N" and its fold and its failure, Try again, Discard of one and of all, close and reopen, the count on the scan button, two devices, foil per photo, an Add kept through a close and a reopen, Back held while adding); the route check; `make ui` (the 7 screens this change alters differ, the 14 others match); in headless Chromium against the real server on scratch data, built and in development, at 440x956 and 1920x1080 in both themes, a whole session: photos in a row, one without a card, a best guess corrected, "Add N", a close and a reopen (Experiment 9 for a session of twenty)
+
 
 ### Server
 - [x] Hono app with all routes, JSON errors, body limits, card-id validation, cache headers
@@ -1236,6 +1364,10 @@ unidentified badge; fail-fast startup; single container; one exposed port.
     The server is unchanged: `/api/identify` answers one card, and its
     `SCAN_CONCURRENCY` gate stays, since two devices can still scan at the
     same moment. (The setting was removed afterwards: decision 33 below.)
+    (Replaced in part on 2026-12-11 by decision 35: a photo of more than
+    one card is still not sent or stored, but it is no longer a notice;
+    its row in the list says "More than one card found" with "Scan one
+    card per photo.")
 33. **`SCAN_CONCURRENCY` removed** (Phase 6, decision 33). Each pass of
     the model held the server's one thread while it ran, so the setting
     changed which of two scans waited, not how long; scans were then
@@ -1257,6 +1389,20 @@ unidentified badge; fail-fast startup; single container; one exposed port.
     that fails.
     Node's own `node:worker_threads`, no new dependency. (This replaces "one
     scan at a time" of 33.)
+35. **Scanning many cards in a row** (2026-12-11, the owner's order). The
+    person keeps taking photos while earlier ones are identified, then
+    reviews them all in a list and adds them, each with its own Add or all
+    matches and chosen cards with "Add N". Every photo joins a queue in the
+    browser (`lib/scan-queue.ts`): one photo found at a time, one identify
+    request on its way at a time per device, the next photo found
+    meanwhile (Experiment 9). Two buttons, "Take a photo" (the camera) and
+    "Choose photos" (several); closing the scanner keeps the scans until a
+    reload (the owner's two choices). "No card found", "More than one card
+    found" and a failed identify are a scan's state, not notices. Nothing
+    is stored until Add or "Add N"; the server is unchanged. This replaces
+    Phase 6, decisions 13 (closing abandons the photo) and 31 (a drop
+    refused while a photo is worked on); decision 32 (one photo is one
+    card) stands. No new dependency.
 
 Carried forward to a cloud deployment, when one is planned: the same Hono
 app in a managed container; the data directory maps to object storage

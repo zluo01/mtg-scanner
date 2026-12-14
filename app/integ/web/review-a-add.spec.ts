@@ -1,31 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page, Response } from '@playwright/test';
-import {
-	addCard,
-	importCards,
-	photo,
-	photos,
-	printing,
-	rows,
-	type Server,
-	snapshot,
-} from '../harness/server.ts';
-import { ALL_VIEWPORTS, expect, press, test } from '../harness/web.ts';
+import { addCard, importCards, photos, printing, rows, type Server, snapshot } from '../harness/server.ts';
+import { ALL_VIEWPORTS, expect, press, scanToReview, test } from '../harness/web.ts';
 
 /**
- * The scanner opened by "Scan a card", its Foil switch pressed first when asked, a photo chosen; once
+ * A photo, then its review (`scanToReview`, the scanner's Foil switch pressed first when asked); once
  * "Match found" is shown, Add pressed. The server's answer to the card the page sent.
  */
 async function scanAndAdd(page: Page, file: string, foil = false): Promise<Response> {
-	await press(page.getByRole('button', { name: 'Scan a card' }));
-	const scanner = page.getByRole('dialog', { name: 'Scan cards' });
-	if (foil) {
-		// At the pick step the scanner's own Foil switch is the one control that is pressed or not.
-		await press(scanner.locator('button[aria-pressed]'));
-		await expect(scanner.locator('button[aria-pressed]')).toHaveAttribute('aria-pressed', 'true');
-	}
-	await scanner.locator('input[type=file]').setInputFiles(photo(file));
+	const scanner = await scanToReview(page, file, { foil });
 	await expect(scanner.getByRole('heading', { level: 2 })).toHaveText('Match found');
 	const answered = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/cards');
 	await press(scanner.getByRole('button', { name: 'Add', exact: true }));

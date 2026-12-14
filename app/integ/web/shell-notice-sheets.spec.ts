@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
-import { importCards, photo, printing } from '../harness/server.ts';
-import { ALL_VIEWPORTS, expect, press, test, VIEWPORTS, viewportOf } from '../harness/web.ts';
+import { importCards, printing } from '../harness/server.ts';
+import { ALL_VIEWPORTS, expect, press, scanToReview, test, VIEWPORTS, viewportOf } from '../harness/web.ts';
 
 /** Three rows, two of them printings the index does not know (Phase 6, open decision 20). */
 const THREE_ROWS =
@@ -193,10 +193,8 @@ for (const vp of ALL_VIEWPORTS) {
 			await press(settings.getByRole('button', { name: 'Close' }));
 			await expect(settings).toBeHidden();
 
-			// The scanner and the notice of a card added, which lies over its "Choose a photo" on the phone.
-			await press(page.getByRole('button', { name: 'Scan a card' }));
-			const scanner = page.getByRole('dialog', { name: 'Scan cards' });
-			await scanner.locator('input[type=file]').setInputFiles(photo('single-zen-21.jpg'));
+			// The scanner and the notice of a card added, which lies over its photo buttons on the phone.
+			const scanner = await scanToReview(page, 'single-zen-21.jpg');
 			await press(scanner.getByRole('button', { name: 'Add', exact: true }));
 			const added = scanner.getByRole('button', { name: kor.name });
 			await expectOnTop(added);

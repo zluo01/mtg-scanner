@@ -1,15 +1,14 @@
 import type { Locator, Page } from '@playwright/test';
 import type { IdentifyResponse } from '../../shared/api.ts';
-import { photo, type Server, snapshot } from '../harness/server.ts';
-import { ALL_VIEWPORTS, expect, press, runClockOut, test } from '../harness/web.ts';
+import { type Server, snapshot } from '../harness/server.ts';
+import { ALL_VIEWPORTS, expect, press, runClockOut, scanToReview, test } from '../harness/web.ts';
 
 // Every test here looks for something that must not happen (something stored or sent to be stored). Each
-// takes the page's clock before the route's action (for `nomatch.shown`, the photo itself, after the
-// scanner opened) and runs it out (runClockOut, README.md, "Where the expectation is that something does
-// not happen") before it looks. What the action sets going: the photo is worked on in the page
-// (Scanner.process: decoded, the cards found and straightened, the identify sent) and the review shown;
-// the review's buttons change its view or its draft at once (ScanReview.tsx), the card search asks the
-// server at once for the draft's name, Discard goes back to the pick step; no timer of the app's own, no
+// takes the page's clock before the route's action (for `nomatch.shown`, once the review is shown) and
+// runs it out (runClockOut, README.md, "Where the expectation is that something does not happen") before
+// it looks. What the action sets going: the review's buttons change its view or the scan's choice at once
+// (ScanReview.tsx), the card search asks the server at once for the draft's name, Discard takes the scan
+// out of the list (Scanner.tsx); no timer of the app's own, no
 // animation but the spinner, which only turns (its end is Infinity); no shadow root or frame; the app
 // stores only through Add's request, which `writes` records. None of it is on the README's list of what a
 // turn does not wait for.
@@ -27,8 +26,6 @@ async function relabelled(page: Page) {
 			json: { ...(await real.json()), confidence: 'NO_MATCH', similarity: 0.3 },
 		});
 	});
-	await press(page.getByRole('button', { name: 'Scan a card' }));
-	return page.getByRole('dialog', { name: 'Scan cards' });
 }
 
 /**
@@ -36,11 +33,11 @@ async function relabelled(page: Page) {
  * sent to be stored from before the photo was chosen.
  */
 async function notRecognised(page: Page, server: Server) {
-	const scanner: Locator = await relabelled(page);
+	await relabelled(page);
 	const stored = snapshot(server);
 	const sent = writes(page);
 	const answered = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/identify');
-	await scanner.locator('input[type=file]').setInputFiles(photo('single-m11-146.jpg'));
+	const scanner = await scanToReview(page, 'single-m11-146.jpg');
 	const answer: IdentifyResponse = await (await answered).json();
 	await expect(scanner.getByRole('heading', { level: 2 })).toHaveText('Not recognised');
 	return { scanner, answer, stored, sent };
@@ -61,11 +58,11 @@ function writes(page: Page): string[] {
 const label = (p: { set_code: string; collector_number: string }) =>
 	`${p.set_code.toUpperCase()} ${p.collector_number}`;
 
-/** The scanner's pick step, with no photo kept. */
-async function expectPickStep(scanner: Locator) {
-	await expect(scanner.getByRole('heading', { level: 2 }), 'the pick step').toHaveText('Scan');
-	await expect(scanner.getByRole('button', { name: 'Choose a photo' })).toBeVisible();
-	await expect(scanner.getByRole('img', { name: 'Selected for scanning' }), 'no photo kept').toHaveCount(0);
+/** The scanner's first view, with no scan left. */
+async function expectFirstView(scanner: Locator) {
+	await expect(scanner.getByRole('heading', { level: 2 }), 'the first view').toHaveText('Scan');
+	await expect(scanner.getByRole('button', { name: 'Choose photos' })).toBeVisible();
+	await expect(scanner.getByRole('button', { name: /^Review/ }), 'no scan left').toHaveCount(0);
 }
 
 // Choosing a photo, the review's buttons and a guess's tile exist at every viewport.
@@ -75,20 +72,20 @@ for (const vp of ALL_VIEWPORTS) {
 		open,
 	}) => {
 		const page = await open(server, vp);
-		const scanner = await relabelled(page);
+		await relabelled(page);
 		const stored = snapshot(server);
 		const sent = writes(page);
-		await page.clock.install();
 
-		await scanner.locator('input[type=file]').setInputFiles(photo('single-m11-146.jpg'));
+		const scanner = await scanToReview(page, 'single-m11-146.jpg');
 
 		await expect(scanner.getByRole('heading', { level: 2 })).toHaveText('Not recognised');
+		await page.clock.install();
 		// Every button of the sheet, by its name: an icon's label or its text.
 		const buttons = await scanner
 			.getByRole('button')
 			.evaluateAll((all) => all.map((b) => b.getAttribute('aria-label') ?? b.textContent?.trim()).sort());
 		expect(buttons, 'Search and Discard only (decision 21 keeps the guesses link)').toEqual([
-			'Close',
+			'Back to the list',
 			'Discard',
 			'Search',
 			'Show the closest guesses',
@@ -132,7 +129,8 @@ for (const vp of ALL_VIEWPORTS) {
 		await expect(title, 'the card search').toHaveText('Find the card');
 		await expect(scanner.getByRole('searchbox')).toBeVisible();
 
-		await press(scanner.getByRole('button', { name: 'Back' }));
+		// Exact: the header's button is "Back to the list".
+		await press(scanner.getByRole('button', { name: 'Back', exact: true }));
 		await expect(title).toHaveText('Not recognised');
 		await runClockOut(page);
 		await expect(title, 'still "Not recognised"').toHaveText('Not recognised');
@@ -144,7 +142,7 @@ for (const vp of ALL_VIEWPORTS) {
 		expect(snapshot(server), 'nothing stored').toEqual(stored);
 	});
 
-	test(`2b.cards.review.nomatch.discard at ${vp}: Discard on "Not recognised" goes back to the pick step and stores nothing`, async ({
+	test(`2b.cards.review.nomatch.discard at ${vp}: Discard on "Not recognised" takes the scan out of the list, the scanner at its first view with no scan left, and stores nothing`, async ({
 		server,
 		open,
 	}) => {
@@ -154,13 +152,13 @@ for (const vp of ALL_VIEWPORTS) {
 
 		await press(scanner.getByRole('button', { name: 'Discard' }));
 
-		await expectPickStep(scanner);
+		await expectFirstView(scanner);
 		await runClockOut(page);
 		expect(sent, 'nothing sent to be stored').toEqual([]);
 		expect(snapshot(server), 'nothing stored').toEqual(stored);
 	});
 
-	test(`2b.cards.review.nomatch.candidates.pick at ${vp}: the first of the closest guesses, picked, becomes the printing ("Card chosen", Add offered); Discard then goes back to the pick step and stores nothing`, async ({
+	test(`2b.cards.review.nomatch.candidates.pick at ${vp}: the first of the closest guesses, picked, becomes the printing ("Card chosen", Add offered); Discard then takes the scan out of the list, the scanner at its first view, and stores nothing`, async ({
 		server,
 		open,
 	}) => {
@@ -178,7 +176,7 @@ for (const vp of ALL_VIEWPORTS) {
 		await expect(scanner.getByRole('button', { name: 'Add', exact: true }), 'Add offered').toBeEnabled();
 
 		await press(scanner.getByRole('button', { name: 'Discard' }));
-		await expectPickStep(scanner);
+		await expectFirstView(scanner);
 		await runClockOut(page);
 		expect(sent, 'nothing sent to be stored').toEqual([]);
 		expect(snapshot(server), 'nothing stored').toEqual(stored);

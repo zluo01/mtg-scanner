@@ -192,6 +192,7 @@ mtg-scanner/                             -- Monorepo root
         yolo.ts / yolo-decode.ts         -- Browser detection (onnxruntime-web) + pure decoding/NMS/orientation
         rectify.ts                       -- Homography rectification to 488x680
         scan-pipeline.ts                 -- Detect + rectify + JPEG encode
+        scan-queue.ts                    -- The scanner's scans in the order taken: one cut-out and one identify at a time, what "Add N" takes
     public/                              -- manifest.webmanifest, sw.js, icons/
     test/                                -- node --test unit tests for the pure modules (detection/rectification math, filters, sheet fit, the library's reload, ...)
 

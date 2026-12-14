@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
-import { addCard, photo, printing, rows, type Server } from '../harness/server.ts';
-import { ALL_VIEWPORTS, expect, press, test } from '../harness/web.ts';
+import { addCard, printing, rows, type Server } from '../harness/server.ts';
+import { ALL_VIEWPORTS, expect, press, scanToReview, test } from '../harness/web.ts';
 
 /** Kor Outfitter (zen 21) scanned `n` times, foil or not: one card of `n` copies, with a photo. */
 async function korOf(server: Server, n: number, foil = false) {
@@ -89,9 +89,7 @@ for (const vp of ALL_VIEWPORTS) {
 		await confirmDelete(detail);
 		await expect(detail).toBeHidden();
 
-		await press(page.getByRole('button', { name: 'Scan a card' }));
-		const scanner = page.getByRole('dialog', { name: 'Scan cards' });
-		await scanner.locator('input[type=file]').setInputFiles(photo('single-zen-21.jpg'));
+		const scanner = await scanToReview(page, 'single-zen-21.jpg');
 		await expect(scanner.getByRole('button', { name: 'Add', exact: true })).toBeVisible();
 		await expect(scanner.getByText(/already have/), 'nothing held any more').toHaveCount(0);
 		const sent = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/cards');

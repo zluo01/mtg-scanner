@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
-import { importCards, photo } from '../harness/server.ts';
-import { expect, press, runClockOut, swipe, test } from '../harness/web.ts';
+import { importCards } from '../harness/server.ts';
+import { choosePhotos, expect, press, reviewLast, runClockOut, swipe, test } from '../harness/web.ts';
 
 // The tablet tests look for something that must not happen after the swipe (the centred modal moved or
 // closed). Each takes the page's clock before the swipe and runs it out (runClockOut, README.md, "Where the
@@ -25,7 +25,8 @@ const scanner = (page: Page) =>
 /** The scanner with a photo chosen, once the review the photo leads to is shown. */
 async function scanned(page: Page, file: string, shown: string): Promise<Locator> {
 	const sheet = await scanner(page);
-	await sheet.locator('input[type=file]').setInputFiles(photo(file));
+	await choosePhotos(sheet, file);
+	await reviewLast(sheet);
 	await expect(sheet.getByRole('heading', { level: 2, name: shown })).toBeVisible();
 	await expect(sheet.getByRole('button', { name: 'Discard' })).toBeVisible();
 	return sheet;

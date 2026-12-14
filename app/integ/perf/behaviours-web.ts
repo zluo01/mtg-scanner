@@ -48,6 +48,7 @@ const MARKS = {
 	search: ['card-search:typed', 'card-search:shown'],
 	scan: ['scan:chosen', 'scan:shown'],
 	add: ['scan-add:pressed', SHOWN],
+	addAll: ['scan-add-all:pressed', 'scan-add-all:shown'],
 	import: ['import:chosen', SHOWN],
 } as const;
 
@@ -162,15 +163,24 @@ const chooseCsv = (p: Page, csv: string) =>
 		.locator('input[type=file]')
 		.setInputFiles({ name: 'moxfield.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
 
-/** A photo chosen in the open scanner, as a person's picker gives it. */
-const choosePhoto = (p: Page, photo: string) =>
-	sheet(p, 'Scan cards').locator('input[type=file]').setInputFiles(photo);
+/** Photos chosen in the open scanner with "Choose photos", as a person's picker gives them. */
+const choosePhoto = (p: Page, ...photos: string[]) =>
+	sheet(p, 'Scan cards').locator('input[type=file][multiple]').setInputFiles(photos);
 
-/** Back to the scanner's pick step after a review. */
+/** The scanner's list, once every scan in it has its result. */
+async function list(p: Page) {
+	const dialog = sheet(p, 'Scan cards');
+	await dialog.getByRole('button', { name: /^Review \d+$/ }).tap();
+	await dialog.getByRole('listitem').getByRole('status').first().waitFor({ state: 'detached' });
+}
+
+/** Back to the scanner's first view, every scan discarded ("Discard all", confirmed). */
 async function discard(p: Page) {
 	const dialog = sheet(p, 'Scan cards');
-	await dialog.getByRole('button', { name: 'Discard' }).tap();
-	await dialog.getByRole('button', { name: 'Choose a photo' }).waitFor();
+	await list(p);
+	await dialog.getByRole('button', { name: 'Discard all' }).tap();
+	await dialog.getByRole('button', { name: 'Discard all' }).tap();
+	await dialog.getByRole('button', { name: 'Choose photos' }).waitFor();
 }
 
 const later = (setting: string, photo: (s: Session) => string) =>
@@ -461,7 +471,10 @@ export const WEB_ITEMS: Item[] = [
 			run: async (s, { page: p }) => {
 				await choosePhoto(p, held ? s.files.phone : s.files.phoneOther);
 				const count = (await s.cards(s.server)).length;
-				// Add is pressed once the review shows it; the tile is on the grid when the library is drawn.
+				// The scan's review opened from the list once it is identified; Add is pressed once the review shows
+				// it; the tile is on the grid when the library is drawn.
+				await list(p);
+				await sheet(p, 'Scan cards').getByRole('listitem').getByRole('button').tap();
 				const add = sheet(p, 'Scan cards').getByRole('button', { name: 'Add', exact: true });
 				const ms = await flow(p, MARKS.add, () => add.tap());
 				if (!held) {
@@ -483,6 +496,27 @@ export const WEB_ITEMS: Item[] = [
 			close,
 		}),
 	),
+	item<Paged>('scan-add-all', 'a card not held and a copy of a card held', {
+		by: 'User Timing',
+		marks: MARKS.addAll,
+		prepare: scanner,
+		run: async (s, { page: p }) => {
+			await choosePhoto(p, s.files.phoneOther, s.files.phone);
+			const count = (await s.cards(s.server)).length;
+			// "Add 2" is pressed once both are identified; the end mark is set once the last row is gone.
+			await list(p);
+			const ms = await flow(p, MARKS.addAll, () =>
+				sheet(p, 'Scan cards').getByRole('button', { name: 'Add 2' }).tap(),
+			);
+			// Back as it was: the new card taken off, the copy taken off the card held, the page brought up to date.
+			await remove(s, s.files.kor.scryfall_id);
+			const titan = (await s.cards(s.server)).find((c) => c.scryfall_id === s.files.titan.scryfall_id)!;
+			await s.send(s.server, `/api/cards/${titan.card_id}`, put({ count_change: -1 }));
+			await refresh(p, count);
+			return ms;
+		},
+		close,
+	}),
 	item<Paged>('import', '1 row, a card not held', {
 		by: 'User Timing',
 		marks: MARKS.import,

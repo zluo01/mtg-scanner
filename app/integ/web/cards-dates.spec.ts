@@ -1,5 +1,13 @@
-import { addCard, importCards, library, photo, printing, type Server } from '../harness/server.ts';
-import { ALL_VIEWPORTS, expect, type Fixtures, press, test, type Viewport } from '../harness/web.ts';
+import { addCard, importCards, library, printing, type Server } from '../harness/server.ts';
+import {
+	ALL_VIEWPORTS,
+	expect,
+	type Fixtures,
+	press,
+	scanToReview,
+	test,
+	type Viewport,
+} from '../harness/web.ts';
 
 /**
  * Kor Outfitter x2 imported as added in 2020 and Inferno Titan in 2021, then Kor Outfitter in foil
@@ -84,9 +92,7 @@ for (const vp of ALL_VIEWPORTS) {
 		);
 		const owner = (await held(server, titan.scryfall_id, false))!;
 		const page = await open(server, vp);
-		await press(page.getByRole('button', { name: 'Scan a card' }));
-		const sheet = page.getByRole('dialog', { name: 'Scan cards' });
-		await sheet.locator('input[type=file]').setInputFiles(photo('single-m11-146.jpg'));
+		const sheet = await scanToReview(page, 'single-m11-146.jpg');
 		await expect(sheet.getByRole('heading', { level: 2, name: 'Match found' })).toBeVisible();
 		const answered = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/cards');
 		const pressed = new Date().toISOString();

@@ -1,17 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Locator, Page } from '@playwright/test';
-import {
-	addCard,
-	importCards,
-	library,
-	photo,
-	printing,
-	rows,
-	type Server,
-	snapshot,
-} from '../harness/server.ts';
-import { ALL_VIEWPORTS, expect, press, runClockOut, test } from '../harness/web.ts';
+import { addCard, importCards, library, printing, rows, type Server, snapshot } from '../harness/server.ts';
+import { ALL_VIEWPORTS, expect, press, runClockOut, scanToReview, test } from '../harness/web.ts';
 
 // Every test here looks for something that must not happen after Add (something stored, a file written, the
 // review going). Each takes the page's clock just before Add and runs it out (runClockOut, README.md, "Where
@@ -26,10 +17,7 @@ const readOnlyScans = (server: Server) => fs.chmodSync(path.join(server.dataDir,
 
 /** The scanner, with `file` chosen (Foil switched on first, in the scanner, if `foil`), at "Match found". */
 async function matchFound(page: Page, file: string, foil = false): Promise<Locator> {
-	await press(page.getByRole('button', { name: 'Scan a card' }));
-	const scanner = page.getByRole('dialog', { name: 'Scan cards' });
-	if (foil) await press(scanner.getByRole('button', { name: 'Not foil' }));
-	await scanner.locator('input[type=file]').setInputFiles(photo(file));
+	const scanner = await scanToReview(page, file, { foil });
 	await expect(scanner.getByRole('heading', { level: 2 })).toHaveText('Match found');
 	return scanner;
 }

@@ -1,28 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
-import { photo, printing, snapshot } from '../harness/server.ts';
-import { ALL_VIEWPORTS, expect, press, ready, test } from '../harness/web.ts';
-
-/** The scanner, opened by its button, at the pick step. */
-async function scanner(page: Page): Promise<Locator> {
-	await press(page.getByRole('button', { name: 'Scan a card' }));
-	const sheet = page.getByRole('dialog', { name: 'Scan cards' });
-	await expect(sheet.getByRole('heading', { level: 2, name: 'Scan', exact: true })).toBeVisible();
-	return sheet;
-}
-
-/** The pick view, with nothing of an earlier photo in it (the judge's B1). */
-async function pickView(sheet: Locator) {
-	await expect(sheet.getByRole('heading', { level: 2 })).toHaveText('Scan');
-	await expect(sheet.getByText('One card per photo', { exact: true })).toBeVisible();
-	await expect(sheet.getByRole('img', { name: 'Selected for scanning' }), 'no photo').toHaveCount(0);
-	await expect(sheet.getByRole('status'), 'nothing being worked on').toHaveCount(0);
-	await expect(
-		sheet.getByText(
-			/Match found|Best guess|Not recognised|More than one card found|No card found|Scan failed/,
-		),
-		'no review, no notice',
-	).toHaveCount(0);
-}
+import { printing, snapshot } from '../harness/server.ts';
+import { ALL_VIEWPORTS, choosePhotos, expect, openScanner, press, ready, test } from '../harness/web.ts';
 
 /** The identify requests the page sends from now on. */
 function identifies(page: Page): string[] {
@@ -35,7 +13,7 @@ function identifies(page: Page): string[] {
 
 /**
  * The detector model held on its way to the page until `release` is called, so that a photo chosen waits
- * while its cards are looked for; `asked` once the page has asked for it (the scanner asks when it opens).
+ * while its card is looked for; `asked` once the page has asked for it (the scanner asks when it opens).
  */
 async function holdDetector(page: Page) {
 	let release!: () => void;
@@ -58,69 +36,58 @@ async function holdDetector(page: Page) {
 	return { release, asked: requested };
 }
 
-/** Whether every photo the page has begun to decode (the browser's `createImageBitmap`) is decoded. */
-async function decodes(page: Page) {
-	await page.evaluate(() => {
-		const count = { begun: 0, done: 0 };
-		const decode = window.createImageBitmap.bind(window) as (...args: unknown[]) => Promise<ImageBitmap>;
-		Object.assign(window, { decodes: count });
-		window.createImageBitmap = ((...args: unknown[]) => {
-			count.begun++;
-			return decode(...args).finally(() => count.done++);
-		}) as typeof createImageBitmap;
-	});
-	return () =>
-		page.evaluate(() => {
-			const { begun, done } = (window as unknown as { decodes: { begun: number; done: number } }).decodes;
-			return begun > 0 && done === begun;
-		});
+/** The scan's work still under way, as the scanner says it. */
+const working = (sheet: Locator) => sheet.getByText('1 photo, 1 being identified', { exact: true });
+
+/** The list's one row, once the photo's work is done. */
+async function rowOnceDone(sheet: Locator): Promise<Locator> {
+	await expect(sheet.getByText('1 photo', { exact: true }), 'its work done').toBeVisible();
+	await press(sheet.getByRole('button', { name: 'Review 1' }));
+	return sheet.getByRole('listitem');
 }
 
 // Close (X) exists at every viewport.
 for (const vp of ALL_VIEWPORTS) {
-	test(`2b.cards.scanner.close.processing at ${vp}: Close pressed while a photo's cards are still being looked for (one card, several cards, no card) abandons it: no card of it is sent to be identified, and the scanner opens again at the pick step with nothing of it; a photo chosen afterwards is reviewed as usual; nothing stored`, async ({
+	test(`2b.cards.scanner.close.processing at ${vp}: Close pressed while a photo's card is still being looked for (one card, several cards, no card) only hides the scanner: opened again, the photo is still being worked on, and once the detector comes its result follows (the card identified, "More than one card found", "No card found"); nothing stored`, async ({
 		server,
 		open,
 	}) => {
-		const kor = await printing('zen', '21');
+		const titan = await printing('m11', '146');
 		const page = await open(server, vp);
 		const stored = snapshot(server);
 		const sent = identifies(page);
 
-		for (const file of ['single-m11-146.jpg', 'binder.jpg', 'empty.jpg']) {
+		for (const [file, result] of [
+			['single-m11-146.jpg', titan.name],
+			['binder.jpg', 'More than one card found'],
+			['empty.jpg', 'No card found'],
+		] as const) {
 			// The app started afresh, so that the detector, held on its way, is what the photo waits on.
 			await page.reload();
 			await ready(page);
 			const detector = await holdDetector(page);
-			let sheet = await scanner(page);
+			let sheet = await openScanner(page);
 			await detector.asked;
-			const decoded = await decodes(page);
 			const before = sent.length;
-			await sheet.locator('input[type=file]').setInputFiles(photo(file));
-			await expect(sheet.getByRole('status'), `${file}: being worked on`).toBeVisible();
-			await expect.poll(decoded, `${file}: decoded, its cards waiting on the detector`).toBe(true);
+			await choosePhotos(sheet, file);
+			await expect(working(sheet), `${file}: being worked on`).toBeVisible();
 
 			await press(sheet.getByRole('button', { name: 'Close' }));
 
 			await expect(sheet, `${file}: closed`).toBeHidden();
-			sheet = await scanner(page);
-			await pickView(sheet);
-			// The detector comes, and the photo closed on is looked at no further: a photo chosen now is the one
-			// reviewed, and the only one sent to be identified.
+			sheet = await openScanner(page);
+			await expect(working(sheet), `${file}: still worked on`).toBeVisible();
 			detector.release();
-			await sheet.locator('input[type=file]').setInputFiles(photo('single-zen-21.jpg'));
-			await expect(
-				sheet.getByRole('heading', { level: 3, name: kor.name }),
-				`${file}: a later photo`,
-			).toBeVisible();
-			expect(sent.length - before, `${file}: no card of it sent to be identified`).toBe(1);
-			await press(sheet.getByRole('button', { name: 'Discard' }));
-			await pickView(sheet);
+			const row = await rowOnceDone(sheet);
+			await expect(row, `${file}: its result`).toContainText(result);
+			expect(sent.length - before, `${file}: sent to be identified only with one card`).toBe(
+				file === 'single-m11-146.jpg' ? 1 : 0,
+			);
 		}
 		expect(snapshot(server), 'nothing stored').toEqual(stored);
 	});
 
-	test(`2b.cards.scanner.close.identifying at ${vp}: Close while the photo's card is being identified abandons it: an answer that comes after the close, or fails after it, or comes once the scanner is open again, shows nothing, and the scanner is at the pick step; a photo chosen afterwards is reviewed as usual; nothing stored`, async ({
+	test(`2b.cards.scanner.close.identifying at ${vp}: Close while the photo's card is being identified only hides the scanner: an answer that comes after the close, or comes once the scanner is open again, is the scan's result; a failure after the close is the scan's state; nothing stored`, async ({
 		server,
 		open,
 	}) => {
@@ -133,50 +100,53 @@ for (const vp of ALL_VIEWPORTS) {
 			if ((await new Promise((go) => held.push(go))) === 'on') await route.continue();
 			else await route.abort('connectionrefused');
 		});
-		const identifying = async (sheet: Locator) => {
-			await sheet.locator('input[type=file]').setInputFiles(photo('single-m11-146.jpg'));
-			await expect.poll(() => held.length, 'its card sent to be identified').toBe(1);
-			await expect(sheet.getByRole('status')).toBeVisible();
-		};
 		const isIdentify = (r: { url: () => string }) => new URL(r.url()).pathname === '/api/identify';
-		let sheet = await scanner(page);
+		/** A photo taken and its card sent to be identified, the answer held; then Close. */
+		const closedWhileIdentifying = async () => {
+			const sheet = await openScanner(page);
+			await choosePhotos(sheet, 'single-m11-146.jpg');
+			await expect.poll(() => held.length, 'its card sent to be identified').toBe(1);
+			await press(sheet.getByRole('button', { name: 'Close' }));
+			await expect(sheet).toBeHidden();
+		};
+		/** Opened again: the one row, its result; then discarded, for the next case. */
+		const expectRow = async (text: string) => {
+			const sheet = await openScanner(page);
+			const row = await rowOnceDone(sheet);
+			await expect(row).toContainText(text);
+			await press(row.getByRole('button', { name: 'Discard' }));
+		};
 
 		// The answer arrives after the close.
-		await identifying(sheet);
-		await press(sheet.getByRole('button', { name: 'Close' }));
-		await expect(sheet).toBeHidden();
+		await closedWhileIdentifying();
 		let answered = page.waitForEvent('requestfinished', isIdentify);
 		held.shift()!('on');
 		await answered;
-		sheet = await scanner(page);
-		await pickView(sheet);
+		let sheet = await openScanner(page);
+		let row = await rowOnceDone(sheet);
+		await expect(row, 'the answer, its result').toContainText(titan.name);
+		await press(row.getByRole('button'));
+		await expect(sheet.getByRole('heading', { level: 2 })).toHaveText('Match found');
+		await press(sheet.getByRole('button', { name: 'Discard' }));
 
 		// The request fails after the close.
-		await identifying(sheet);
 		await press(sheet.getByRole('button', { name: 'Close' }));
-		await expect(sheet).toBeHidden();
+		await closedWhileIdentifying();
 		const failed = page.waitForEvent('requestfailed', isIdentify);
 		held.shift()!('fail');
 		await failed;
-		sheet = await scanner(page);
-		await pickView(sheet);
+		await expectRow('Scan failed');
 
 		// The scanner open again before the answer arrives.
-		await identifying(sheet);
-		await press(sheet.getByRole('button', { name: 'Close' }));
-		await expect(sheet).toBeHidden();
-		sheet = await scanner(page);
-		await pickView(sheet);
+		await press(page.getByRole('dialog', { name: 'Scan cards' }).getByRole('button', { name: 'Close' }));
+		await closedWhileIdentifying();
+		sheet = await openScanner(page);
+		await expect(working(sheet), 'still being identified').toBeVisible();
 		answered = page.waitForEvent('requestfinished', isIdentify);
 		held.shift()!('on');
 		await answered;
-		await pickView(sheet);
-
-		// A photo chosen now is worked on as usual.
-		await identifying(sheet);
-		held.shift()!('on');
-		await expect(sheet.getByRole('heading', { level: 2, name: 'Match found' })).toBeVisible();
-		await expect(sheet.getByRole('heading', { level: 3, name: titan.name })).toBeVisible();
+		row = await rowOnceDone(sheet);
+		await expect(row, 'the answer, its result').toContainText(titan.name);
 		expect(snapshot(server), 'nothing stored').toEqual(stored);
 	});
 }

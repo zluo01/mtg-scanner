@@ -1,14 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
-import { bounded, photo, snapshot } from '../harness/server.ts';
-import { ALL_VIEWPORTS, expect, press, ready, test } from '../harness/web.ts';
-
-/** The scanner, opened by its button, at the pick step. */
-async function scanner(page: Page): Promise<Locator> {
-	await press(page.getByRole('button', { name: 'Scan a card' }));
-	const sheet = page.getByRole('dialog', { name: 'Scan cards' });
-	await expect(sheet.getByRole('heading', { level: 2, name: 'Scan', exact: true })).toBeVisible();
-	return sheet;
-}
+import { bounded, snapshot } from '../harness/server.ts';
+import { ALL_VIEWPORTS, choosePhotos, expect, ready, openScanner as scanner, test } from '../harness/web.ts';
 
 /** Every card the page sends to be added, from now on. */
 function adds(page: Page): string[] {
@@ -39,15 +31,18 @@ async function identifiedNotBack(page: Page, sheet: Locator): Promise<() => void
 		// The page that sent it is gone by then.
 		await route.fulfill({ response }).catch(() => {});
 	});
-	await sheet.locator('input[type=file]').setInputFiles(photo('single-m11-146.jpg'));
+	await choosePhotos(sheet, 'single-m11-146.jpg');
 	await bounded('the identify request answered by the server', atServer);
-	await expect(sheet.getByRole('status'), 'still being worked on').toBeVisible();
+	await expect(
+		sheet.getByText('1 photo, 1 being identified', { exact: true }),
+		'still worked on',
+	).toBeVisible();
 	return release;
 }
 
 // A reload exists at every viewport.
 for (const vp of ALL_VIEWPORTS) {
-	test(`2b.cards.scanner.reload.pick at ${vp}: a reload with the scanner open at its pick step brings the app back with no sheet open; nothing stored`, async ({
+	test(`2b.cards.scanner.reload.pick at ${vp}: a reload with the scanner open at its first view brings the app back with no sheet open; nothing stored`, async ({
 		server,
 		open,
 	}) => {
@@ -62,7 +57,7 @@ for (const vp of ALL_VIEWPORTS) {
 		expect(snapshot(server), 'nothing stored').toEqual(stored);
 	});
 
-	test(`2b.cards.scanner.reload.processing at ${vp}: a reload while the scanner works on a photo (its card identified by the server, the answer not yet back) brings the app back with no sheet open and the photo gone: the scanner opens again at its pick step; nothing sent to be added, nothing stored`, async ({
+	test(`2b.cards.scanner.reload.processing at ${vp}: a reload while the scanner works on a photo (its card identified by the server, the answer not yet back) brings the app back with no sheet open and the scan gone: the scanner opens again at its first view with no scan; nothing sent to be added, nothing stored`, async ({
 		server,
 		open,
 	}) => {
@@ -77,8 +72,9 @@ for (const vp of ALL_VIEWPORTS) {
 
 		await expect(page.locator('dialog[open]'), 'no sheet open').toHaveCount(0);
 		const sheet = await scanner(page);
-		await expect(sheet.getByText('One card per photo', { exact: true }), 'at its pick step').toBeVisible();
-		await expect(sheet.getByRole('img', { name: 'Selected for scanning' }), 'no photo').toHaveCount(0);
+		await expect(sheet.getByText('One card per photo', { exact: true }), 'at its first view').toBeVisible();
+		await expect(sheet.getByRole('listitem'), 'no scan').toHaveCount(0);
+		await expect(sheet.getByRole('button', { name: /^Review/ }), 'nothing to review').toHaveCount(0);
 		expect(sent, 'no card sent to be added').toEqual([]);
 		expect(snapshot(server), 'nothing stored').toEqual(stored);
 	});

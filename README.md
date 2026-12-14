@@ -55,7 +55,8 @@ photo ─► YOLO OBB detector ─► rectify (488×680) ─► POST /api/identi
                                                        SigLIP2 → 768-d vector
                                                        cosine search, FAISS IndexFlatIP
                                                   ◄─ confidence + 5 candidates
-review: confirm / correct / foil ──────────────► POST /api/cards (+ photo)
+photos queue, one identify at a time; list of scans
+review: confirm / correct / foil, or Add N ────► POST /api/cards (+ photo), one per card
                                                        fold into owned printing, SQLite
 ```
 
@@ -207,19 +208,22 @@ environment the runtime reads. There is nothing for you to set.
 
 ## Using the app
 
-- **Scan.** The camera button opens the scanner; the photo picker offers the
-  camera on phones and accepts drag-and-drop on desktop (a photo dropped
-  while another is being worked on is ignored). One card goes
-  straight to review; a photo in which more than one card is found is not
-  taken: the scanner says "More than one card found. Scan one card per
-  photo." and nothing is sent or stored. The review shows your
-  photo beside the matched printing, tells you if you already own it, and
-  lets you flip foil, pick another printing from the closest matches or a
-  search, or discard. A photo that matches nothing is added by searching
-  for the card, or by picking one of the closest guesses when there are
-  any. Nothing is stored until you tap **Add**. Closing the scanner
-  drops a photo it is still working on; a card whose **Add** was tapped is
-  still added.
+- **Scan.** The camera button opens the scanner. **Take a photo** opens the
+  phone's camera, **Choose photos** picks one or several from the library
+  or your files, and on a desktop photos can be dropped on it. Keep taking
+  photos, one card each: they are identified in the background, one after
+  another, while a strip shows the last few and a line counts them ("5
+  photos, 2 being identified"). When you are done, **Review 5** lists them
+  in the order taken: the printing found for each, or what went wrong (no
+  card found, more than one card, not recognised, scan failed, with Try
+  again). Tap a row for the review: your photo beside the matched printing,
+  whether you already own it, foil, another printing from the closest
+  matches or a search, Add or Discard. **Add N** adds every match and every
+  card you picked yourself in one go; a best guess or a scan not recognised
+  waits for its own look. Nothing is stored until you tap **Add** or **Add
+  N**. Closing the scanner only hides it: the scans stay, still being
+  identified, until the page is reloaded, and the camera button shows how
+  many wait.
 - **Find.** The search box takes part of a card name (accents, punctuation
   and word order do not matter, a small typo is forgiven, and a two-faced
   card answers to either face), a set code, part of a set name, or
@@ -244,7 +248,8 @@ environment the runtime reads. There is nothing for you to set.
 
 Photos taken on iPhone are transcoded to JPEG by the picker, so HEIC is not
 an issue. Over plain http on the LAN the live camera API is unavailable, which is why
-the scanner uses the photo picker; that is deliberate and works everywhere.
+the scanner takes photos through file inputs: **Take a photo** asks for the camera
+(`capture`), **Choose photos** for the picker; that is deliberate and works everywhere.
 
 ## Building the index and models
 
@@ -362,8 +367,8 @@ local development behind small interfaces.
 | Server exits with "Missing required files" | Provision the four files listed above, or point `DATA_DIR` at the right place |
 | `import faiss` fails with a numpy error | A numpy 2 under `~/.local` is shadowing the environment's; run the scripts with `python -s` |
 | Scryfall download returns HTTP 400 | Scryfall requires a descriptive `User-Agent`; the pipeline sends one, so update if you are on an old checkout |
-| Phone shows "No card found" | Fill the frame and keep the card flat; the detector wants the whole card visible |
-| Phone shows "More than one card found" | One photo is one card: photograph each card on its own, a binder page card by card |
+| A scan says "No card found" | Fill the frame and keep the card flat; the detector wants the whole card visible. Discard it and take the photo again |
+| A scan says "More than one card found" | One photo is one card: photograph each card on its own, a binder page card by card |
 | Scan lands on the wrong language or printing | Use "Wrong card" and type the set code and collector number from the card |
 | A card from a brand-new set is not recognised | The index predates the set; refresh it, then scan the card again |
 

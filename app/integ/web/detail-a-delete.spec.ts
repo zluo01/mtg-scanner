@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
-import { addCard, importCards, photo, printing, rows, snapshot } from '../harness/server.ts';
-import { ALL_VIEWPORTS, expect, press, runClockOut, test } from '../harness/web.ts';
+import { addCard, importCards, printing, rows, snapshot } from '../harness/server.ts';
+import { ALL_VIEWPORTS, expect, press, runClockOut, scanToReview, test } from '../harness/web.ts';
 
 // `delete.cancel` looks for something that must not happen after Cancel (a DELETE sent, the card gone).
 // It takes the page's clock before Cancel and runs it out (runClockOut, README.md, "Where the expectation
@@ -55,9 +55,7 @@ for (const vp of ALL_VIEWPORTS) {
 		expect(snapshot(server), 'nothing deleted').toEqual(stored);
 
 		// A scan of the imported card, added: it joins that card and gives it its photo.
-		await press(page.getByRole('button', { name: 'Scan a card' }));
-		const scanner = page.getByRole('dialog', { name: 'Scan cards' });
-		await scanner.locator('input[type=file]').setInputFiles(photo('single-zen-21.jpg'));
+		const scanner = await scanToReview(page, 'single-zen-21.jpg');
 		const added = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/cards');
 		await press(scanner.getByRole('button', { name: 'Add', exact: true }));
 		expect((await (await added).json()).card, 'the imported card, with a photo').toMatchObject({

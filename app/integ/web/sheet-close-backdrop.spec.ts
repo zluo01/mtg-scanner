@@ -5,11 +5,11 @@ import { ALL_VIEWPORTS, expect, press, test, VIEWPORTS, viewportOf } from '../ha
 /** Inferno Titan in the library: a tile to open, and the floating scan button shown. */
 const LIBRARY = 'Count,Name,Edition,Collector Number\n1,Inferno Titan,m11,146\n';
 
-/** The scanner, opened by the floating scan button, at its pick step. */
+/** The scanner, opened by the floating scan button, at its first view. */
 async function scanner(page: Page): Promise<Locator> {
 	await press(page.getByRole('button', { name: 'Scan a card' }));
 	const sheet = page.getByRole('dialog', { name: 'Scan cards' });
-	await expect(sheet.getByRole('button', { name: 'Choose a photo' })).toBeVisible();
+	await expect(sheet.getByRole('button', { name: 'Choose photos' })).toBeVisible();
 	return sheet;
 }
 

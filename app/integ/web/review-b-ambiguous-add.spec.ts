@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Locator, Page } from '@playwright/test';
-import { addCard, importCards, photo, printing, rows } from '../harness/server.ts';
-import { ALL_VIEWPORTS, expect, press, test } from '../harness/web.ts';
+import { addCard, importCards, printing, rows } from '../harness/server.ts';
+import { ALL_VIEWPORTS, expect, press, scanToReview, test } from '../harness/web.ts';
 
 /**
  * A scan of Kor Outfitter (zen 21) that comes back not certain: the server's real answer, with only its
@@ -16,9 +16,7 @@ async function bestGuess(page: Page): Promise<Locator> {
 			json: { ...(await real.json()), confidence: 'AMBIGUOUS', similarity: 0.55 },
 		});
 	});
-	await press(page.getByRole('button', { name: 'Scan a card' }));
-	const scanner = page.getByRole('dialog', { name: 'Scan cards' });
-	await scanner.locator('input[type=file]').setInputFiles(photo('single-zen-21.jpg'));
+	const scanner = await scanToReview(page, 'single-zen-21.jpg');
 	await expect(scanner.getByRole('heading', { level: 2 })).toHaveText('Best guess');
 	return scanner;
 }

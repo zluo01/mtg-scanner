@@ -1,5 +1,5 @@
 import type { Locator } from '@playwright/test';
-import { photo, type Server, snapshot } from '../harness/server.ts';
+import { type Server, snapshot } from '../harness/server.ts';
 import {
 	ALL_VIEWPORTS,
 	expect,
@@ -7,12 +7,13 @@ import {
 	press,
 	ready,
 	runClockOut,
+	scanToReview,
 	test,
 	type Viewport,
 } from '../harness/web.ts';
 
 // Every test here looks for something that must not happen (a card sent or stored, a sheet open after a
-// reload). The page's clock is taken after the scanner opens and before the photo is chosen; it holds
+// reload). The page's clock is taken once the review is shown; it holds
 // through the reload, Back and Forward (it is the browser context's); and it is run out (runClockOut,
 // README.md, "Where the expectation is that something does not happen") once the app has loaded again,
 // before the look. What a reload or Back and Forward set going: the review's page is left, and the app
@@ -22,9 +23,8 @@ import {
 // list of what a turn does not wait for.
 
 /**
- * The app opened with an earlier page in the tab before it (`/api/health`), the scanner opened and
- * Inferno Titan's photo chosen (the page's clock taken in between), its review shown; from the start, every
- * card the page sends to be added.
+ * The app opened with an earlier page in the tab before it (`/api/health`), Inferno Titan's photo taken and
+ * its review shown, then the page's clock taken; from the start, every card the page sends to be added.
  */
 async function review(server: Server, open: Fixtures['open'], vp: Viewport) {
 	const page = await open(server, vp);
@@ -35,11 +35,9 @@ async function review(server: Server, open: Fixtures['open'], vp: Viewport) {
 	await page.goto(`${server.lanUrl}/api/health`);
 	await page.goto(`${server.lanUrl}/`);
 	await ready(page);
-	await press(page.getByRole('button', { name: 'Scan a card' }));
-	const scanner = page.getByRole('dialog', { name: 'Scan cards' });
-	await page.clock.install();
-	await scanner.locator('input[type=file]').setInputFiles(photo('single-m11-146.jpg'));
+	const scanner = await scanToReview(page, 'single-m11-146.jpg');
 	await expect(scanner.getByRole('heading', { level: 2 })).toHaveText('Match found');
+	await page.clock.install();
 	return { page, scanner, adds };
 }
 
@@ -61,7 +59,7 @@ const VIEWS: Record<string, { title: string; reach: (scanner: Locator) => Promis
 
 // A reload and the browser's Back and Forward exist at every viewport.
 for (const vp of ALL_VIEWPORTS) {
-	test(`2b.cards.review.reload at ${vp}: a reload with "Match found" open stores nothing and drops the review with the sheet`, async ({
+	test(`2b.cards.review.reload at ${vp}: a reload with "Match found" open stores nothing and drops the review and its scan with the sheet`, async ({
 		server,
 		open,
 	}) => {
@@ -72,6 +70,9 @@ for (const vp of ALL_VIEWPORTS) {
 
 		await runClockOut(page);
 		await expect(page.locator('dialog[open]'), 'no sheet open').toHaveCount(0);
+		await expect(page.getByRole('button', { name: 'Scan a card' }), 'no scan waiting').toHaveAccessibleName(
+			'Scan a card',
+		);
 		expect(adds, 'no card sent').toEqual([]);
 		expect(snapshot(server), 'nothing stored').toEqual({ rows: [], photos: {} });
 	});

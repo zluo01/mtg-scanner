@@ -1,6 +1,14 @@
 import type { Locator, Page } from '@playwright/test';
-import { importCards, indexOf, photo } from '../harness/server.ts';
-import { expect, MOUSE_VIEWPORTS, press, runClockOut, test } from '../harness/web.ts';
+import { importCards, indexOf } from '../harness/server.ts';
+import {
+	choosePhotos,
+	expect,
+	MOUSE_VIEWPORTS,
+	press,
+	reviewLast,
+	runClockOut,
+	test,
+} from '../harness/web.ts';
 
 // The test looks for something that must not happen after a wheel or the End key (the page behind
 // scrolled). It takes the page's clock once, before the first sheet opens, and runs it out (runClockOut,
@@ -117,7 +125,8 @@ for (const vp of MOUSE_VIEWPORTS) {
 		// holds the focus is left first (where the focus goes is not stated), so End goes to the page.
 		await page.evaluate(() => window.scrollTo(0, 600));
 		const scanner = await SHEETS.scanner!(page);
-		await scanner.locator('input[type=file]').setInputFiles(photo('single-m11-146.jpg'));
+		await choosePhotos(scanner, 'single-m11-146.jpg');
+		await reviewLast(scanner);
 		await expect(scanner.getByRole('heading', { name: 'Match found' })).toBeVisible();
 		await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 		await record(page);

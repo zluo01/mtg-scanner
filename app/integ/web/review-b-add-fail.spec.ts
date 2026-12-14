@@ -1,6 +1,6 @@
 import type { Locator, Page, Route } from '@playwright/test';
-import { importCards, photo, rows, snapshot } from '../harness/server.ts';
-import { ALL_VIEWPORTS, expect, press, runClockOut, test } from '../harness/web.ts';
+import { importCards, rows, snapshot } from '../harness/server.ts';
+import { ALL_VIEWPORTS, expect, press, runClockOut, scanToReview, test } from '../harness/web.ts';
 
 // The tests of FAILURES look for something that must not happen after a failed Add (the review going,
 // something stored). Each takes the page's clock before Add and runs it out (runClockOut, README.md, "Where the
@@ -50,9 +50,7 @@ const FAILURES = [
 
 /** The scan of Kor Outfitter (zen 21) at "Match found". */
 async function matchFound(page: Page): Promise<Locator> {
-	await press(page.getByRole('button', { name: 'Scan a card' }));
-	const scanner = page.getByRole('dialog', { name: 'Scan cards' });
-	await scanner.locator('input[type=file]').setInputFiles(photo('single-zen-21.jpg'));
+	const scanner = await scanToReview(page, 'single-zen-21.jpg');
 	await expect(scanner.getByRole('heading', { level: 2 })).toHaveText('Match found');
 	return scanner;
 }

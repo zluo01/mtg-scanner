@@ -1,6 +1,15 @@
 import type { Locator, Page } from '@playwright/test';
-import { importCards, photo } from '../harness/server.ts';
-import { ALL_VIEWPORTS, expect, press, test, VIEWPORTS, type Viewport, viewportOf } from '../harness/web.ts';
+import { importCards } from '../harness/server.ts';
+import {
+	ALL_VIEWPORTS,
+	expect,
+	press,
+	scanToReview,
+	test,
+	VIEWPORTS,
+	type Viewport,
+	viewportOf,
+} from '../harness/web.ts';
 
 /** Ten sets and eleven artists, so that both find boxes of the filter sheet exist (past six entries). */
 const ELEVEN = `Count,Name,Edition,Collector Number
@@ -253,9 +262,7 @@ for (const vp of ALL_VIEWPORTS) {
 		open,
 	}) => {
 		const page = await open(server, vp);
-		await press(page.getByRole('button', { name: 'Scan a card' }));
-		const scanner = page.getByRole('dialog', { name: 'Scan cards' });
-		await scanner.locator('input[type=file]').setInputFiles(photo('single-zen-21.jpg'));
+		const scanner = await scanToReview(page, 'single-zen-21.jpg');
 		await press(scanner.getByRole('button', { name: 'Wrong card' }));
 		await press(scanner.getByRole('button', { name: 'Search instead' }));
 		await expect(scanner.getByRole('heading', { name: 'Find the card' })).toBeVisible();

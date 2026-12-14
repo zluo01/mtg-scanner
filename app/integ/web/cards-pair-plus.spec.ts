@@ -1,12 +1,10 @@
 import type { Locator, Page } from '@playwright/test';
-import { addCard, photo, printing, rows } from '../harness/server.ts';
-import { ALL_VIEWPORTS, expect, press, test } from '../harness/web.ts';
+import { addCard, printing, rows } from '../harness/server.ts';
+import { ALL_VIEWPORTS, expect, press, scanToReview, test } from '../harness/web.ts';
 
 /** The scanner opened from the page and `file` chosen: its review, once the photo is identified. */
 async function reviewOf(page: Page, file: string): Promise<Locator> {
-	await press(page.getByRole('button', { name: 'Scan a card' }));
-	const scanner = page.getByRole('dialog', { name: 'Scan cards' });
-	await scanner.locator('input[type=file]').setInputFiles(photo(file));
+	const scanner = await scanToReview(page, file);
 	await expect(scanner.getByRole('button', { name: 'Add', exact: true })).toBeVisible();
 	return scanner;
 }

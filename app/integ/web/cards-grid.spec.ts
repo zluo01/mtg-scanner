@@ -1,6 +1,13 @@
 import type { Page } from '@playwright/test';
-import { importCards, photo } from '../harness/server.ts';
-import { ALL_VIEWPORTS, assertGridMatchesLibrary, expect, press, test } from '../harness/web.ts';
+import { importCards } from '../harness/server.ts';
+import {
+	ALL_VIEWPORTS,
+	assertGridMatchesLibrary,
+	expect,
+	press,
+	scanToReview,
+	test,
+} from '../harness/web.ts';
 
 /** Four cards, each added at a time of its own, and Kor Outfitter held both not foil and foil. */
 const LIBRARY =
@@ -20,9 +27,7 @@ async function detail(page: Page, tile: string) {
 
 /** A photo scanned and added; the scanner closed. */
 async function scanAndAdd(page: Page, file: string) {
-	await press(page.getByRole('button', { name: 'Scan a card' }));
-	const sheet = page.getByRole('dialog', { name: 'Scan cards' });
-	await sheet.locator('input[type=file]').setInputFiles(photo(file));
+	const sheet = await scanToReview(page, file);
 	await press(sheet.getByRole('button', { name: 'Add', exact: true }));
 	await expect(sheet.getByRole('heading', { level: 2, name: 'Scan', exact: true })).toBeVisible();
 	await press(sheet.getByRole('button', { name: 'Close' }));

@@ -1594,7 +1594,10 @@ one was reproduced by at least two independent agents.
     Decided: fix. Plus and minus send the change, not the total.
 13. Closing the scanner while it is working on a photo does not stop
     it. The review of that photo is waiting the next time the scanner
-    opens. Decided: fix. Closing abandons the photo.
+    opens. Decided: fix. Closing abandons the photo. (Replaced on
+    2026-12-11 by scanning many cards in a row, Phase 5, Components 1:
+    closing only hides the scanner; the scans and the work on them stay
+    until the page is reloaded.)
 14. Both searches match a name's characters exactly. "Lim-Dul" without
     its accent, "narset parter" without its comma, and a name typed with
     a curly apostrophe find nothing. Decided: fix, with a fuzzy name
@@ -1643,7 +1646,11 @@ one was reproduced by at least two independent agents.
     inside "Wrong card?" and the search; the scanner's Foil choice
     lasting until a reload; the "Show the closest guesses" link of a scan that
     was not recognised; a file that is not a Moxfield collection being
-    refused with a message and nothing stored.
+    refused with a message and nothing stored. ("Closing abandons
+    anything not yet confirmed" replaced on 2026-12-11 for the scanner by
+    scanning many cards in a row, Phase 5, Components 1: closing only
+    hides the scanner and its scans stay until a reload; an Add pressed
+    still completes.)
     Behaviour of the same kind that turned up later, while the tests
     were written, is handled the same way without a new decision, under
     the rule that a rule the app follows gets a test: it is written into
@@ -1718,14 +1725,20 @@ one was reproduced by at least two independent agents.
     the server on its own and at the same moment. Decided: removed. One
     photo is one card. A photo in which more than one card is found is
     not taken: the scanner says "More than one card found. Scan one card
-    per photo.", and nothing is sent or stored.
+    per photo.", and nothing is sent or stored. (Replaced in part on
+    2026-12-11 by scanning many cards in a row, Phase 5, Components 1:
+    such a photo is still not sent or stored, but it is that scan's state
+    in the list, "More than one card found" with "Scan one card per
+    photo.", not a notice.)
 31. A photo dropped while another is being worked on. On a desktop the
     "Choose a photo" button is disabled while a photo is worked on, but
     a photo dropped onto the scanner was still taken: both were sent to
     the server, only the first one's review was shown, and the second
     card was lost without a word. Decided: fix. A dropped photo is taken
     only when the button could be pressed; one dropped while another is
-    being worked on is ignored.
+    being worked on is ignored. (Replaced on 2026-12-11 by scanning many
+    cards in a row, Phase 5, Components 1: every photo taken, chosen or
+    dropped joins a queue in order, and one identify at a time is sent.)
 
 ### Category 3
 

@@ -1,11 +1,12 @@
 import type { Locator, Page } from '@playwright/test';
-import { importCards, photo, printing, type Server } from '../harness/server.ts';
+import { importCards, printing, type Server } from '../harness/server.ts';
 import {
 	ALL_VIEWPORTS,
 	expect,
 	type Fixtures,
 	press,
 	runClockOut,
+	scanToReview,
 	test,
 	type Viewport,
 } from '../harness/web.ts';
@@ -177,9 +178,7 @@ for (const vp of ALL_VIEWPORTS) {
 				json: { ...(await real.json()), confidence: 'NO_MATCH', similarity: 0.3 },
 			});
 		});
-		await press(page.getByRole('button', { name: 'Scan a card' }));
-		const scanner = page.getByRole('dialog', { name: 'Scan cards' });
-		await scanner.locator('input[type=file]').setInputFiles(photo('single-m11-146.jpg'));
+		const scanner = await scanToReview(page, 'single-m11-146.jpg');
 		await expect(scanner.getByRole('heading', { level: 2 })).toHaveText('Not recognised');
 		await press(scanner.getByRole('button', { name: 'Search', exact: true }));
 		await expect(scanner.getByRole('heading', { level: 2 })).toHaveText('Find the card');
