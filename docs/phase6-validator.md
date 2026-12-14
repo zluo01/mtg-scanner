@@ -934,6 +934,17 @@ Read on 10 December at 05:39.
   872 MiB. On a 30 Mbit/s link fifteen photos take 8.8 s where they took
   7.3 s, the upload being larger.
 
+On the last state (commit `f6567bf`): `make check` passes, 305 tests;
+`make integ` passes, 238 and 2,110 tests, and the route check with it;
+`make ui` passes, 23 screens, the references of the nine scanner screens
+that changed saved anew; the container image builds, and finds and
+identifies photos. The performance baseline was saved again there, 49
+items (the two that served the detector and its runtime to the browser
+gone; a find and two presses new). Against the baseline of the day
+before, a 12 MP scan went from 590 to 456 ms and a page's first scan from
+851 to 492 ms; the two runs are a day apart, so that is a direction and
+not a measure.
+
 | Category | Stage | Agent | Model | Input tokens | Cache write tokens | Cache read tokens | Output tokens | Cost (USD) |
 |----------|-------|-------|-------|--------------|--------------------|-------------------|---------------|------------|
 | Many cards in a row | Scan | How the scanner should take many photos; investigator A | `claude-opus-5-5` | 110 | 300,440 | 10,322,273 | 55,382 | 4.67 |
