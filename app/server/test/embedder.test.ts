@@ -1,11 +1,19 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
 import sharp from 'sharp';
-import { coreThreads, createEmbedder, l2Normalize, preprocess, readCpuinfo } from '../src/embedder.ts';
+import {
+	coreThreads,
+	cpuLimit,
+	createEmbedder,
+	l2Normalize,
+	preprocess,
+	readCpuinfo,
+	readCpuMax,
+} from '../src/embedder.ts';
 import { FAKE_JPEG, model, RUNTIME_TELEMETRY, tempDir } from './helpers.ts';
 
 // This process's cache folder, set before any session: the runtime's telemetry would keep its files here.
@@ -129,6 +137,42 @@ test('a pass gets one thread per physical core of a /proc/cpuinfo listing, and n
 	const noCores = 'processor\t: 0\nBogoMIPS\t: 50.00\n\nprocessor\t: 1\nBogoMIPS\t: 50.00\n';
 	assert.deepEqual(coreThreads(noCores), {});
 	assert.deepEqual(coreThreads(readCpuinfo(path.join(os.tmpdir(), 'no-such-cpuinfo'))), {});
+});
+
+test('a pass gets no more threads than the whole CPUs its control group may use, read from the cpu.max of its own group', async () => {
+	const processor = (n: number) => `processor\t: ${n}\nphysical id\t: 0\ncore id\t\t: ${n}\n`;
+	const twelve = Array.from({ length: 12 }, (_, n) => processor(n)).join('\n');
+	// What Docker writes for --cpus 4, for 2.5 and for half a CPU; no limit; nothing to read.
+	assert.equal(cpuLimit('400000 100000\n'), 4);
+	assert.equal(cpuLimit('250000 100000\n'), 2.5);
+	assert.equal(cpuLimit('max 100000\n'), Infinity);
+	assert.equal(cpuLimit(''), Infinity);
+	assert.equal(cpuLimit('400000\n'), Infinity, 'no period');
+	assert.deepEqual(coreThreads(twelve, cpuLimit('400000 100000\n')), { intraOpNumThreads: 4 });
+	assert.deepEqual(coreThreads(twelve, 2.5), { intraOpNumThreads: 2 }, 'whole CPUs');
+	assert.deepEqual(coreThreads(twelve, 0.5), { intraOpNumThreads: 1 }, 'never none');
+	assert.deepEqual(coreThreads(twelve, 16), { intraOpNumThreads: 12 }, 'a limit above the cores');
+	assert.deepEqual(coreThreads(twelve, cpuLimit('max 100000\n')), { intraOpNumThreads: 12 });
+	assert.deepEqual(coreThreads('', 4), { intraOpNumThreads: 4 }, 'no listing, a limit');
+
+	// The group is the process's own: the path /proc/self/cgroup names, under the mounted hierarchy.
+	const { dir, cleanup } = await tempDir();
+	after(cleanup);
+	await mkdir(path.join(dir, 'sys/docker/abc'), { recursive: true });
+	await writeFile(path.join(dir, 'sys/docker/abc/cpu.max'), '400000 100000\n');
+	await writeFile(path.join(dir, 'cgroup'), '0::/docker/abc\n');
+	assert.equal(readCpuMax(path.join(dir, 'cgroup'), path.join(dir, 'sys')), '400000 100000\n');
+	// In a container the group is the root of what it sees.
+	await writeFile(path.join(dir, 'sys/cpu.max'), 'max 100000\n');
+	await writeFile(path.join(dir, 'rooted'), '0::/\n');
+	assert.equal(readCpuMax(path.join(dir, 'rooted'), path.join(dir, 'sys')), 'max 100000\n');
+	// A listing that names no group of the unified hierarchy: the root's.
+	await writeFile(path.join(dir, 'named'), '1:net_cls:/\n');
+	assert.equal(readCpuMax(path.join(dir, 'named'), path.join(dir, 'sys')), 'max 100000\n');
+	// A group with no cpu.max (the machine's own root), and a system with no control groups to read.
+	await writeFile(path.join(dir, 'elsewhere'), '0::/user.slice\n');
+	assert.equal(readCpuMax(path.join(dir, 'elsewhere'), path.join(dir, 'sys')), '');
+	assert.equal(readCpuMax(path.join(dir, 'no-such-file'), path.join(dir, 'sys')), '');
 });
 
 test('createEmbedder gets as far as loading the model', async () => {

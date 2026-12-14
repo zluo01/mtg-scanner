@@ -3,6 +3,9 @@
 #   docker compose up --build            # mounts ./data; or DATA_DIR=/elsewhere docker compose up --build
 #   open http://localhost:3000
 #
+# The container may use 4 CPUs and 2 GiB of memory, with no swap on top. At the memory limit the kernel
+# ends the server and Compose starts it again.
+#
 # DATA_DIR must already contain the provisioned index and models
 # (see docs/phase5-interface.md). The SQLite database and scan photos are
 # created inside it on first run.
@@ -19,4 +22,7 @@ services:
     environment:
       DATA_DIR: /data
       PORT: "3000"
+    cpus: 4
+    mem_limit: 2g
+    memswap_limit: 2g
     restart: unless-stopped

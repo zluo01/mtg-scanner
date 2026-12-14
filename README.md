@@ -185,6 +185,9 @@ make compose-up                       # docker compose up --build, from the root
 make compose-down
 ```
 
+Compose gives the container at most 4 CPUs and 2 GiB of memory
+(`docker-compose.yml`); the server sizes its threads to that CPU limit.
+
 The data directory is mounted at `/data`; the database and photos are
 written into it, so it is the only thing to back up.
 

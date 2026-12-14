@@ -679,7 +679,9 @@ A pass through the model uses one thread per physical core, the
 runtime's own default count, read by the server from `/proc/cpuinfo` (12
 on the dev machine) and given to the runtime, which then pins none of its
 threads; where the listing names no core, the runtime's default
-(Experiment 10). This is not a setting. Until 2026-12-12 it was as many
+(Experiment 10). In a container with a limit on its CPUs the count is no
+more than the limit's whole CPUs, read from the `cpu.max` of the
+process's own control group (Experiment 13). This is not a setting. Until 2026-12-12 it was as many
 as the machine has cores, at most 8; the `EMBED_THREADS` variable that
 once overrode that was removed in [Phase 6](phase6-validator.md). The
 detector's run in the find worker is given the same count, and runs with
@@ -863,6 +865,13 @@ since onnxruntime-node has no build for its C library.
 `bundle/mtg-scanner-image-<date>.tgz` (`docker save`, gzipped: 85 MB for
 the 252 MB image), for a machine that has Docker but not the repository;
 `docker load -i` reads the file as it is.
+
+`docker-compose.yml` gives the container 4 CPUs (`cpus`, a share of
+processor time the kernel enforces, not cores set aside) and 2 GiB of
+memory, with `memswap_limit` the same so that it has no swap on top; at
+the memory limit the kernel ends the server and Compose starts it again.
+The container holds 0.9 to 1.2 GiB, and a scan in it takes 0.76 s where
+it takes 0.55 s without the CPU limit (Experiment 13).
 
 ## Experiments
 
@@ -2088,6 +2097,69 @@ throttling does not reach a worker, Experiment 11); what slowed the identifies o
 the tree as it was in some end-to-end runs; and why 2 detector threads
 made a batch slower in the threads sitting and not in the one after it.
 
+### Experiment 13: A limit on the container's CPUs, and the threads (2026-12-13)
+
+#### Hypothesis
+
+The Compose file was given limits: 4 CPUs and 2 GiB. The server starts one
+thread per physical core for each model, read from `/proc/cpuinfo`, and in
+a container that file still lists the machine's cores (12 here). Expected:
+twelve threads a model inside a share of 4 CPUs use the share up early in
+each period and are stopped by the kernel for the rest of it, so a scan
+takes much longer than 4 CPUs need make it; with as many threads as the
+limit, less so.
+
+#### Setup
+
+- The image on scratch data (the real index and models mounted
+  read-only), each arrangement started twice, in turn, in one sitting on
+  the dev machine at rest: without limits; with the Compose file's limits,
+  started by Compose itself; and, before any change to the server, with
+  the same limits and a `/proc/cpuinfo` of four cores mounted in its
+  place, so that the server started four threads a model.
+- Twelve real 12 MP phone photos, shrunk to 2048 px as the page sends
+  them: each found (`POST /api/find`) and its cut-out identified
+  (`POST /api/identify`), eight one at a time, then all twelve as the
+  page's queue sends them (one find and one identify on their way at a
+  time), twice.
+- The kernel's own count of the container's stops: `nr_throttled` and
+  `throttled_usec` in its control group's `cpu.stat`.
+- Then the same after the change, the image rebuilt.
+
+#### Results
+
+Before the change (two starts of each; times are medians of a start):
+
+| Arrangement | Find | Identify | One photo | Twelve photos | Periods the kernel stopped it in | Time stopped, all threads |
+|-------------|------|----------|-----------|---------------|----------------------------------|---------------------------|
+| No limit | 102 / 101 ms | 442 / 454 ms | 557 / 554 ms | 5.1 to 5.6 s | none | none |
+| 4 CPUs, twelve threads a model | 143 / 149 ms | 1,254 / 1,228 ms | 1,397 / 1,373 ms | 15.5 to 16.0 s | 441 of 465, 431 of 457 | 382 s, 377 s |
+| 4 CPUs, four threads a model | 101 / 104 ms | 663 / 660 ms | 768 / 770 ms | 7.8 to 8.3 s | 81 of 244, 64 of 252 | 8.5 s, 8.6 s |
+
+After the change, the server reading the limit itself:
+
+| Arrangement | Find | Identify | One photo | Twelve photos | Periods the kernel stopped it in | Threads of the process |
+|-------------|------|----------|-----------|---------------|----------------------------------|------------------------|
+| No limit | 104 / 103 ms | 459 / 450 ms | 561 / 553 ms | 5.0 to 5.2 s | none | 39 |
+| The Compose file's limits | 105 / 106 ms | 661 / 663 ms | 759 / 769 ms | 7.8 to 8.0 s | 72 of 245, 78 of 246 | 23, 22 |
+
+Compose applies the limits as written: the container reports 4 CPUs and
+2 GiB for memory and for memory with swap. Its memory stayed between 0.94
+and 1.18 GiB in every arrangement.
+
+#### Verdict
+
+Adopted (decision 39). With a thread per core of the machine inside a
+share of 4 CPUs the kernel stopped the container in about 95% of its periods and
+a scan took two and a half times as long as without a limit; with as many
+threads as the limit, 1.4 times. The server now takes the limit from the
+`cpu.max` of its own control group and starts no more threads than its
+whole CPUs; without a limit, and outside a container, nothing changes.
+onnxruntime's documentation says its default is the machine's physical
+cores and does not speak of containers; Node's
+`os.availableParallelism()` follows a pinning to processors, not a share
+of time, so neither gives the count.
+
 ## Validation
 
 1. **Functional**: scan a card from the phone camera -> correct match in the library.
@@ -2217,6 +2289,7 @@ Experiment 1.
 - [~] Export scripts and the server defaulted to `~/.config/mtg-scanner` -- Superseded: a settings directory is the wrong home for 700 MB of data; everything now defaults to the repository's gitignored `data/`, where the data actually lived
 - [x] Data bundle: `make bundle` packs the four provisioned files into one `.tar.gz` (about 540 MB; the encoder weights do not compress) and `make unbundle` restores it into `DATA_DIR`, so a second machine skips the training pipeline; shared as a download, not in git
 - [x] Image export: `make docker-export` builds the image and saves it as `bundle/mtg-scanner-image-<date>.tgz` (`docker save`, gzipped, 85 MB); the archive holds the image just built, tagged `mtg-scanner:local`, and `docker load -i` loads it (2026-12-13)
+- [x] Limits in the Compose file (decision 39, Experiment 13): 4 CPUs and 2 GiB with no swap on top; the server's threads follow the CPU limit of its control group (`cpuLimit`, `readCpuMax`, `sessionThreads` in `embedder.ts`, with a unit test), so a scan under the limit takes 0.76 s, not 1.4 s
 - [x] Delete the untracked `backend/` directory (Rust axum server, 25 GB `target/`) -- removed
 - [x] Node 26 (`engines` `>=26` in `app/` and `app/server/`; 26 is the LTS line since 2026-10-28), with no change to the code. What the release notes of 25 and 26 hold for it: Node no longer ships Corepack (25.0.0), so pnpm 12 comes from pnpm's own installer, a native program that runs the Node on the PATH; `DatabaseSync` keeps its name, since `Database` (26.11.0) is a documentation-only deprecation (DEP0210) that Node 26 before 26.11 does not have; SQLite's defensive mode is on by default (25.5.0, and already in 24.14.0); type stripping is stable (25.2.0, 24.12.0) and `--experimental-transform-types` is gone (26.0.0), which the code, `erasableSyntaxOnly`, never used; `fetch` is Undici 8 (26.0.0); coverage leaves out erased TypeScript lines (26.3.0), which changed no count -- verified on 26.15.0: `pnpm install --frozen-lockfile` (nothing changed), `make check` (284 tests; the coverage table the same as on 24.16.0, line for line), `make integ` (2,257 tests), the route check, `make ui` (22 screens against the references), `make parity` (the same figures as on 24.16.0), and the server as `make start` and `make dev` start it, through an identify, an add and SIGTERM; no warning from Node anywhere, as on 24.16.0
 - [x] Container on distroless Node 26 (`gcr.io/distroless/nodejs26-debian13`), 267 MB where `node:24-slim` gave 317: the build stages on `node:26-slim` with pnpm from pnpm's own image, onnxruntime-node's install script (the 285 MB CUDA and TensorRT download) not run (`allowBuilds`), tests and tooling kept out of the build context, `ORT_DISABLE_TELEMETRY=1` in the image as in the code -- verified with the image on scratch data: health, the page, its script, the wasm and the detector model served, a photo identified (Inferno Titan, m11 146), a card added and read back with its photo, uid 1000, `docker stop` in 0.6 s; a trace of the container's process through start and a scan shows no outgoing connection (Container, above, for the other bases tried)
@@ -2400,6 +2473,13 @@ unidentified badge; fail-fast startup; single container; one exposed port.
     find worker and the scan worker (the server's). This replaces the
     detector and the straightening of decision 37; the photo's work stays
     off the page's thread. No new dependency.
+39. **Limits on the container, and threads within them** (2026-12-13,
+    the owner's decision; Experiment 13). The Compose file gives the
+    container 4 CPUs and 2 GiB of memory with no swap on top. The server
+    starts no more threads for a model than the whole CPUs its control
+    group may use (`cpu.max`), and never more than the physical cores:
+    with the machine's twelve inside a share of 4 CPUs a scan took 1.4 s,
+    with four 0.76 s, against 0.55 s without a limit. Not a setting.
 
 Carried forward to a cloud deployment, when one is planned: the same Hono
 app in a managed container; the data directory maps to object storage

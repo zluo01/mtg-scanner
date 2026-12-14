@@ -15,7 +15,7 @@ import { Worker } from 'node:worker_threads';
 import { HTTPException } from 'hono/http-exception';
 import { InferenceSession, Tensor } from 'onnxruntime-node';
 import sharp from 'sharp';
-import { coreThreads, readCpuinfo } from './embedder.ts';
+import { sessionThreads } from './embedder.ts';
 import { badRequest, fromWorkerFailure, type WorkerFailure } from './errors.ts';
 import { CARD_HEIGHT, CARD_WIDTH, type Pixels, type Quad, rectifyCard } from './rectify.ts';
 import { boxCorners, decodeOutput, nms, normalizePortrait } from './yolo-decode.ts';
@@ -120,14 +120,15 @@ export async function findCard(photo: Uint8Array, detect: Detect): Promise<Found
 
 /** The detector's session, loaded once. */
 export async function createDetector(modelPath: string): Promise<Detect> {
-	// One thread per physical core, given, as the encoder's session has it (`coreThreads`, embedder.ts), so that
-	// the runtime pins none; its CPU memory arena off, so that the memory of the largest run is not kept for the
-	// next: about 90 MiB less after a batch, for a find about 3 ms longer (Experiment 12).
+	// One thread per physical core and no more than the container's limit, given, as the encoder's session has
+	// it (`sessionThreads`, embedder.ts), so that the runtime pins none; its CPU memory arena off, so that the
+	// memory of the largest run is not kept for the next: about 90 MiB less after a batch, for a find about 3 ms
+	// longer (Experiment 12).
 	const session = await InferenceSession.create(modelPath, {
 		executionProviders: ['cpu'],
 		graphOptimizationLevel: 'all',
 		enableCpuMemArena: false,
-		...coreThreads(readCpuinfo()),
+		...sessionThreads(),
 	});
 	// Another model in the detector's place (the encoder, say) is refused at the start, as the encoder's session
 	// refuses one in its place, rather than failing every find.

@@ -8,6 +8,7 @@
  * (`training/scripts/export_siglip2_onnx.py`) L2-normalises its output.
  */
 import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { InferenceSession, Tensor } from 'onnxruntime-node';
 import sharp from 'sharp';
 import { badRequest } from './errors.ts';
@@ -67,15 +68,19 @@ export function l2Normalize(v: Float32Array): Float32Array {
 
 /**
  * The threads of a pass from a `/proc/cpuinfo` listing: one per physical core, its distinct pairs of `physical
- * id` and `core id` (Node counts only logical CPUs); none given where it names no core.
+ * id` and `core id` (Node counts only logical CPUs), and no more than the whole CPUs of `limit`, the CPUs the
+ * process may use (`cpuLimit`): in a container the listing is still the machine's, and with a thread per core
+ * of the machine inside a limit of 4 CPUs the kernel stops the container for most of every period (Phase 5,
+ * Experiment 13). None given where the listing names no core and there is no limit.
  */
-export function coreThreads(cpuinfo: string): { intraOpNumThreads?: number } {
+export function coreThreads(cpuinfo: string, limit = Infinity): { intraOpNumThreads?: number } {
 	const cores = new Set<string>();
 	for (const processor of cpuinfo.split(/\n\s*\n/)) {
 		const core = /^core id\s*:\s*(\d+)/m.exec(processor)?.[1];
 		if (core !== undefined) cores.add(`${/^physical id\s*:\s*(\d+)/m.exec(processor)?.[1]}:${core}`);
 	}
-	return cores.size > 0 ? { intraOpNumThreads: cores.size } : {};
+	const threads = Math.min(cores.size || Infinity, Math.max(1, Math.floor(limit)));
+	return Number.isFinite(threads) ? { intraOpNumThreads: threads } : {};
 }
 
 /** The system's listing of its processors, or nothing where there is none to read. */
@@ -87,17 +92,41 @@ export function readCpuinfo(file = '/proc/cpuinfo'): string {
 	}
 }
 
+/**
+ * The CPUs a control group may use, from its `cpu.max` (cgroup v2: the time it may run in each period, then
+ * the period; "max" for no limit): what `docker run --cpus` and Compose's `cpus` set. Infinity where there is
+ * no limit or nothing to read.
+ */
+export function cpuLimit(cpuMax: string): number {
+	const [quota, period] = cpuMax.trim().split(/\s+/).map(Number);
+	return quota! > 0 && period! > 0 ? quota! / period! : Infinity;
+}
+
+/** The `cpu.max` of this process's own control group, or nothing where there is none to read. */
+export function readCpuMax(cgroup = '/proc/self/cgroup', root = '/sys/fs/cgroup'): string {
+	try {
+		const own = /^0::(.*)$/m.exec(readFileSync(cgroup, 'utf8'))?.[1] ?? '';
+		return readFileSync(path.join(root, own, 'cpu.max'), 'utf8');
+	} catch {
+		return '';
+	}
+}
+
+/** The threads of a session's pass on this machine, within this container's limit. */
+export const sessionThreads = () => coreThreads(readCpuinfo(), cpuLimit(readCpuMax()));
+
 export async function createEmbedder(modelPath: string): Promise<Embedder> {
 	// Stops onnxruntime's telemetry for a session a main thread makes (make parity), not via startScanWorker.
 	process.env.ORT_DISABLE_TELEMETRY = '1';
 	// One thread per physical core, the runtime's default count, but given: by default the runtime pins its
 	// threads, one to each core but the first, which it leaves to the calling thread, and the scan worker's
 	// thread is often put on a pinned core, where a pass takes about 30% longer. Given a count, it pins none
-	// (Phase 5, Experiment 10). Where the cores cannot be read, the runtime's default.
+	// (Phase 5, Experiment 10). Where the cores cannot be read, the runtime's default. In a container with a
+	// limit on its CPUs, no more threads than the limit (`coreThreads`).
 	const session = await InferenceSession.create(modelPath, {
 		executionProviders: ['cpu'],
 		graphOptimizationLevel: 'all',
-		...coreThreads(readCpuinfo()),
+		...sessionThreads(),
 	});
 	if (!session.inputNames.includes(INPUT_NAME) || !session.outputNames.includes(OUTPUT_NAME)) {
 		throw new Error(
