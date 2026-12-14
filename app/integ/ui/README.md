@@ -41,7 +41,7 @@ its photo. All card art is the harness's one stand-in picture. Each screen at th
 | `settings-imported`                           | An import's result with a skipped row, and its notice                                    |
 | `settings-refused`                            | An import refused, with the server's message                                             |
 | `scanner`, `scanner-working`                  | Taking photos, with no scan yet; one photo being identified                              |
-| `scanner-scans`                               | Taking photos, the strip of the last five of seven scans, each in another state          |
+| `scanner-scans`                               | Taking photos, the strip of seven scans, each in another state, the newest in view       |
 | `scans-list`                                  | The list of those seven scans: a row in each state, "Add 1"                              |
 | `review-match`, `review-guess`, `review-none` | Match found for a card held, Best guess, Not recognised (each opened from the list)      |
 | `review-printings`, `review-find`             | Pick the printing; Find the card before a word is typed                                  |

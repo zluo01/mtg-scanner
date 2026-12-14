@@ -193,8 +193,9 @@ const SCREENS: Record<string, Screen> = {
 	'scanner-scans': {
 		reach: async (page) => {
 			const scanning = await everyState(page);
-			// The strip shows the last five.
-			await expect(scanning.getByRole('listitem')).toHaveCount(5);
+			// The strip holds every scan and scrolls sideways; the newest is in view.
+			await expect(scanning.getByRole('listitem')).toHaveCount(7);
+			await expect(scanning.getByRole('listitem').last()).toBeInViewport({ ratio: 1 });
 		},
 	},
 	'scans-list': {

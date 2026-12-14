@@ -228,7 +228,7 @@ environment the runtime reads, before either model is loaded. There is nothing f
   phone's camera, **Choose photos** picks one or several from the library
   or your files, and on a desktop photos can be dropped on it. Keep taking
   photos, one card each: they are identified in the background, one after
-  another, while a strip shows the last few and a line counts them ("5
+  another, while a strip shows them and a line counts them ("5
   photos, 2 being identified"). When you are done, **Review 5** lists them
   in the order taken: the printing found for each, or what went wrong (no
   card found, more than one card, not recognised, scan failed, with Try

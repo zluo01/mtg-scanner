@@ -14,7 +14,7 @@
  * from the accept list iOS transcodes to JPEG on selection.
  */
 import { Camera, Check, ChevronRight, CircleQuestionMark, Images, X } from '@lucide/solid';
-import { createSignal, For, Match, Show, Switch, useContext } from 'solid-js';
+import { createEffect, createSignal, For, Match, Show, Switch, useContext } from 'solid-js';
 import { ScanReview } from '~/components/ScanReview';
 import { Badge } from '~/components/ui/Badge';
 import { Button } from '~/components/ui/Button';
@@ -35,8 +35,6 @@ import { notify } from '~/lib/toast';
 const ACCEPT = 'image/jpeg,image/png,image/webp';
 const isHeic = (file: File) => /^image\/hei[cf]$/i.test(file.type) || /\.hei[cf]$/i.test(file.name);
 const isTouch = () => window.matchMedia('(pointer: coarse)').matches;
-/** How many of the last scans the strip shows. */
-const STRIP = 5;
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -366,11 +364,7 @@ export function Scanner(props: { open: boolean; onClose: () => void; scans: Scan
 						</Show>
 
 						<Show when={scans().length > 0}>
-							<ul aria-label="Last scans" class="mt-4 flex gap-3">
-								<For each={scans().slice(-STRIP)} keyed={(s) => s.key}>
-									{(scan) => <StripItem scan={scan()} />}
-								</For>
-							</ul>
+							<Strip scans={scans()} />
 						</Show>
 					</div>
 					<Show when={scans().length > 0}>
@@ -403,6 +397,26 @@ export function Scanner(props: { open: boolean; onClose: () => void; scans: Scan
 	);
 }
 
+/**
+ * The strip: every scan in the order taken, in a row that scrolls sideways, edge to edge of the sheet. The
+ * top padding is room for the marks, which stand out of their tiles and which a scrolling box would cut.
+ */
+function Strip(props: { scans: readonly Scan[] }) {
+	let el!: HTMLUListElement;
+	// A photo just taken is at the end: bring it into view, when the strip appears and with each new photo.
+	createEffect(
+		() => props.scans.length,
+		() => el.scrollTo({ left: el.scrollWidth }),
+	);
+	return (
+		<ul ref={el} aria-label="Scans" class="-mx-5 mt-2.5 flex gap-3 overflow-x-auto px-5 pt-1.5">
+			<For each={props.scans} keyed={(s) => s.key}>
+				{(scan) => <StripItem scan={scan()} />}
+			</For>
+		</ul>
+	);
+}
+
 /** A scan in the strip: its cut-out with a mark of its state, and the state in words for assistive technology. */
 function StripItem(props: { scan: Scan }) {
 	const kind = () => kindOf(props.scan);
@@ -412,7 +426,7 @@ function StripItem(props: { scan: Scan }) {
 		return words && name ? `${words}: ${name}` : (words ?? name);
 	};
 	return (
-		<li class="relative w-16">
+		<li class="relative w-16 shrink-0">
 			<Cutout scan={props.scan} class="w-16" />
 			<span class="sr-only">{label()}</span>
 			<Switch>

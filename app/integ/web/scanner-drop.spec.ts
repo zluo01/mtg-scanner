@@ -64,7 +64,8 @@ async function holdIdentify(page: Page) {
 }
 
 /** The strip's scans, in the order taken, as it names them. */
-const strip = (sheet: Locator) => sheet.getByRole('list', { name: 'Last scans' }).getByRole('listitem');
+const strip = (sheet: Locator) =>
+	sheet.getByRole('list', { name: 'Scans', exact: true }).getByRole('listitem');
 
 // Drag and drop exists where a mouse is used.
 for (const vp of MOUSE_VIEWPORTS) {

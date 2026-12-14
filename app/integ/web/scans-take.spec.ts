@@ -13,7 +13,8 @@ import {
 } from '../harness/web.ts';
 
 /** The strip's scans, in the order taken, as it names them. */
-const strip = (sheet: Locator) => sheet.getByRole('list', { name: 'Last scans' }).getByRole('listitem');
+const strip = (sheet: Locator) =>
+	sheet.getByRole('list', { name: 'Scans', exact: true }).getByRole('listitem');
 
 /** Azusa's Many Journeys as the scanner names it: the index holds a row per face, so the name is the route's own. */
 const AZUSA = "Azusa's Many Journeys";
