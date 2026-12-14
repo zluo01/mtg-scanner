@@ -5,7 +5,6 @@ export interface Config {
 	dataDir: string;
 	dbPath: string;
 	scansDir: string;
-	modelsDir: string;
 	indexPath: string;
 	metadataPath: string;
 	embedModelPath: string;
@@ -32,7 +31,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
 		dataDir,
 		dbPath: path.join(dataDir, 'cards.db'),
 		scansDir: path.join(dataDir, 'scans'),
-		modelsDir: path.join(dataDir, 'models'),
 		indexPath: path.join(dataDir, 'index', 'card_index.faiss'),
 		metadataPath: path.join(dataDir, 'index', 'card_metadata.parquet'),
 		embedModelPath: path.join(dataDir, 'models', 'siglip2-base.onnx'),

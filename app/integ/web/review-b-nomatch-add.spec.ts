@@ -41,12 +41,19 @@ async function searched(page: Page, azusa: Printing): Promise<{ scanner: Locator
 const label = (p: { set_code: string; collector_number: string }) =>
 	`${p.set_code.toUpperCase()} ${p.collector_number}`;
 
-/** Every request the page sends from now on that could store something: any but a GET and the identify. */
+/**
+ * Every request the page sends from now on that could store something: any but a GET, the find and the
+ * identify (neither stores anything).
+ */
 function writes(page: Page): string[] {
 	const sent: string[] = [];
 	page.on('request', (r) => {
 		const { pathname } = new URL(r.url());
-		if (pathname.startsWith('/api/') && r.method() !== 'GET' && pathname !== '/api/identify')
+		if (
+			pathname.startsWith('/api/') &&
+			r.method() !== 'GET' &&
+			!['/api/find', '/api/identify'].includes(pathname)
+		)
 			sent.push(`${r.method()} ${pathname}`);
 	});
 	return sent;

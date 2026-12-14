@@ -1,19 +1,7 @@
 import assert from 'node:assert/strict';
-import { registerHooks } from 'node:module';
 import { test } from 'node:test';
-import type { Quad } from '../src/lib/rectify.ts';
+import { fileToBitmap } from '../src/lib/scan-pipeline.ts';
 import { withGlobal } from './helpers.ts';
-
-// scan-pipeline.ts loads the detector (yolo.ts), whose two `?url` imports Vite turns into the address of an
-// asset. Node has no such import, so here they are answered with an empty address, which only detection reads.
-const hooks = registerHooks({
-	resolve: (specifier, context, next) =>
-		specifier.endsWith('?url')
-			? { url: 'data:text/javascript,export default ""', shortCircuit: true }
-			: next(specifier, context),
-});
-const { cutOut, fileToBitmap } = await import('../src/lib/scan-pipeline.ts');
-hooks.deregister();
 
 /** A decoded photo, as far as the downscale reads it. */
 type Bitmap = { width: number; height: number; close(): void };
@@ -35,8 +23,8 @@ async function createImageBitmap(source: Blob | Bitmap, options: ImageBitmapOpti
 	};
 }
 
-// Phase 5: "Photos are downscaled to 2048 px on the long side before detection so 48 MP shots stay within
-// mobile canvas limits"; scan-pipeline.ts: the longest side "a photo is reduced to".
+// Phase 5: "Photos are downscaled to 2048 px on the long side before they are sent, so that 48 MP shots stay
+// within mobile canvas limits"; scan-pipeline.ts: the longest side "a photo is reduced to".
 test('a photo is downscaled to 2048 px on its long side, keeping its shape; one no longer than that keeps its size', async () => {
 	const decoded = (width: number, height: number) =>
 		withGlobal('createImageBitmap', createImageBitmap, async () => {
@@ -52,23 +40,4 @@ test('a photo is downscaled to 2048 px on its long side, keeping its shape; one 
 	// Reduced, never enlarged.
 	assert.deepEqual(await decoded(2048, 1536), [2048, 1536]);
 	assert.deepEqual(await decoded(1600, 1200), [1600, 1200]);
-});
-
-// Phase 6, open decision 30: one photo is one card; a photo in which more than one card is found is not taken.
-// scan-pipeline.ts: nothing of a photo that is not taken is cut out.
-test('a photo in which several cards are found, or none, is not cut out: only how many were found is given', async () => {
-	const corners: Quad = [
-		[0, 0],
-		[63, 0],
-		[63, 88],
-		[0, 88],
-	];
-	const found = (n: number) => async () => Array.from({ length: n }, () => corners);
-	const photo = {} as ImageBitmap;
-
-	// A card is cut out by rectify.ts, which needs the browser's images and canvases; Node has none, so a card
-	// cut out here would make the call fail.
-	assert.deepEqual(await cutOut(photo, found(3)), { found: 3, jpeg: null });
-	assert.deepEqual(await cutOut(photo, found(2)), { found: 2, jpeg: null });
-	assert.deepEqual(await cutOut(photo, found(0)), { found: 0, jpeg: null });
 });

@@ -320,8 +320,11 @@ A file of `web/`, `*.spec.ts`, run by Playwright. Import `test`, `expect` and th
   them on the scanner's "Choose photos" input (`openScanner(page)` opens the scanner first). "A photo, then
   its review" is one helper, `scanToReview(page, file, { foil })`: the scanner opened, the photo chosen,
   "Review N", and the row opened once identified. `identifyRequests(page, { hold, fail, change })` holds,
-  fails or relabels the identify answers by their number. `scansDone(scanner, n)` waits for `n` photos to
-  be worked on one at a time, so that a wait for several scans is several waits, each within the bound.
+  fails or relabels the identify answers by their number. A photo's card is found by the server
+  (`POST /api/find`, Phase 5, Experiment 12): a test that needs a photo to wait while its card is looked
+  for holds that request with `page.route('**/api/find', ...)`, as the scanner's close tests do.
+  `scansDone(scanner, n)` waits for `n` photos to be worked on one at a time, so that a wait for several
+  scans is several waits, each within the bound.
 - A file the app downloads is taken through Playwright's download event: start
   `const saved = page.waitForEvent('download')` before the action (it is bounded, like every action),
   then read the file through `await bounded('the download', (await saved).path())`, `bounded` from
@@ -567,7 +570,8 @@ as long as they took while it held them. The 40-round rule it replaces, and its 
 **The `measured.json` in the tree** was taken on 2026-12-08 (02:57 UTC) by this rule, with jobs of
 six events: five jobs at once in an 18 GiB scope (a job took 3.7 GB, the server then holding two scan
 workers, each with a model of its own; Phase 6, decision 38; it holds one since Phase 5, Experiment 10,
-and the file was not measured again), on a machine busy with other work as it
+and beside it, since Phase 5, Experiment 12, the find worker with the detector, which the browser no
+longer runs; the file was not measured again), on a machine busy with other work as it
 usually is (load average 19 at the start), two rounds, `waitMs` 10885. The slowest single event was an
 identify request of 3.6 s. The measurement took under a minute. It replaces the one of 2026-12-05
 (`waitMs` 12692, six jobs at once, a job 3.0 GB), taken when the server held one model. A copy of the

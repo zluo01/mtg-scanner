@@ -31,6 +31,8 @@ import { IN_PAGE, onScreen } from './measures.ts';
  */
 export const LIBRARY = 3500;
 export const MEGAPIXELS = [12, 48] as const;
+/** The JPEG quality the page shrinks a photo at (web/src/lib/scan-pipeline.ts, QUALITY), in sharp's scale. */
+const SHRUNK_QUALITY = 90;
 
 /** What an item gives: the figures the table shows, and its result, saved whole. */
 export interface Measured {
@@ -242,17 +244,26 @@ async function makeFiles() {
 	const cardPhoto = path.join(SCRATCH, 'card.jpg');
 	fs.writeFileSync(cardPhoto, reference);
 	const [small, large] = MEGAPIXELS;
+	const phone = await phonePhoto(scene, small, path.join(dir, `m11-146-${small}mp.jpg`));
 	return {
 		titan,
 		kor,
-		/** What the browser sends for a scan: the rectified card, and the same turned over (two passes). */
+		/** What the browser sends to be identified: the card cut out, and the same turned over (two passes). */
 		reference,
 		referenceTurned: await sharp(reference).rotate(180).jpeg().toBuffer(),
+		/**
+		 * What the browser sends to be found: the 12 MP photo shrunk to 2048 px on its longest side, a JPEG at
+		 * the quality the page encodes it at (made here by sharp, not by the browser).
+		 */
+		shrunk: await sharp(phone)
+			.resize(2048, 2048, { fit: 'inside' })
+			.jpeg({ quality: SHRUNK_QUALITY })
+			.toBuffer(),
 		/** The photo every card of the library holds (hard links of one file). */
 		cardPhoto,
 		/** Card art, as the harness answers it. */
 		art: fs.readFileSync(photo('empty.jpg')),
-		phone: await phonePhoto(scene, small, path.join(dir, `m11-146-${small}mp.jpg`)),
+		phone,
 		phoneLarge: await phonePhoto(scene, large, path.join(dir, `m11-146-${large}mp.jpg`)),
 		phoneTurned: await phonePhoto(scene, small, path.join(dir, `m11-146-${small}mp-turned.jpg`), true),
 		phoneOther: await phonePhoto(photo('single-zen-21.jpg'), small, path.join(dir, `zen-21-${small}mp.jpg`)),

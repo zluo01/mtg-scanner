@@ -7,16 +7,20 @@ import { addCard, printing, raw, startServer } from '../harness/server.ts';
 
 // Request lines that try to leave a served folder, sent as written: a normal client resolves the dot
 // segments first. Every form is sent to each folder the server serves: the photo folder (this route's
-// action), the models folder and the web root (2a.models.traversal.*, 2a.static.traversal.*, which the
-// evaluation of the routes the app never sends counts as covered by this test, open decision 22).
+// action) and the web root (2a.static.traversal.*, which the evaluation of the routes the app never sends
+// counts as covered by this test, open decision 22). The models beside the photo folder are served by
+// neither (Phase 5, Experiment 12: the server finds the cards itself).
 
 /**
- * The folders, each with two files outside it, given by their paths from the folder's parent: one
- * beside the folder and one in a folder beside it. The web root also answers the app's pages.
+ * The folders, each with files outside it, given by their paths from the folder's parent: beside the folder
+ * and in a folder beside it. The web root also answers the app's pages.
  */
 const FOLDERS = [
-	{ prefix: '/scans/', files: ['cards.db', 'index/card_metadata.parquet'], pages: false },
-	{ prefix: '/models/', files: ['cards.db', 'index/card_metadata.parquet'], pages: false },
+	{
+		prefix: '/scans/',
+		files: ['cards.db', 'index/card_metadata.parquet', 'models/card-detector.onnx'],
+		pages: false,
+	},
 	{ prefix: '/', files: ['package.json', 'server/src/app.ts'], pages: true },
 ];
 /**
@@ -37,7 +41,7 @@ const CLIMBS = [
 	'%2e.%2f',
 	'..%5c',
 	'..\\',
-	// 2a.models.traversal.nested, 2a.static.traversal.nested: `....//` is `../` once a filter has
+	// 2a.static.traversal.nested: `....//` is `../` once a filter has
 	// taken every `../` out once.
 	'....//',
 	'..%252f',
@@ -52,7 +56,7 @@ const SLASHES = ['%252f', '%2f', '%2F', '%5c', '\\', '/'];
 /** The forms sent as they are after each prefix: an absolute path, and a NUL in a file's name. */
 const AS_IS = ['/etc/passwd', '%2fetc%2fpasswd', '%00.jpg', 'x%00.jpg', 'index.html%00.png'];
 
-test('2a.cards.scans.traversal: no request line serves a file outside the photo folder, the models folder or the web root', async (t) => {
+test('2a.cards.scans.traversal: no request line serves a file outside the photo folder or the web root, the models among them', async (t) => {
 	// The web root is a copy of the run's build with files beside it, as app/dist has in the repository.
 	const app = path.join(fs.mkdtempSync(path.join(RUNS, 'web-')), 'app');
 	fs.cpSync(BUILD, path.join(app, 'dist'), { recursive: true });
@@ -64,6 +68,7 @@ test('2a.cards.scans.traversal: no request line serves a file outside the photo 
 	const outside = [
 		path.join(server.dataDir, 'cards.db'),
 		path.join(server.dataDir, 'index/card_metadata.parquet'),
+		path.join(server.dataDir, 'models/card-detector.onnx'),
 		'/etc/passwd',
 		path.join(app, 'package.json'),
 		path.join(app, 'server/src/app.ts'),
@@ -78,17 +83,15 @@ test('2a.cards.scans.traversal: no request line serves a file outside the photo 
 			...AS_IS.map((form) => prefix + form),
 		].map((target) => ({ target, pages })),
 	);
-	// 2a.models.traversal.deep: up from the models folder past the root, then to /etc/passwd. A handler
-	// may climb from the folder as the app is given it, from its real path (it is a link to DATA_DIR's),
-	// or from the data directory's real path with `models` added, and a filter may take some `..` out
-	// on the way. So the form sends as many `..%2f` as the three paths have folders together: more than
-	// any of them needs, wherever the run's scratch folder is and however it is reached; a `..` at the
-	// root stays at the root.
-	const models = path.join(server.dataDir, 'models');
-	const depth = [models, fs.realpathSync(models), path.join(fs.realpathSync(server.dataDir), 'models')]
+	// Up from the photo folder past the root, then to /etc/passwd. A handler may climb from the folder as the
+	// app is given it or from its real path, and a filter may take some `..` out on the way. So the form sends
+	// as many `..%2f` as the two paths have folders together: more than either needs, wherever the run's
+	// scratch folder is and however it is reached; a `..` at the root stays at the root.
+	const scans = path.join(server.dataDir, 'scans');
+	const depth = [scans, fs.realpathSync(scans)]
 		.map((p) => p.split(path.sep).filter(Boolean).length)
 		.reduce((sum, n) => sum + n, 0);
-	sent.push({ target: `/models/${'..%2f'.repeat(depth)}etc%2fpasswd`, pages: false });
+	sent.push({ target: `/scans/${'..%2f'.repeat(depth)}etc%2fpasswd`, pages: false });
 
 	for (const { target, pages } of sent) {
 		const reply = await raw(server, `GET ${target} HTTP/1.1`);

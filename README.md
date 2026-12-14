@@ -9,10 +9,11 @@ sort, import from Moxfield and export back. Everything runs on your own
 machine: one Node process serves the app and does the identification, and
 the phone only needs a browser on the same network.
 
-- **Detection in the browser.** A YOLO oriented-box model (onnxruntime-web)
-  finds the card in the photo, and a homography straightens it before
-  anything leaves the phone, in a web worker, so the page answers while
-  photos are worked on. One photo is one card.
+- **Detection on the server.** The phone shrinks each photo to 2048 px in
+  a web worker, so the page answers while photos are worked on, and sends
+  it; a YOLO oriented-box model (onnxruntime-node) finds the card in it,
+  and a homography straightens it, in a worker thread of the server. One
+  photo is one card.
 - **Identification on the server.** A frozen SigLIP2 encoder
   (onnxruntime-node, CPU) turns the straightened card into a vector and a
   brute-force cosine search over about 112,000 Scryfall printings picks the
@@ -50,14 +51,19 @@ the phone only needs a browser on the same network.
 ```
 phone browser                                   server (Node 26)
 ──────────────                                  ────────────────
-photo ─► YOLO OBB detector ─► rectify (488×680) ─► POST /api/identify
-         onnxruntime-web        pure-TS homography     in a scan worker thread:
-         (both in a web worker, off the page's thread) sharp resize 384×384
+photo ─► shrink to 2048 px, JPEG ────────────────► POST /api/find
+         (in the shrink worker, off the page's thread) in the find worker thread:
+                                                       YOLO OBB detector (onnxruntime-node)
+                                                       rectify 488×680 (pure-TS homography)
+         the cut-out, kept and shown ◄───────────── the card's JPEG (or how many were found)
+         the cut-out ─────────────────────────────► POST /api/identify
+                                                       in the scan worker thread:
+                                                       sharp resize 384×384
                                                        SigLIP2 → 768-d vector
                                                        cosine search, FAISS IndexFlatIP
                                                   ◄─ confidence + 5 candidates
-photos queue, one identify at a time; list of scans
-review: confirm / correct / foil, or Add N ────► POST /api/cards (+ photo), one per card
+photos queue, one find and one identify at a time; list of scans
+review: confirm / correct / foil, or Add N ────► POST /api/cards (+ the cut-out), one per card
                                                        fold into owned printing, SQLite
 ```
 
@@ -86,13 +92,13 @@ skills/         Step-by-step procedures (docs, UI verification, index refresh) f
 AGENTS.md       Working instructions for anyone, human or model, changing this repository
 data/           Default data directory: index, models, library, photos (gitignored)
 bundle/         Output of make bundle (gitignored)
-Dockerfile      Single-process container (distroless Node 26, 267 MB), with docker-compose.yml
+Dockerfile      Single-process container (distroless Node 26, 252 MB), with docker-compose.yml
 Makefile        Every workflow below, from the repository root
 ```
 
-At runtime there is one process. It answers `/api/*`, serves scan photos
-and the browser-side models, and serves the compiled frontend from
-`app/dist`. A scan is worked on in a worker thread of that process, so it
+At runtime there is one process. It answers `/api/*`, serves scan photos,
+and serves the compiled frontend from `app/dist`. A photo's card is found
+in one worker thread of that process and identified in another, so a scan
 never holds up the rest. `web/` and `server/` are separate folders only
 because one runs in the phone's browser and the other in Node.
 
@@ -162,8 +168,8 @@ Open the address on your phone using the machine's LAN IP, for example
 installed as an app. `make start` binds to all interfaces by default.
 
 For development, `make dev` runs Vite with hot reload on port 5173 and the
-API server on 3000 side by side; Vite proxies `/api`, `/scans` and
-`/models` to the server.
+API server on 3000 side by side; Vite proxies `/api` and `/scans` to the
+server.
 
 ### 3. Or run the container
 
@@ -196,10 +202,12 @@ Environment variables read by the server (`app/server/src/config.ts`):
 The server refuses to start, with a list of what is missing, if any
 required file is absent, and it logs one line per API request.
 
-A scan is worked on in the scan worker, a thread of the server process
-that holds the encoder, so the server goes on answering everything else
-meanwhile. Scans are worked on one at a time, in the order they arrive
-from every device. This is not a setting.
+A scan is worked on in two threads of the server process: the find worker,
+which holds the detector and cuts the card out of the photo, and the scan
+worker, which holds the encoder and identifies the cut-out. The server goes
+on answering everything else meanwhile, and one photo is found while
+another is identified. Each takes its work one piece at a time, in the
+order it arrives from every device. This is not a setting.
 
 `make start`, `make dev` and the image set
 `GLIBC_TUNABLES=glibc.malloc.mmap_threshold=131072`. It fixes the C
@@ -212,7 +220,7 @@ another way, set it there too.
 Nothing is sent outside your network but the browser's requests for card art to Scryfall
 (`cards.scryfall.io`). onnxruntime-node sends telemetry to Microsoft by default. The server turns that
 off in its own code (`ORT_DISABLE_TELEMETRY`), set on the main thread, the only thread whose
-environment the runtime reads. There is nothing for you to set.
+environment the runtime reads, before either model is loaded. There is nothing for you to set.
 
 ## Using the app
 
@@ -299,8 +307,9 @@ followed by `train_card_detector.py`; see `docs/phase2-card-detection.md`.
 - **Backup.** The data directory is the whole state. `cards.db` (with its
   `-wal` and `-shm` files if present) and `scans/` are the irreplaceable
   parts; the index and models can be rebuilt.
-- **Footprint.** About 1.2 GB resident (the index and the encoder),
-  started by `make start` or the image; roughly 250 ms per identification
+- **Footprint.** About 1.2 GB resident (the index and the encoder; the
+  detector adds about 35 MB), started by `make start` or the image;
+  roughly 100 ms per find and 250 ms per identification
   on a desktop CPU, several arriving together answered one after another;
   startup about 1 s.
 - **Updates.** Pull, `make install`, `make start`. Schema changes are
@@ -320,13 +329,14 @@ in `app/shared/api.ts`.
 |--------|------|---------|
 | GET | `/api/health` | Liveness, index size, library size |
 | GET | `/api/library` | Every card with its printing attributes attached |
-| POST | `/api/identify` | Photo body → confidence and top-5 candidates; stores nothing |
+| POST | `/api/find` | Photo body (the page sends it shrunk to 2048 px) → the card cut out, a 488×680 JPEG; or `{ found }`, how many cards, when not one; stores nothing |
+| POST | `/api/identify` | Photo body (the cut-out) → confidence and top-5 candidates; stores nothing |
 | POST | `/api/cards?card_id=&scryfall_id=&foil=0\|1` | Photo body → add the confirmed card (folds into an owned printing); `foil` may be left out, any other value is refused |
 | GET / PUT / DELETE | `/api/cards/:id` | Read, partial update (a copy more or fewer, foil, printing), delete |
 | GET | `/api/search?q=` | A name (closest first, each printing once), or set code + collector number, over the reference index |
 | POST | `/api/import?mode=set\|add` | Moxfield CSV body |
 | GET | `/api/export?format=full\|moxfield` | CSV download |
-| GET | `/scans/:id.jpg`, `/models/*` | Scan photos, browser-side ONNX models |
+| GET | `/scans/:id.jpg` | Scan photos |
 
 Bodies are raw images or JSON, never base64. Errors are JSON
 `{ error, status }`. Image uploads are capped at 12 MB, CSV at 8 MB.

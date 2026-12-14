@@ -1,7 +1,7 @@
 """Compose phone-photo-like test scenes from Scryfall card images.
 
 Pastes one or more reference card images, tilted, onto a wood-like
-background so the browser detector (YOLO OBB) and the scan flow can be
+background so the detector (YOLO OBB) and the scan flow can be
 exercised without a phone: feed the output to the scanner's photo upload
 (see ``app/scripts/screenshot.mjs`` for driving that headlessly).
 

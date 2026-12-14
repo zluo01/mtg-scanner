@@ -1,10 +1,11 @@
 /**
  * The scanner: take photos one after another while the earlier ones are worked on, then review them all in
- * a list and add them. Each photo joins the queue (`lib/scan-queue.ts`): the card is found and straightened
- * in the browser, in a worker off the page's thread (`lib/scan-client.ts`), then identified on the server,
- * one photo at a time, and its result shows in the strip and the list. "Review N" opens the list; a row opens
- * the review of its scan; "Add N" adds every match and every card the person chose. Nothing is stored until
- * Add or "Add N". Closing the sheet only hides it: the scans and the work on them stay until the page is
+ * a list and add them. Each photo joins the queue (`lib/scan-queue.ts`): it is shrunk in the shrink
+ * worker, off the page's thread, and sent to the server, which finds and straightens the card
+ * (`lib/scan-client.ts`), then the cut-out is identified on the server, one photo at a time, and its
+ * result shows in the strip and the list. "Review N" opens the list; a row opens the review of its
+ * scan; "Add N" adds every match and every card the person chose. Nothing is stored until Add or
+ * "Add N". Closing the sheet only hides it: the scans and the work on them stay until the page is
  * reloaded. One photo is one card (Phase 6, decision 30).
  *
  * "Take a photo" opens the phone's camera (`capture`), "Choose photos" the library or a desktop's files, and
@@ -13,7 +14,7 @@
  * from the accept list iOS transcodes to JPEG on selection.
  */
 import { Camera, Check, ChevronRight, CircleQuestionMark, Images, X } from '@lucide/solid';
-import { createEffect, createSignal, For, Match, Show, Switch, useContext } from 'solid-js';
+import { createSignal, For, Match, Show, Switch, useContext } from 'solid-js';
 import { ScanReview } from '~/components/ScanReview';
 import { Badge } from '~/components/ui/Badge';
 import { Button } from '~/components/ui/Button';
@@ -26,7 +27,7 @@ import { findOwned } from '~/lib/duplicates';
 import { scryfallImageUrl } from '~/lib/images';
 import { LibraryContext } from '~/lib/library';
 import { markPainted } from '~/lib/marks';
-import { cutPhoto, loadDetector, releaseDetection } from '~/lib/scan-client';
+import { cutPhoto, releaseCutOut } from '~/lib/scan-client';
 import { addable, counts, createScanQueue, kindOf, printingOf, type Scan } from '~/lib/scan-queue';
 import { notify } from '~/lib/toast';
 
@@ -48,7 +49,7 @@ export function createScans() {
 	const queue = createScanQueue({
 		cut: cutPhoto,
 		identify: (jpeg) => api.identify(jpeg),
-		release: releaseDetection,
+		release: releaseCutOut,
 		changed: (scans) => setList(scans),
 		settled: () => markPainted('scan:shown'),
 	});
@@ -99,7 +100,7 @@ export function Scanner(props: { open: boolean; onClose: () => void; scans: Scan
 	const library = useContext(LibraryContext);
 	const [foil, setFoil] = createSignal(false);
 	const [mode, setMode] = createSignal<Mode>({ view: 'take' });
-	/** Message shown under the drop zone until dismissed: a HEIC photo, or the detector that did not load. */
+	/** Message shown under the drop zone until dismissed: a HEIC photo. */
 	const [notice, setNotice] = createSignal<string | null>(null);
 	const [dragging, setDragging] = createSignal(false);
 	/** "Add N" on its way: the card being added, of how many. */
@@ -117,15 +118,6 @@ export function Scanner(props: { open: boolean; onClose: () => void; scans: Scan
 		return m.view === 'review' ? scans().find((s) => s.key === m.key && s.stage === 'identified') : undefined;
 	};
 	const listed = () => mode().view !== 'take' && scans().length > 0;
-
-	// Warm the detector as soon as the sheet opens.
-	createEffect(
-		() => props.open,
-		(open) => {
-			if (open)
-				loadDetector().catch((err) => setNotice(`The card detector did not load: ${errorMessage(err)}`));
-		},
-	);
 
 	/** Photos taken, chosen or dropped join the queue in that order; a notice about an earlier photo goes. */
 	const take = (files: File[]) => {

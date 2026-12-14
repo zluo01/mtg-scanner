@@ -8,7 +8,7 @@ import {
 	nms,
 	normalizePortrait,
 	type RawDetection,
-} from '../src/lib/yolo-decode.ts';
+} from '../src/yolo-decode.ts';
 
 const close = (a: number, b: number, eps = 1e-6) => Math.abs(a - b) < eps;
 

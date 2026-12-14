@@ -4,8 +4,8 @@
  * variables that move its time, every one over the library of 3,500 cards and at full speed (the owner's
  * rulings of 2026-12-06: no smaller library, no slowed processor). Each is measured the way the browser
  * measures itself (measures.ts, Phase 6, decision 37): the opening by its Largest Contentful Paint, an
- * interaction drawn in the next frame by its Event Timing duration, a flow that waits for the server or the
- * detector by the User Timing measure between the app's own marks. An item is one behaviour at one
+ * interaction drawn in the next frame by its Event Timing duration, a flow that waits for the server by the
+ * User Timing measure between the app's own marks. An item is one behaviour at one
  * setting; each of its runs leaves the library as it found it (but for its order after scan-add of a card
  * held), so that its runs are alike.
  */
@@ -195,7 +195,7 @@ const BATCH = 10;
  * The scanner's foil switch pressed again and again (`taps`: sent without waiting for the page, each timed by
  * Event Timing), on a page at rest, or while phone photos are worked on, ten chosen at once and ten more as
  * soon as the last of them is cut out (its identify request sent), so that a photo is always being prepared.
- * One photo is scanned first, untimed: the detector is loaded and the sheet as tall as a batch makes it. Of
+ * One photo is scanned first, untimed: the page's first scan done and the sheet as tall as a batch makes it. Of
  * the 1 + RUNS taps, the first is untimed.
  */
 const foilPresses = (setting: string, working: boolean): Item => ({
@@ -394,7 +394,7 @@ export const WEB_ITEMS: Item[] = [
 		close,
 	}),
 
-	// Flows that wait for the server or the detector: User Timing measures between the app's marks.
+	// Flows that wait for the server: User Timing measures between the app's marks.
 	item<Paged & { id: string }>('return-reload', 'another device took a copy up (down the next run)', {
 		by: 'User Timing',
 		marks: MARKS.return,

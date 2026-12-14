@@ -150,6 +150,7 @@ session's running total when the reading was taken.
 | The server upgraded to Hono 5 (read on 9 December at 19:21) | `claude-fable-5-2` | 7,340 | 23,087,684 | 1,600,479,519 | 3,786,194 | 841.01 |
 | Every dependency at its latest version (read on 10 December at 03:14) | `claude-fable-5-2` | 7,420 | 24,001,283 | 1,613,438,881 | 3,829,145 | 859.93 |
 | No telemetry, Node 26, a smaller container (read on 10 December at 05:39) | `claude-fable-5-2` | 7,528 | 24,121,637 | 1,636,848,135 | 3,894,948 | 869.17 |
+| Many cards scanned in a row; the card found on the server (read on 13 December at 19:47) | `claude-fable-5-2` | 7,946 | 27,811,375 | 1,730,422,362 | 4,121,102 | 955.97 |
 
 Cost everywhere in this document is the list-price equivalent, not an
 invoice. Rates per million tokens for Fable 5.2: input $8, cache write
@@ -900,6 +901,68 @@ dependencies; the baseline is still the one of 8 December.
 | Telemetry, Node 26, container | All stages | The 3 agents above, together | 3 on `claude-opus-5-5` | 1,418 | 2,517,191 | 202,342,721 | 724,393 | 67.55 |
 
 Read on 10 December at 05:39.
+
+### The four categories used: many cards scanned in a row, and the card found on the server
+
+2026-12-11 to 13. Four changes to the scan, one on top of the other
+(Phase 5 has each in full: Experiments 9 to 12, decisions 35 to 38).
+
+- **Many cards in a row** (decision 35). Photos are taken or chosen one
+  after another and worked on meanwhile; a list shows every scan with its
+  result, and one press adds those that are ready.
+- **One model in one worker** (decision 36). The pool of scan workers,
+  each with its own copy of the model, gave way to one worker that takes
+  the scans in turn, as the projects that run `onnxruntime-node` on a
+  server do, and glibc was told to give back what loading the model
+  leaves. The container at rest went from 1.72 to 1.74 GiB down to 843
+  to 846 MiB.
+- **The page kept free** (decision 37). The owner's first use found the
+  whole interface frozen while photos were worked on. None of the four
+  categories had seen it: every test ran on a fast desktop, and the
+  harness's actions wait for the page's thread. The photo's preparation
+  went into a worker of the page, and two checks now state it: an
+  integration test on the browser's long tasks
+  (`2b.cards.scans.answers`) and an item of the performance check, a
+  press while photos are worked on (`scanner-press`).
+- **The server finds the card** (decision 38). Both ways were built and
+  measured side by side, and the owner chose the server: the page only
+  shrinks the photo and uploads it, the server finds the card in a worker
+  of its own and identifies it as before. The browser no longer
+  downloads the detector and its runtime (25 MB); a fresh page's first
+  scan takes 0.8 to 1.0 s where it took 1.3 to 7.9 s; the container's
+  image went from 267 to 252 MB and its memory at rest from 842 to
+  872 MiB. On a 30 Mbit/s link fifteen photos take 8.8 s where they took
+  7.3 s, the upload being larger.
+
+| Category | Stage | Agent | Model | Input tokens | Cache write tokens | Cache read tokens | Output tokens | Cost (USD) |
+|----------|-------|-------|-------|--------------|--------------------|-------------------|---------------|------------|
+| Many cards in a row | Scan | How the scanner should take many photos; investigator A | `claude-opus-5-5` | 110 | 300,440 | 10,322,273 | 55,382 | 4.67 |
+| Many cards in a row | Scan | How the scanner should take many photos; investigator B | `claude-opus-5-5` | 114 | 285,980 | 9,882,563 | 47,075 | 4.35 |
+| Many cards in a row | Fix | The scanner, the queue, their tests and documents | `claude-opus-5-5` | 832 | 1,500,136 | 222,176,518 | 366,765 | 59.27 |
+| Many cards in a row | Review, group A | The scanner and the queue | `claude-opus-5-5` | 206 | 397,424 | 27,765,734 | 78,691 | 9.11 |
+| Many cards in a row | Review, group B | The scanner and the queue | `claude-opus-5-5` | 254 | 403,490 | 33,710,789 | 95,950 | 10.68 |
+| Many cards in a row | All stages | The 5 agents above, together | 5 on `claude-opus-5-5` | 1,516 | 2,887,470 | 303,857,877 | 643,863 | 88.08 |
+| One model in one worker | Scan | The server's memory measured, and how other projects run the model in parallel; investigator A | `claude-opus-5-5` | 626 | 4,253,187 | 91,882,516 | 256,322 | 44.77 |
+| One model in one worker | Scan | The server's memory measured, and how other projects run the model in parallel; investigator B | `claude-opus-5-5` | 554 | 2,643,381 | 69,921,617 | 204,842 | 31.30 |
+| One model in one worker | Fix | One scan worker, the thread count, glibc's setting; tests and documents | `claude-opus-5-5` | 1,022 | 1,331,020 | 243,979,470 | 296,687 | 61.39 |
+| One model in one worker | Review, group A | The one worker and its measurements | `claude-opus-5-5` | 324 | 623,852 | 36,363,013 | 123,018 | 12.85 |
+| One model in one worker | Review, group B | The one worker and its measurements | `claude-opus-5-5` | 620 | 409,260 | 94,004,894 | 170,294 | 24.26 |
+| One model in one worker | All stages | The 5 agents above, together | 5 on `claude-opus-5-5` | 3,146 | 9,260,700 | 536,151,510 | 1,051,163 | 174.57 |
+| The page kept free | Scan | The cause of the frozen interface, and the ways out tried; investigator A | `claude-opus-5-5` | 376 | 1,512,274 | 48,499,943 | 198,067 | 21.22 |
+| The page kept free | Scan | The cause of the frozen interface, and the ways out tried; investigator B | `claude-opus-5-5` | 466 | 1,297,503 | 67,346,962 | 210,193 | 24.16 |
+| The page kept free | Fix | The page's worker, the two checks, documents | `claude-opus-5-5` | 1,186 | 1,053,540 | 317,058,871 | 302,212 | 74.73 |
+| The page kept free | Review, group A | The page's worker and the two checks | `claude-opus-5-5` | 382 | 726,042 | 45,773,427 | 141,861 | 15.62 |
+| The page kept free | Review, group B | The page's worker and the two checks | `claude-opus-5-5` | 404 | 399,661 | 56,596,624 | 141,265 | 16.14 |
+| The page kept free | All stages | The 5 agents above, together | 5 on `claude-opus-5-5` | 2,814 | 4,989,020 | 535,275,827 | 993,598 | 151.87 |
+| The server finds the card | Scan | Both ways built and measured side by side; investigator A | `claude-opus-5-5` | 308 | 346,043 | 36,751,673 | 162,594 | 12.33 |
+| The server finds the card | Scan | Both ways built and measured side by side; investigator B | `claude-opus-5-5` | 446 | 405,048 | 57,608,240 | 201,562 | 17.58 |
+| The server finds the card | Fix | The find and its worker, the page's shrink, tests, checks and documents; then the reviews' corrections | `claude-opus-5-5` | 1,864 | 1,891,071 | 481,790,357 | 572,429 | 117.27 |
+| The server finds the card | Review, group A | The find, by hand and through the scanner | `claude-opus-5-5` | 258 | 512,954 | 46,224,018 | 137,992 | 14.57 |
+| The server finds the card | Review, group B | The find, by hand and through the scanner | `claude-opus-5-5` | 280 | 499,496 | 50,708,685 | 140,121 | 15.44 |
+| The server finds the card | All stages | The 5 agents above, together | 5 on `claude-opus-5-5` | 3,156 | 3,654,612 | 673,082,973 | 1,214,698 | 177.19 |
+| All four changes | All stages | The 20 agents above, together | 20 on `claude-opus-5-5` | 10,632 | 20,791,802 | 2,048,368,187 | 3,903,322 | 591.71 |
+
+Read on 13 December at 19:47.
 
 ## Components
 

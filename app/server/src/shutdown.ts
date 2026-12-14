@@ -1,16 +1,16 @@
 /**
- * How the server stops: on SIGINT or SIGTERM, or when the scan worker stops by itself. The whole order of a
- * stop is here; `index.ts` only calls it.
+ * How the server stops: on SIGINT or SIGTERM, or when the scan worker or the find worker stops by itself. The
+ * whole order of a stop is here; `index.ts` only calls it.
  */
 import type { Server } from 'node:http';
 
 /** How long the requests in flight are given, once the server is told to stop. */
 const LIMIT_MS = 3000;
 
-/** What a stop ends: the server's connections, the scan worker, the database. */
+/** What a stop ends: the server's connections, the worker threads, the database. */
 export interface Stoppable {
 	server: Server;
-	worker: { close(): Promise<void> };
+	workers: { close(): Promise<void> }[];
 	cards: { close(): void };
 }
 
@@ -18,11 +18,11 @@ const stopping = new WeakSet<Server>();
 
 /**
  * Stop the server, once. It takes no new connection and answers the requests in flight; once they are
- * answered, or at the limit, the scan worker is told to end and waited for (it answers the scan in its hand).
+ * answered, or at the limit, the workers are told to end and waited for (each answers the work in its hand).
  * Then the connections still open are closed, then the database, and the process exits with `code`. Never
- * exit while the worker is in its model's work: onnxruntime-node aborts the process.
+ * exit while a worker is in its model's work: onnxruntime-node aborts the process.
  */
-export async function shutDown({ server, worker, cards }: Stoppable, code: number): Promise<void> {
+export async function shutDown({ server, workers, cards }: Stoppable, code: number): Promise<void> {
 	if (stopping.has(server)) return;
 	stopping.add(server);
 	const closed = new Promise<void>((resolve) => server.close(() => resolve()));
@@ -32,7 +32,7 @@ export async function shutDown({ server, worker, cards }: Stoppable, code: numbe
 	});
 	await Promise.race([closed, reached]);
 	clearTimeout(limit);
-	await worker.close();
+	await Promise.all(workers.map((worker) => worker.close()));
 	server.closeAllConnections();
 	await closed;
 	cards.close();

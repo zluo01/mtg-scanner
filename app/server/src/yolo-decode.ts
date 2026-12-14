@@ -1,6 +1,6 @@
 /**
- * Pure post-processing for the card detector's ONNX output. No DOM, no
- * onnxruntime — so it can be unit-tested under Node.
+ * Pure post-processing for the card detector's ONNX output, in the find
+ * worker (`find-worker.ts`). No onnxruntime, so it is unit-tested alone.
  *
  * Two export layouts are supported:
  *

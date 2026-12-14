@@ -1,15 +1,22 @@
 /**
  * Perspective-rectify a detected card into a flat 488x680 image (the
- * proportions of an MTG card) for the embedding model.
+ * proportions of an MTG card) for the embedding model. Runs in the find
+ * worker (`find-worker.ts`), on the photo's decoded pixels.
  *
  * A 3x3 homography is solved by direct linear transform from the four
  * detected corners, then each destination pixel is back-projected and
- * bilinearly sampled. Roughly 150 lines instead of the 10 MB OpenCV.js
- * build, and well under 50 ms on a phone for a single card.
+ * bilinearly sampled. Roughly 100 lines instead of OpenCV.
  */
 
-const CARD_WIDTH = 488;
-const CARD_HEIGHT = 680;
+export const CARD_WIDTH = 488;
+export const CARD_HEIGHT = 680;
+
+/** A photo's pixels: RGB, three bytes a pixel, row after row. */
+export interface Pixels {
+	data: Uint8Array;
+	width: number;
+	height: number;
+}
 
 export type Matrix3 = [number, number, number, number, number, number, number, number, number];
 export type Quad = [[number, number], [number, number], [number, number], [number, number]];
@@ -79,26 +86,14 @@ export function applyHomography(m: Matrix3, x: number, y: number): [number, numb
 	return [(m[0] * x + m[1] * y + m[2]) / w, (m[3] * x + m[4] * y + m[5]) / w];
 }
 
-function toImageData(source: ImageBitmap): ImageData {
-	const { width: w, height: h } = source;
-	const canvas = new OffscreenCanvas(w, h);
-	const ctx = canvas.getContext('2d', { willReadFrequently: true });
-	if (!ctx) throw new Error('2D canvas unavailable');
-	ctx.drawImage(source, 0, 0, w, h);
-	return ctx.getImageData(0, 0, w, h);
-}
-
 /**
  * Warp the quadrilateral `corners` (TL, TR, BR, BL in source pixels) of
- * `source` onto a `width`×`height` canvas.
+ * `source` onto a `CARD_WIDTH`×`CARD_HEIGHT` image of the same layout. A
+ * pixel that falls outside the photo stays black.
  */
-export function rectifyCard(
-	source: ImageBitmap,
-	corners: Quad,
-	width = CARD_WIDTH,
-	height = CARD_HEIGHT,
-): OffscreenCanvas {
-	const src = toImageData(source);
+export function rectifyCard(source: Pixels, corners: Quad): Uint8Array {
+	const width = CARD_WIDTH;
+	const height = CARD_HEIGHT;
 	const dst: Quad = [
 		[0, 0],
 		[width - 1, 0],
@@ -107,28 +102,21 @@ export function rectifyCard(
 	];
 	const Hinv = invert3(computeHomography(corners, dst));
 
-	const out = new ImageData(width, height);
-	const sw = src.width;
-	const sh = src.height;
-	const sd = src.data;
-	const od = out.data;
+	const { data: sd, width: sw, height: sh } = source;
+	const od = new Uint8Array(width * height * 3);
 	for (let y = 0; y < height; y++) {
 		for (let x = 0; x < width; x++) {
 			const [sx, sy] = applyHomography(Hinv, x, y);
-			const o = (y * width + x) * 4;
-			if (sx < 0 || sy < 0 || sx >= sw - 1 || sy >= sh - 1) {
-				od[o] = od[o + 1] = od[o + 2] = 0;
-				od[o + 3] = 255;
-				continue;
-			}
+			if (sx < 0 || sy < 0 || sx >= sw - 1 || sy >= sh - 1) continue;
+			const o = (y * width + x) * 3;
 			const x0 = Math.floor(sx);
 			const y0 = Math.floor(sy);
 			const fx = sx - x0;
 			const fy = sy - y0;
-			const i00 = (y0 * sw + x0) * 4;
-			const i10 = i00 + 4;
-			const i01 = i00 + sw * 4;
-			const i11 = i01 + 4;
+			const i00 = (y0 * sw + x0) * 3;
+			const i10 = i00 + 3;
+			const i01 = i00 + sw * 3;
+			const i11 = i01 + 3;
 			for (let c = 0; c < 3; c++) {
 				od[o + c] = Math.round(
 					sd[i00 + c]! * (1 - fx) * (1 - fy) +
@@ -137,17 +125,7 @@ export function rectifyCard(
 						sd[i11 + c]! * fx * fy,
 				);
 			}
-			od[o + 3] = 255;
 		}
 	}
-
-	const canvas = new OffscreenCanvas(width, height);
-	const ctx = canvas.getContext('2d');
-	if (!ctx) throw new Error('2D canvas unavailable');
-	ctx.putImageData(out, 0, 0);
-	return canvas;
-}
-
-export function canvasToJpeg(canvas: OffscreenCanvas, quality = 0.9): Promise<Blob> {
-	return canvas.convertToBlob({ type: 'image/jpeg', quality });
+	return od;
 }

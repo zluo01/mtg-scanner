@@ -1,12 +1,13 @@
+import fs from 'node:fs';
 import type { Page, Request } from '@playwright/test';
-import { printing, snapshot } from '../harness/server.ts';
+import { photo, printing, snapshot } from '../harness/server.ts';
 import { ALL_VIEWPORTS, choosePhotos, expect, openScanner, reviewLast, test } from '../harness/web.ts';
 
 /**
- * The detector model held on its way to the page until `release` is called, so that a photo chosen waits
- * while its card is looked for; `asked` once the page has asked for it (the scanner asks when it opens).
+ * The page's next find request held on its way to the server until `release` is called, so that a photo chosen
+ * waits while its card is looked for; `asked` once the page has sent it (once the photo is shrunk).
  */
-async function holdDetector(page: Page) {
+async function holdFind(page: Page) {
 	let release!: () => void;
 	const gate = new Promise<void>((go) => {
 		release = go;
@@ -16,7 +17,7 @@ async function holdDetector(page: Page) {
 		asked = go;
 	});
 	await page.route(
-		'**/models/card-detector.onnx',
+		'**/api/find',
 		async (route) => {
 			asked();
 			await gate;
@@ -45,9 +46,8 @@ for (const vp of ALL_VIEWPORTS) {
 	}) => {
 		const page = await open(server, vp);
 		const stored = snapshot(server);
-		const detector = await holdDetector(page);
+		const find = await holdFind(page);
 		const sheet = await openScanner(page);
-		await detector.asked;
 		let held = 0;
 		await page.route('**/api/identify', () => {
 			held++;
@@ -61,14 +61,15 @@ for (const vp of ALL_VIEWPORTS) {
 
 		await choosePhotos(sheet, 'single-m11-146.jpg');
 
+		await find.asked;
 		await expectWorking('while its card is looked for');
-		detector.release();
+		find.release();
 		await expect.poll(() => held, 'its card sent to be identified').toBe(1);
 		await expectWorking('while it is identified');
 		expect(snapshot(server), 'nothing stored').toEqual(stored);
 	});
 
-	test(`2b.cards.scanner.choose.single at ${vp}: a photo of one card is identified in the background, after one identify request carrying the card's rectified 488x680 JPEG: the strip shows the card, "1 photo", and its row in the list opens its review; nothing stored`, async ({
+	test(`2b.cards.scanner.choose.single at ${vp}: a photo of one card is identified in the background, after one find request carrying the photo as a JPEG of the chosen file's own size (under 2048 px, so not shrunk) and one identify request carrying the card's rectified 488x680 JPEG as the server cut it out: the strip shows the card, "1 photo", and its row in the list opens its review; nothing stored`, async ({
 		server,
 		open,
 	}) => {
@@ -77,8 +78,11 @@ for (const vp of ALL_VIEWPORTS) {
 		const stored = snapshot(server);
 		const sheet = await openScanner(page);
 		const sent: Request[] = [];
+		const found: Request[] = [];
 		page.on('request', (r) => {
-			if (new URL(r.url()).pathname === '/api/identify') sent.push(r);
+			const { pathname } = new URL(r.url());
+			if (pathname === '/api/identify') sent.push(r);
+			if (pathname === '/api/find') found.push(r);
 		});
 
 		await choosePhotos(sheet, 'single-m11-146.jpg');
@@ -86,9 +90,16 @@ for (const vp of ALL_VIEWPORTS) {
 		await expect(sheet.getByText('1 photo', { exact: true }), 'its work done').toBeVisible();
 		await expect(sheet.getByRole('listitem'), 'the card in the strip').toHaveText(titan.name);
 		await expect(sheet.getByRole('heading', { level: 2 }), 'still taking photos').toHaveText('Scan');
+		expect(found, 'one find request').toHaveLength(1);
+		expect(found[0]!.headers()['content-type']).toBe('image/jpeg');
+		const chosen = jpegSize(fs.readFileSync(photo('single-m11-146.jpg')));
+		expect(chosen, 'the chosen file is a JPEG').not.toBeNull();
+		expect(jpegSize(found[0]!.postDataBuffer()!), 'the photo at its own size').toEqual(chosen);
 		expect(sent, 'one identify request').toHaveLength(1);
 		expect(sent[0]!.headers()['content-type']).toBe('image/jpeg');
 		expect(jpegSize(sent[0]!.postDataBuffer()!), 'the rectified card').toEqual([488, 680]);
+		const cutOut = await (await found[0]!.response())!.body();
+		expect(sent[0]!.postDataBuffer()!.equals(cutOut), 'the cut-out the server answered').toBe(true);
 		await reviewLast(sheet);
 		await expect(sheet.getByRole('heading', { level: 2 }), 'its review').toHaveText('Match found');
 		await expect(sheet.getByRole('heading', { level: 3, name: titan.name })).toBeVisible();

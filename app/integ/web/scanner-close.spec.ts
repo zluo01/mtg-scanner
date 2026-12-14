@@ -12,10 +12,10 @@ function identifies(page: Page): string[] {
 }
 
 /**
- * The detector model held on its way to the page until `release` is called, so that a photo chosen waits
- * while its card is looked for; `asked` once the page has asked for it (the scanner asks when it opens).
+ * The page's next find request held on its way to the server until `release` is called, so that a photo chosen
+ * waits while its card is looked for; `asked` once the page has sent it (once the photo is shrunk).
  */
-async function holdDetector(page: Page) {
+async function holdFind(page: Page) {
 	let release!: () => void;
 	const gate = new Promise<void>((go) => {
 		release = go;
@@ -25,7 +25,7 @@ async function holdDetector(page: Page) {
 		asked = go;
 	});
 	await page.route(
-		'**/models/card-detector.onnx',
+		'**/api/find',
 		async (route) => {
 			asked();
 			await gate;
@@ -48,7 +48,7 @@ async function rowOnceDone(sheet: Locator): Promise<Locator> {
 
 // Close (X) exists at every viewport.
 for (const vp of ALL_VIEWPORTS) {
-	test(`2b.cards.scanner.close.processing at ${vp}: Close pressed while a photo's card is still being looked for (one card, several cards, no card) only hides the scanner: opened again, the photo is still being worked on, and once the detector comes its result follows (the card identified, "More than one card found", "No card found"); nothing stored`, async ({
+	test(`2b.cards.scanner.close.processing at ${vp}: Close pressed while a photo's card is still being looked for (one card, several cards, no card) only hides the scanner: opened again, the photo is still being worked on, and once the server's answer comes its result follows (the card identified, "More than one card found", "No card found"); nothing stored`, async ({
 		server,
 		open,
 	}) => {
@@ -62,14 +62,15 @@ for (const vp of ALL_VIEWPORTS) {
 			['binder.jpg', 'More than one card found'],
 			['empty.jpg', 'No card found'],
 		] as const) {
-			// The app started afresh, so that the detector, held on its way, is what the photo waits on.
+			// The app started afresh, so that the photo is the scanner's only one, and its find held on its way to
+			// the server, so that the answer is what the photo waits on.
 			await page.reload();
 			await ready(page);
-			const detector = await holdDetector(page);
+			const find = await holdFind(page);
 			let sheet = await openScanner(page);
-			await detector.asked;
 			const before = sent.length;
 			await choosePhotos(sheet, file);
+			await find.asked;
 			await expect(working(sheet), `${file}: being worked on`).toBeVisible();
 
 			await press(sheet.getByRole('button', { name: 'Close' }));
@@ -77,7 +78,7 @@ for (const vp of ALL_VIEWPORTS) {
 			await expect(sheet, `${file}: closed`).toBeHidden();
 			sheet = await openScanner(page);
 			await expect(working(sheet), `${file}: still worked on`).toBeVisible();
-			detector.release();
+			find.release();
 			const row = await rowOnceDone(sheet);
 			await expect(row, `${file}: its result`).toContainText(result);
 			expect(sent.length - before, `${file}: sent to be identified only with one card`).toBe(

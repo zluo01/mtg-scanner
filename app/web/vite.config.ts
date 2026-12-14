@@ -17,7 +17,6 @@ export default defineConfig({
 		proxy: {
 			'/api': API,
 			'/scans': API,
-			'/models': API,
 		},
 	},
 	build: {

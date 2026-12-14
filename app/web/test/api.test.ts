@@ -73,6 +73,43 @@ test('identify and addScan post the photo with its own type, or as image/jpeg wh
 	);
 });
 
+// Phase 5, REST API: POST /api/find answers the cut-out's JPEG for one card, `{ found }` for none or several.
+test('find posts the shrunk photo and resolves to the cut-out the server answers, or to how many cards it found', async () => {
+	const shrunk = new Blob(['photo'], { type: 'image/jpeg' });
+	const cutOut = new Response(new Uint8Array([0xff, 0xd8, 0xff]), {
+		headers: { 'content-type': 'image/jpeg' },
+	});
+	await withFetch(
+		() => cutOut,
+		async (calls) => {
+			const { found, jpeg } = await api.find(shrunk);
+			assert.equal(found, 1);
+			assert.deepEqual(
+				[...new Uint8Array(await jpeg!.arrayBuffer())],
+				[0xff, 0xd8, 0xff],
+				'the bytes answered',
+			);
+			assert.deepEqual(calls, [{ path: '/api/find', method: 'POST', type: 'image/jpeg', body: shrunk }]);
+		},
+	);
+	for (const count of [0, 3]) {
+		await withFetch(
+			() => json({ found: count }),
+			async () => assert.deepEqual(await api.find(new Blob(['photo'])), { found: count, jpeg: null }),
+		);
+	}
+	// A success that is neither, such as a network's sign-in page: an error in plain words.
+	await withFetch(
+		() => new Response('<html>Sign in to this network</html>', { status: 200 }),
+		() =>
+			assert.rejects(api.find(shrunk), (err) => {
+				assert.ok(err instanceof ApiError);
+				assert.deepEqual([err.status, err.message], [200, 'Unexpected reply from the server']);
+				return true;
+			}),
+	);
+});
+
 test('update, remove, search and importCsv build their path, method, headers and body', async () => {
 	const signal = new AbortController().signal;
 	const csv = new Blob(['Count,Name\n1,Forest\n']);

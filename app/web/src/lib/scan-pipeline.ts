@@ -1,31 +1,30 @@
 /**
- * A photo -> the card found in it, rectified and JPEG-encoded, ready for
- * `POST /api/identify`. Runs in the scan worker (`scan-worker.ts`), off the
- * page's thread.
+ * A photo -> the JPEG the server finds its card in (`POST /api/find`): decoded with its orientation applied,
+ * shrunk, and encoded again. Runs in the shrink worker (`shrink-worker.ts`), off the page's thread.
  */
-import { canvasToJpeg, type Quad, rectifyCard } from './rectify.ts';
-import { detectCards } from './yolo.ts';
 
-/** Longest side a photo is reduced to before detection (plenty for a 488x680 crop). */
+/** Longest side a photo is reduced to before it is sent (plenty for a 488x680 crop). */
 const MAX_PHOTO_SIDE = 2048;
+/** The quality of the JPEG sent, measured against the cut-outs made before it (Phase 5, Experiment 12). */
+const QUALITY = 0.9;
 
-/**
- * How many cards the photo holds, and the JPEG of the card cut out of it
- * when it holds exactly one. One photo is one card (Phase 6, decision 30): a
- * photo with none or several is not taken, so nothing of it is cut out.
- */
-export async function cutOut(
-	source: ImageBitmap,
-	detect: (source: ImageBitmap) => Promise<Quad[]> = detectCards,
-): Promise<{ found: number; jpeg: Blob | null }> {
-	const cards = await detect(source);
-	if (cards.length !== 1) return { found: cards.length, jpeg: null };
-	return { found: 1, jpeg: await canvasToJpeg(rectifyCard(source, cards[0]!), 0.9) };
+/** The photo, shrunk to 2048 px on its longest side, as a JPEG. */
+export async function shrinkPhoto(photo: Blob): Promise<Blob> {
+	const bitmap = await fileToBitmap(photo);
+	try {
+		const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+		const ctx = canvas.getContext('2d');
+		if (!ctx) throw new Error('2D canvas unavailable');
+		ctx.drawImage(bitmap, 0, 0);
+		return await canvas.convertToBlob({ type: 'image/jpeg', quality: QUALITY });
+	} finally {
+		bitmap.close();
+	}
 }
 
 /**
  * Decode a photo honouring EXIF orientation, downscaled so that phone
- * photos (12-48 MP) stay within canvas limits and rectify quickly.
+ * photos (12-48 MP) stay within canvas limits and travel quickly.
  */
 export async function fileToBitmap(file: Blob): Promise<ImageBitmap> {
 	const full = await createImageBitmap(file, { imageOrientation: 'from-image' });

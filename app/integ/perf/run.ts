@@ -19,7 +19,7 @@ import type { Figure, Item, Measured, Session } from './session.ts';
 // The run holds every place of the harness itself (session.ts), as harness/measure.ts does: set before the
 // harness loads, so that its servers take no place of their own (they would wait for this process).
 process.env.INTEG_MEASURING = '1';
-const { APP, BUILD } = await import('../harness/config.ts');
+const { APP } = await import('../harness/config.ts');
 const { indexOf } = await import('../harness/server.ts');
 const { JPEG, LIBRARY, load, NOTHING, openSession, remove, rssOf } = await import('./session.ts');
 
@@ -121,6 +121,15 @@ const SERVER: Item[] = [
 		const [p50, p90, p97_5, p99] = [50, 90, 97.5, 99].map((p) => at(sorted, p));
 		return { figures: { p50, p90, p97_5, p99 }, result: { times } };
 	}),
+	item('find | a 12 MP photo shrunk as the page sends it, two devices', (s) =>
+		bench(s, 'find', {
+			path: '/api/find',
+			method: 'POST',
+			headers: JPEG,
+			body: s.files.shrunk,
+			amount: SLOW,
+		}),
+	),
 	scan('identify | one pass, two devices', false),
 	scan('identify | two passes, two devices', true),
 	get('load-library | the whole library', () => '/api/library'),
@@ -166,12 +175,6 @@ const SERVER: Item[] = [
 	),
 	get('export-collection | Moxfield', () => '/api/export?format=moxfield'),
 	get('serve-file | the shell', () => '/'),
-	get('serve-file | the detector model', () => '/models/card-detector.onnx', SLOW),
-	get(
-		'serve-file | the onnxruntime wasm',
-		() => `/assets/${fs.readdirSync(path.join(BUILD, 'assets')).find((f) => f.endsWith('.wasm'))}`,
-		SLOW,
-	),
 ];
 
 // ---------------------------------------------------------------------------------- the run

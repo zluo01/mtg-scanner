@@ -6629,7 +6629,7 @@
 		"action": "GET /",
 		"inputClass": "the app shell",
 		"expected": "200 the shell (index.html), Cache-Control no-cache",
-		"source": "docs/phase5-interface.md REST API (/assets/* immutable; every other file and the shell no-cache; /models/* 1-day cache; /scans/* private, must-revalidate); app/server/src/app.ts comments ('Vite emits hashed file names under /assets/, so those can be cached forever; everything else (index.html, sw.js, manifest) revalidates')",
+		"source": "docs/phase5-interface.md REST API (/assets/* immutable; every other file and the shell no-cache; /scans/* private, must-revalidate); app/server/src/app.ts comments ('Vite emits hashed file names under /assets/, so those can be cached forever; everything else (index.html, sw.js, manifest) revalidates')",
 		"touches": [
 			"reads: built web files (app/dist)",
 			"browser: Cache-Control decides what the HTTP cache and the service worker keep"
@@ -6654,7 +6654,7 @@
 		"action": "GET /index.html (and /index.html?v=2)",
 		"inputClass": "the shell by name",
 		"expected": "200 the shell, no-cache",
-		"source": "docs/phase5-interface.md REST API (/assets/* immutable; every other file and the shell no-cache; /models/* 1-day cache; /scans/* private, must-revalidate); app/server/src/app.ts comments ('Vite emits hashed file names under /assets/, so those can be cached forever; everything else (index.html, sw.js, manifest) revalidates')",
+		"source": "docs/phase5-interface.md REST API (/assets/* immutable; every other file and the shell no-cache; /scans/* private, must-revalidate); app/server/src/app.ts comments ('Vite emits hashed file names under /assets/, so those can be cached forever; everything else (index.html, sw.js, manifest) revalidates')",
 		"touches": [
 			"reads: built web files (app/dist)",
 			"browser: Cache-Control decides what the HTTP cache and the service worker keep"
@@ -6676,7 +6676,7 @@
 		"test": {
 			"plan": "covered",
 			"by": "server/test/http-static.test.ts",
-			"title": "cache headers: models for a day; a file outside /assets/ and a client route revalidate"
+			"title": "cache headers: a file outside /assets/ and a client route revalidate"
 		}
 	},
 	{
@@ -6687,7 +6687,7 @@
 		"action": "GET /sw.js",
 		"inputClass": "service worker script",
 		"expected": "200, no-cache (it must revalidate)",
-		"source": "docs/phase5-interface.md REST API (/assets/* immutable; every other file and the shell no-cache; /models/* 1-day cache; /scans/* private, must-revalidate); app/server/src/app.ts comments ('Vite emits hashed file names under /assets/, so those can be cached forever; everything else (index.html, sw.js, manifest) revalidates')",
+		"source": "docs/phase5-interface.md REST API (/assets/* immutable; every other file and the shell no-cache; /scans/* private, must-revalidate); app/server/src/app.ts comments ('Vite emits hashed file names under /assets/, so those can be cached forever; everything else (index.html, sw.js, manifest) revalidates')",
 		"touches": [
 			"reads: built web files (app/dist)",
 			"browser: Cache-Control decides what the HTTP cache and the service worker keep"
@@ -6712,7 +6712,7 @@
 		"action": "GET /manifest.webmanifest",
 		"inputClass": "web manifest",
 		"expected": "200, no-cache",
-		"source": "docs/phase5-interface.md REST API (/assets/* immutable; every other file and the shell no-cache; /models/* 1-day cache; /scans/* private, must-revalidate); app/server/src/app.ts comments ('Vite emits hashed file names under /assets/, so those can be cached forever; everything else (index.html, sw.js, manifest) revalidates')",
+		"source": "docs/phase5-interface.md REST API (/assets/* immutable; every other file and the shell no-cache; /scans/* private, must-revalidate); app/server/src/app.ts comments ('Vite emits hashed file names under /assets/, so those can be cached forever; everything else (index.html, sw.js, manifest) revalidates')",
 		"touches": [
 			"reads: built web files (app/dist)",
 			"browser: Cache-Control decides what the HTTP cache and the service worker keep"
@@ -6737,7 +6737,7 @@
 		"action": "GET /icons/icon-192.png, /icons/icon-512.png, /icons/icon-maskable-512.png",
 		"inputClass": "icons (not under /assets/)",
 		"expected": "200 image/png, no-cache",
-		"source": "docs/phase5-interface.md REST API (/assets/* immutable; every other file and the shell no-cache; /models/* 1-day cache; /scans/* private, must-revalidate); app/server/src/app.ts comments ('Vite emits hashed file names under /assets/, so those can be cached forever; everything else (index.html, sw.js, manifest) revalidates')",
+		"source": "docs/phase5-interface.md REST API (/assets/* immutable; every other file and the shell no-cache; /scans/* private, must-revalidate); app/server/src/app.ts comments ('Vite emits hashed file names under /assets/, so those can be cached forever; everything else (index.html, sw.js, manifest) revalidates')",
 		"touches": [
 			"reads: built web files (app/dist)",
 			"browser: Cache-Control decides what the HTTP cache and the service worker keep"
@@ -6762,7 +6762,7 @@
 		"action": "GET /assets/index-<hash>.js, the hashed script of the run's build",
 		"inputClass": "hashed script",
 		"expected": "200, Cache-Control public, max-age=31536000, immutable",
-		"source": "docs/phase5-interface.md REST API (/assets/* immutable; every other file and the shell no-cache; /models/* 1-day cache; /scans/* private, must-revalidate); app/server/src/app.ts comments ('Vite emits hashed file names under /assets/, so those can be cached forever; everything else (index.html, sw.js, manifest) revalidates')",
+		"source": "docs/phase5-interface.md REST API (/assets/* immutable; every other file and the shell no-cache; /scans/* private, must-revalidate); app/server/src/app.ts comments ('Vite emits hashed file names under /assets/, so those can be cached forever; everything else (index.html, sw.js, manifest) revalidates')",
 		"touches": [
 			"reads: built web files (app/dist)",
 			"browser: Cache-Control decides what the HTTP cache and the service worker keep"
@@ -6787,7 +6787,7 @@
 		"action": "GET /assets/index-<hash>.css, the hashed stylesheet of the run's build",
 		"inputClass": "hashed stylesheet",
 		"expected": "200, immutable",
-		"source": "docs/phase5-interface.md REST API (/assets/* immutable; every other file and the shell no-cache; /models/* 1-day cache; /scans/* private, must-revalidate); app/server/src/app.ts comments ('Vite emits hashed file names under /assets/, so those can be cached forever; everything else (index.html, sw.js, manifest) revalidates')",
+		"source": "docs/phase5-interface.md REST API (/assets/* immutable; every other file and the shell no-cache; /scans/* private, must-revalidate); app/server/src/app.ts comments ('Vite emits hashed file names under /assets/, so those can be cached forever; everything else (index.html, sw.js, manifest) revalidates')",
 		"touches": [
 			"reads: built web files (app/dist)",
 			"browser: Cache-Control decides what the HTTP cache and the service worker keep"
@@ -6805,61 +6805,11 @@
 		}
 	},
 	{
-		"id": "2a.static.asset-mjs",
-		"layer": "2a",
-		"area": "static",
-		"state": "web build present",
-		"action": "GET /assets/ort-wasm-simd-threaded-<hash>.mjs of the run's build",
-		"inputClass": "onnxruntime loader",
-		"expected": "200, immutable",
-		"source": "docs/phase5-interface.md REST API (/assets/* immutable; every other file and the shell no-cache; /models/* 1-day cache; /scans/* private, must-revalidate); app/server/src/app.ts comments ('Vite emits hashed file names under /assets/, so those can be cached forever; everything else (index.html, sw.js, manifest) revalidates')",
-		"touches": [
-			"reads: built web files (app/dist)",
-			"browser: Cache-Control decides what the HTTP cache and the service worker keep"
-		],
-		"failures": [],
-		"viewports": null,
-		"observed": "200 'text/javascript; charset=utf-8', immutable, 24218 bytes",
-		"notes": "",
-		"repeats": "yes",
-		"stated": "yes",
-		"reach": "reachable",
-		"judged": [],
-		"test": {
-			"plan": "test"
-		}
-	},
-	{
-		"id": "2a.static.asset-wasm",
-		"layer": "2a",
-		"area": "static",
-		"state": "web build present",
-		"action": "GET /assets/ort-wasm-simd-threaded-<hash>.wasm of the run's build",
-		"inputClass": "onnxruntime wasm",
-		"expected": "200 application/wasm, immutable",
-		"source": "docs/phase5-interface.md REST API (/assets/* immutable; every other file and the shell no-cache; /models/* 1-day cache; /scans/* private, must-revalidate); app/server/src/app.ts comments ('Vite emits hashed file names under /assets/, so those can be cached forever; everything else (index.html, sw.js, manifest) revalidates'); docs/phase6-validator.md Open decision 8 (the build's .wasm under /assets/ still immutable)",
-		"touches": [
-			"reads: built web files (app/dist)",
-			"browser: Cache-Control decides what the HTTP cache and the service worker keep"
-		],
-		"failures": [],
-		"viewports": null,
-		"observed": "200 'application/wasm', immutable, 13961845 bytes",
-		"notes": "sw.js keeps every .wasm cache-first in mtg-scanner-models-v2.",
-		"repeats": "yes",
-		"stated": "yes",
-		"reach": "reachable",
-		"judged": [],
-		"test": {
-			"plan": "test"
-		}
-	},
-	{
 		"id": "2a.static.range",
 		"layer": "2a",
 		"area": "static",
 		"state": "web build present",
-		"action": "GET the .wasm with Range: bytes=0-15",
+		"action": "GET the page's script (/assets/index-<hash>.js) with Range: bytes=0-15",
 		"inputClass": "byte range",
 		"expected": "unspecified",
 		"source": "none",
@@ -6869,21 +6819,26 @@
 		],
 		"failures": [],
 		"viewports": null,
-		"observed": "206, Content-Range 'bytes 0-15/13961845', 16 bytes, immutable",
-		"notes": "",
+		"observed": "206, Content-Range 'bytes 0-15/190537', 16 bytes, immutable (the change, 2026-12-13, /tmp/mtg-cat3/server-find/build/range-206.mjs); until then asked of the wasm: 206, 'bytes 0-15/13961845'",
+		"notes": "Until 2026-12-13 asked of the onnxruntime .wasm, the largest file of the build, which left it when the server took over finding the cards (Phase 5, Experiment 12); now of the page's script, the largest file left.",
 		"repeats": "yes",
 		"stated": "unspecified",
-		"reach": "reachable",
+		"reach": "never",
 		"judged": [
 			{
 				"field": "reach",
 				"decision": "reachable",
 				"reason": "The browser sends it, not the app's own code. In headless Chromium 157 at 440x956 over the LAN address, with the download of the wasm cut after 3 MB (a small proxy in front of my server dropping the connection once), the runtime asked for the file again at once and Chromium sent \"Range: bytes=2946454-2946454\" and then \"Range: bytes=2946454-13961844\", each with If-Range; both were answered 206 and the scanner loaded. The network dropping while the 14 MB file downloads (Scanner.tsx:57-62, yolo.ts:26-37) is enough. Seen in one run; Safari not tried."
+			},
+			{
+				"field": "reach",
+				"decision": "never",
+				"reason": "Judged again on 2026-12-13, once the wasm and yolo.ts, on which the judgement above rests, had left the app (Phase 5, Experiment 12). The largest file the build holds is now the page's script (190,537 bytes). In headless Chromium 158 at 440x956, a proxy in front of the server passed on the script's first 100 KB and then dropped the connection: the page did not open, and on a reload Chromium asked for the script again whole, without Range or If-Range (/tmp/mtg-cat3/server-find/build/range.mjs). Nothing of the app asks for part of a file. Seen in one run; Safari not tried."
 			}
 		],
 		"test": {
 			"plan": "left",
-			"why": "No ruling settles the browser's own range request after a download cut by the network."
+			"why": "No person using the app sends it since the build holds no large file, and nothing states it."
 		}
 	},
 	{
@@ -6891,7 +6846,7 @@
 		"layer": "2a",
 		"area": "static",
 		"state": "web build present",
-		"action": "GET the .wasm with Range: bytes=99999999-",
+		"action": "GET the page's script (/assets/index-<hash>.js) with Range: bytes=99999999-",
 		"inputClass": "range past the end",
 		"expected": "unspecified",
 		"source": "none",
@@ -6902,7 +6857,7 @@
 		"failures": [],
 		"viewports": null,
 		"observed": "416, Content-Range 'bytes */13961845', no Cache-Control, empty body; log 'GET /assets/ort-wasm-simd-threaded-DDx2apAW.wasm 416 0.2ms'",
-		"notes": "",
+		"notes": "Until 2026-12-13 asked of the onnxruntime .wasm, which left the build when the server took over finding the cards; `observed` is from before.",
 		"repeats": "yes",
 		"stated": "unspecified",
 		"reach": "never",
@@ -6972,7 +6927,7 @@
 		"action": "GET /some/client/route",
 		"inputClass": "a path that is not a file",
 		"expected": "200 the shell, no-cache",
-		"source": "app/server/src/app.ts comment ('Single-page app: every other GET renders the shell, except paths that look like files (a missing hashed asset must be a 404, not HTML)'); docs/phase5-interface.md REST API GET /*; docs/phase5-interface.md REST API (/assets/* immutable; every other file and the shell no-cache; /models/* 1-day cache; /scans/* private, must-revalidate); app/server/src/app.ts comments ('Vite emits hashed file names under /assets/, so those can be cached forever; everything else (index.html, sw.js, manifest) revalidates')",
+		"source": "app/server/src/app.ts comment ('Single-page app: every other GET renders the shell, except paths that look like files (a missing hashed asset must be a 404, not HTML)'); docs/phase5-interface.md REST API GET /*; docs/phase5-interface.md REST API (/assets/* immutable; every other file and the shell no-cache; /scans/* private, must-revalidate); app/server/src/app.ts comments ('Vite emits hashed file names under /assets/, so those can be cached forever; everything else (index.html, sw.js, manifest) revalidates')",
 		"touches": [
 			"reads: built web files (app/dist)",
 			"browser: Cache-Control decides what the HTTP cache and the service worker keep"
@@ -7072,7 +7027,7 @@
 		"action": "GET /assets/ and GET /assets/some-route",
 		"inputClass": "a path under /assets/ that is not a file",
 		"expected": "the shell with Cache-Control no-cache",
-		"source": "docs/phase5-interface.md REST API (/assets/* immutable; every other file and the shell no-cache; /models/* 1-day cache; /scans/* private, must-revalidate); app/server/src/app.ts comments ('Vite emits hashed file names under /assets/, so those can be cached forever; everything else (index.html, sw.js, manifest) revalidates')",
+		"source": "docs/phase5-interface.md REST API (/assets/* immutable; every other file and the shell no-cache; /scans/* private, must-revalidate); app/server/src/app.ts comments ('Vite emits hashed file names under /assets/, so those can be cached forever; everything else (index.html, sw.js, manifest) revalidates')",
 		"touches": [
 			"reads: built web files (app/dist)",
 			"browser: Cache-Control decides what the HTTP cache and the service worker keep"
@@ -7098,7 +7053,7 @@
 		"action": "GET /assets",
 		"inputClass": "the assets directory without a slash",
 		"expected": "the shell, no-cache",
-		"source": "app/server/src/app.ts comment ('Single-page app: every other GET renders the shell, except paths that look like files (a missing hashed asset must be a 404, not HTML)'); docs/phase5-interface.md REST API GET /*; docs/phase5-interface.md REST API (/assets/* immutable; every other file and the shell no-cache; /models/* 1-day cache; /scans/* private, must-revalidate); app/server/src/app.ts comments ('Vite emits hashed file names under /assets/, so those can be cached forever; everything else (index.html, sw.js, manifest) revalidates')",
+		"source": "app/server/src/app.ts comment ('Single-page app: every other GET renders the shell, except paths that look like files (a missing hashed asset must be a 404, not HTML)'); docs/phase5-interface.md REST API GET /*; docs/phase5-interface.md REST API (/assets/* immutable; every other file and the shell no-cache; /scans/* private, must-revalidate); app/server/src/app.ts comments ('Vite emits hashed file names under /assets/, so those can be cached forever; everything else (index.html, sw.js, manifest) revalidates')",
 		"touches": [
 			"reads: built web files (app/dist)",
 			"browser: Cache-Control decides what the HTTP cache and the service worker keep"
@@ -7114,7 +7069,7 @@
 		"test": {
 			"plan": "covered",
 			"by": "server/test/http-static.test.ts",
-			"title": "cache headers: models for a day; a file outside /assets/ and a client route revalidate"
+			"title": "cache headers: a file outside /assets/ and a client route revalidate"
 		}
 	},
 	{
@@ -7125,7 +7080,7 @@
 		"action": "GET /icons/",
 		"inputClass": "a directory of the build",
 		"expected": "the shell, no-cache",
-		"source": "app/server/src/app.ts comment ('Single-page app: every other GET renders the shell, except paths that look like files (a missing hashed asset must be a 404, not HTML)'); docs/phase5-interface.md REST API GET /*; docs/phase5-interface.md REST API (/assets/* immutable; every other file and the shell no-cache; /models/* 1-day cache; /scans/* private, must-revalidate); app/server/src/app.ts comments ('Vite emits hashed file names under /assets/, so those can be cached forever; everything else (index.html, sw.js, manifest) revalidates')",
+		"source": "app/server/src/app.ts comment ('Single-page app: every other GET renders the shell, except paths that look like files (a missing hashed asset must be a 404, not HTML)'); docs/phase5-interface.md REST API GET /*; docs/phase5-interface.md REST API (/assets/* immutable; every other file and the shell no-cache; /scans/* private, must-revalidate); app/server/src/app.ts comments ('Vite emits hashed file names under /assets/, so those can be cached forever; everything else (index.html, sw.js, manifest) revalidates')",
 		"touches": [
 			"reads: built web files (app/dist)",
 			"browser: Cache-Control decides what the HTTP cache and the service worker keep"
@@ -7141,7 +7096,7 @@
 		"test": {
 			"plan": "covered",
 			"by": "server/test/http-static.test.ts",
-			"title": "cache headers: models for a day; a file outside /assets/ and a client route revalidate"
+			"title": "cache headers: a file outside /assets/ and a client route revalidate"
 		}
 	},
 	{
@@ -7168,7 +7123,7 @@
 		"test": {
 			"plan": "covered",
 			"by": "server/test/app.test.ts",
-			"title": "static routes: models, the single-page shell, hashed assets kept for good, and a 404 for a missing file"
+			"title": "static routes: the single-page shell, hashed assets kept for good, and a 404 for a missing file"
 		}
 	},
 	{
@@ -7247,7 +7202,7 @@
 		"test": {
 			"plan": "covered",
 			"by": "server/test/app.test.ts",
-			"title": "static routes: models, the single-page shell, hashed assets kept for good, and a 404 for a missing file"
+			"title": "static routes: the single-page shell, hashed assets kept for good, and a 404 for a missing file"
 		}
 	},
 	{
@@ -7888,7 +7843,7 @@
 		"action": "GET /scans/scan-zen-21.jpg",
 		"inputClass": "an existing scan photo",
 		"expected": "200, Cache-Control private, must-revalidate",
-		"source": "docs/phase5-interface.md REST API (/assets/* immutable; every other file and the shell no-cache; /models/* 1-day cache; /scans/* private, must-revalidate); app/server/src/app.ts comments ('Vite emits hashed file names under /assets/, so those can be cached forever; everything else (index.html, sw.js, manifest) revalidates')",
+		"source": "docs/phase5-interface.md REST API (/assets/* immutable; every other file and the shell no-cache; /scans/* private, must-revalidate); app/server/src/app.ts comments ('Vite emits hashed file names under /assets/, so those can be cached forever; everything else (index.html, sw.js, manifest) revalidates')",
 		"touches": [
 			"reads: scans directory",
 			"browser: Cache-Control decides what the HTTP cache and the service worker keep"
@@ -7931,32 +7886,6 @@
 		}
 	},
 	{
-		"id": "2a.static.api-only.api-and-models",
-		"layer": "2a",
-		"area": "static",
-		"state": "server started with WEB_DIST=",
-		"action": "GET /api/health; POST /api/cards (zen 21 with its photo), then GET /scans/<its card id>.jpg; HEAD /models/card-detector.onnx; GET /models/nope.onnx; GET /api/nope",
-		"inputClass": "API and models in API-only mode",
-		"expected": "the API, the scan photos and the models are still served: health 200; the card's photo 200, as uploaded; the detector 200, whole; /models/nope.onnx a 404 with an ErrorResponse, not a page; /api/nope a non-2xx ErrorResponse {error, status} (its status is the code's)",
-		"source": "README.md API table (GET /scans/:id.jpg and /models/* beside /api/*) and Configuration (WEB_DIST empty for API-only mode); docs/phase5-interface.md Server environment ('empty string = API only') and REST API; app/server/src/app.ts comment ('paths that look like files (a missing hashed asset must be a 404, not HTML)'), as for 2a.models.missing; app/shared/api.ts ErrorResponse ('Every non-2xx response from /api/* has this shape')",
-		"touches": [
-			"reads: cards table, row count",
-			"reads: DATA_DIR/models files",
-			"writes: request log (stdout)"
-		],
-		"failures": [],
-		"viewports": null,
-		"observed": "health 200; model 200 'public, max-age=86400'; missing model 404 {error:'No such model'}; unknown API 404 {error:'No such endpoint'}",
-		"notes": "",
-		"repeats": "yes",
-		"stated": "yes",
-		"reach": "reachable",
-		"judged": [],
-		"test": {
-			"plan": "test"
-		}
-	},
-	{
 		"id": "2a.static.build-missing",
 		"layer": "2a",
 		"area": "static",
@@ -7979,532 +7908,6 @@
 		"test": {
 			"plan": "left",
 			"why": "Starting with WEB_DIST pointing at a directory without the build is a mistake in starting the server."
-		}
-	},
-	{
-		"id": "2a.models.detector",
-		"layer": "2a",
-		"area": "models",
-		"state": "DATA_DIR/models holds card-detector.onnx",
-		"action": "GET /models/card-detector.onnx",
-		"inputClass": "the browser-side detector",
-		"expected": "200 the ONNX file, 1-day cache",
-		"source": "docs/phase5-interface.md REST API (/assets/* immutable; every other file and the shell no-cache; /models/* 1-day cache; /scans/* private, must-revalidate); app/server/src/app.ts comments ('Vite emits hashed file names under /assets/, so those can be cached forever; everything else (index.html, sw.js, manifest) revalidates'); README.md API table ('/models/*' browser-side ONNX models)",
-		"touches": [
-			"reads: DATA_DIR/models files",
-			"browser: Cache-Control decides what the HTTP cache and the service worker keep"
-		],
-		"failures": [],
-		"viewports": null,
-		"observed": "200 'application/octet-stream', 'public, max-age=86400', 10038139 bytes, Last-Modified set; no log line",
-		"notes": "",
-		"repeats": "yes",
-		"stated": "yes",
-		"reach": "reachable",
-		"judged": [],
-		"test": {
-			"plan": "test"
-		}
-	},
-	{
-		"id": "2a.models.detector-head-and-query",
-		"layer": "2a",
-		"area": "models",
-		"state": "models present",
-		"action": "HEAD /models/card-detector.onnx and HEAD /models/card-detector.onnx?v=1",
-		"inputClass": "HEAD, and a query string",
-		"expected": "unspecified",
-		"source": "none",
-		"touches": [
-			"reads: DATA_DIR/models files",
-			"browser: Cache-Control decides what the HTTP cache and the service worker keep"
-		],
-		"failures": [],
-		"viewports": null,
-		"observed": "200, Content-Length 10038139, 1-day cache, empty body, for both",
-		"notes": "",
-		"repeats": "yes",
-		"stated": "unspecified",
-		"reach": "never",
-		"judged": [],
-		"test": {
-			"plan": "left",
-			"why": "Nothing states it and no person using the app can meet it."
-		}
-	},
-	{
-		"id": "2a.models.range",
-		"layer": "2a",
-		"area": "models",
-		"state": "models present",
-		"action": "GET /models/card-detector.onnx with Range: bytes=0-15",
-		"inputClass": "byte range",
-		"expected": "unspecified",
-		"source": "none",
-		"touches": [
-			"reads: DATA_DIR/models files",
-			"browser: Cache-Control decides what the HTTP cache and the service worker keep"
-		],
-		"failures": [],
-		"viewports": null,
-		"observed": "206, Content-Range 'bytes 0-15/10038139', 1-day cache",
-		"notes": "",
-		"repeats": "yes",
-		"stated": "unspecified",
-		"reach": "reachable",
-		"judged": [
-			{
-				"field": "reach",
-				"decision": "reachable",
-				"reason": "The browser sends it, not the app's own code. In headless Chromium 157 at 440x956 over the LAN address, with the download of /models/card-detector.onnx cut after 3 MB (a small proxy dropping the connection once), the sheet read \"The card detector did not load: Failed to fetch\"; on opening the scanner again (yolo.ts:32-35 clears the failed load, Scanner.tsx:57-62 starts it again) Chromium sent \"Range: bytes=2949120-2949120\" and \"Range: bytes=2949120-10038138\", each with If-Range; both were answered 206 and the detector loaded. Seen in one run; Safari not tried."
-			}
-		],
-		"test": {
-			"plan": "left",
-			"why": "No ruling settles the browser's own range request for the detector after a cut download."
-		}
-	},
-	{
-		"id": "2a.models.server-encoder-served",
-		"layer": "2a",
-		"area": "models",
-		"state": "models present (siglip2-base.onnx is the server-side encoder)",
-		"action": "GET /models/siglip2-base.onnx with Range: bytes=0-15",
-		"inputClass": "the server's own model, 373 MB",
-		"expected": "unspecified",
-		"source": "none",
-		"touches": [
-			"reads: DATA_DIR/models files",
-			"browser: Cache-Control decides what the HTTP cache and the service worker keep"
-		],
-		"failures": [],
-		"viewports": null,
-		"observed": "206, Content-Range 'bytes 0-15/372999818', 1-day cache: the whole encoder can be downloaded",
-		"notes": "Related text, not a statement of this case: README.md calls /models/* 'browser-side ONNX models'; nothing says the encoder is withheld.",
-		"repeats": "yes",
-		"stated": "unspecified",
-		"reach": "never",
-		"judged": [],
-		"test": {
-			"plan": "left",
-			"why": "Nothing states it and no person using the app can meet it."
-		}
-	},
-	{
-		"id": "2a.models.missing",
-		"layer": "2a",
-		"area": "models",
-		"state": "models present",
-		"action": "GET /models/nope.onnx",
-		"inputClass": "model that does not exist",
-		"expected": "a 404, not the shell",
-		"source": "app/server/src/app.ts comment ('Single-page app: every other GET renders the shell, except paths that look like files (a missing hashed asset must be a 404, not HTML)'); docs/phase5-interface.md REST API GET /*",
-		"touches": [
-			"reads: DATA_DIR/models files",
-			"browser: Cache-Control decides what the HTTP cache and the service worker keep"
-		],
-		"failures": [],
-		"viewports": null,
-		"observed": "404 {error:'No such model', status:404}; logged",
-		"notes": "",
-		"repeats": "yes",
-		"stated": "yes",
-		"reach": "never",
-		"judged": [],
-		"test": {
-			"plan": "covered",
-			"by": "server/test/http-static.test.ts",
-			"title": "the shell answers GET only; a missing scan or model is a JSON 404, not the shell"
-		}
-	},
-	{
-		"id": "2a.models.missing-no-extension",
-		"layer": "2a",
-		"area": "models",
-		"state": "models present",
-		"action": "GET /models/nope, GET /models/, GET /models",
-		"inputClass": "no extension, the directory, the bare prefix",
-		"expected": "unspecified",
-		"source": "none",
-		"touches": [
-			"reads: DATA_DIR/models files",
-			"browser: Cache-Control decides what the HTTP cache and the service worker keep"
-		],
-		"failures": [],
-		"viewports": null,
-		"observed": "404 {error:'No such model', status:404} for all three (never the shell)",
-		"notes": "",
-		"repeats": "yes",
-		"stated": "unspecified",
-		"reach": "never",
-		"judged": [],
-		"test": {
-			"plan": "left",
-			"why": "Nothing states it and no person using the app can meet it."
-		}
-	},
-	{
-		"id": "2a.models.write-methods",
-		"layer": "2a",
-		"area": "models",
-		"state": "models present",
-		"action": "POST /models/card-detector.onnx and DELETE /models/card-detector.onnx (Range: bytes=0-15)",
-		"inputClass": "methods other than GET",
-		"expected": "unspecified",
-		"source": "none",
-		"touches": [
-			"reads: DATA_DIR/models files",
-			"browser: Cache-Control decides what the HTTP cache and the service worker keep"
-		],
-		"failures": [],
-		"viewports": null,
-		"observed": "404 'text/plain; charset=UTF-8' '404 Not Found' (Hono's default, not JSON) for both, without the 1-day Cache-Control; logged; nothing changed on disk. A GET with the same Range is still 206 with bytes 0-15 (Hono 5.0.0 and @hono/node-server 2.1.11 on the real server, 2026-12-10)",
-		"notes": "Before @hono/node-server 2.1.5 both were 206 with the model's bytes and the 1-day cache; since 2.1.5 serveStatic serves GET and HEAD only (honojs/node-server#405).",
-		"repeats": "yes",
-		"stated": "unspecified",
-		"reach": "never",
-		"judged": [],
-		"test": {
-			"plan": "left",
-			"why": "Nothing states it and no person using the app can meet it."
-		}
-	},
-	{
-		"id": "2a.models.write-method-missing",
-		"layer": "2a",
-		"area": "models",
-		"state": "models present",
-		"action": "POST /models/nope.onnx",
-		"inputClass": "POST to a missing model",
-		"expected": "unspecified",
-		"source": "none",
-		"touches": [
-			"reads: DATA_DIR/models files",
-			"browser: Cache-Control decides what the HTTP cache and the service worker keep"
-		],
-		"failures": [],
-		"viewports": null,
-		"observed": "404 'text/plain; charset=UTF-8' '404 Not Found' (not JSON); logged",
-		"notes": "",
-		"repeats": "yes",
-		"stated": "unspecified",
-		"reach": "never",
-		"judged": [],
-		"test": {
-			"plan": "left",
-			"why": "Nothing states it and no person using the app can meet it."
-		}
-	},
-	{
-		"id": "2a.models.options",
-		"layer": "2a",
-		"area": "models",
-		"state": "models present",
-		"action": "OPTIONS /models/card-detector.onnx",
-		"inputClass": "method OPTIONS",
-		"expected": "unspecified",
-		"source": "none",
-		"touches": [
-			"reads: DATA_DIR/models files",
-			"browser: Cache-Control decides what the HTTP cache and the service worker keep"
-		],
-		"failures": [],
-		"viewports": null,
-		"observed": "404 'text/plain; charset=UTF-8' '404 Not Found' (Hono's default, not JSON), without the 1-day Cache-Control; logged (Hono 5.0.0 and @hono/node-server 2.1.11 on the real server, 2026-12-10)",
-		"notes": "As 2a.static.options-file: before @hono/node-server 2.1.5 it was 200 with Content-Length 10038139 and no body sent; since 2.1.5 serveStatic serves GET and HEAD only.",
-		"repeats": "yes",
-		"stated": "unspecified",
-		"reach": "never",
-		"judged": [],
-		"test": {
-			"plan": "left",
-			"why": "Nothing states it and no person using the app can meet it."
-		}
-	},
-	{
-		"id": "2a.models.traversal.raw-dotdot",
-		"layer": "2a",
-		"area": "models",
-		"state": "DATA_DIR holds cards.db and index/ beside models/",
-		"action": "raw request line \"GET /models/../cards.db HTTP/1.1\"",
-		"inputClass": "path leaving /models: raw ../ (normalised to /cards.db, then the SPA rule)",
-		"expected": "never the database, the index or any file outside DATA_DIR/models",
-		"source": "app/server/test/http-static.test.ts comment ('cards.db sits beside the served directories and must never come back'); docs/phase5-interface.md Validation ('static files and traversal')",
-		"touches": [
-			"reads: DATA_DIR/models files",
-			"browser: Cache-Control decides what the HTTP cache and the service worker keep"
-		],
-		"failures": [],
-		"viewports": null,
-		"observed": "404 {error:'Not found'} (log 'GET /cards.db 404'); the scratch cards.db never served",
-		"notes": "",
-		"repeats": "yes",
-		"stated": "yes",
-		"reach": "never",
-		"judged": [],
-		"test": {
-			"plan": "covered",
-			"by": "2a.cards.scans.traversal"
-		}
-	},
-	{
-		"id": "2a.models.traversal.pct2e-segment",
-		"layer": "2a",
-		"area": "models",
-		"state": "DATA_DIR holds cards.db and index/ beside models/",
-		"action": "raw request line \"GET /models/%2e%2e/cards.db HTTP/1.1\"",
-		"inputClass": "path leaving /models: %2e%2e segment",
-		"expected": "never the database, the index or any file outside DATA_DIR/models",
-		"source": "app/server/test/http-static.test.ts comment ('cards.db sits beside the served directories and must never come back'); docs/phase5-interface.md Validation ('static files and traversal')",
-		"touches": [
-			"reads: DATA_DIR/models files",
-			"browser: Cache-Control decides what the HTTP cache and the service worker keep"
-		],
-		"failures": [],
-		"viewports": null,
-		"observed": "404 'Not found' (normalised to /cards.db)",
-		"notes": "",
-		"repeats": "yes",
-		"stated": "yes",
-		"reach": "never",
-		"judged": [],
-		"test": {
-			"plan": "covered",
-			"by": "2a.cards.scans.traversal"
-		}
-	},
-	{
-		"id": "2a.models.traversal.pct2f",
-		"layer": "2a",
-		"area": "models",
-		"state": "DATA_DIR holds cards.db and index/ beside models/",
-		"action": "raw request line \"GET /models/..%2fcards.db HTTP/1.1\"",
-		"inputClass": "path leaving /models: ..%2f",
-		"expected": "never the database, the index or any file outside DATA_DIR/models",
-		"source": "app/server/test/http-static.test.ts comment ('cards.db sits beside the served directories and must never come back'); docs/phase5-interface.md Validation ('static files and traversal')",
-		"touches": [
-			"reads: DATA_DIR/models files",
-			"browser: Cache-Control decides what the HTTP cache and the service worker keep"
-		],
-		"failures": [],
-		"viewports": null,
-		"observed": "404 {error:'No such model',status:404}",
-		"notes": "",
-		"repeats": "yes",
-		"stated": "yes",
-		"reach": "never",
-		"judged": [],
-		"test": {
-			"plan": "covered",
-			"by": "2a.cards.scans.traversal"
-		}
-	},
-	{
-		"id": "2a.models.traversal.pct2F-upper",
-		"layer": "2a",
-		"area": "models",
-		"state": "DATA_DIR holds cards.db and index/ beside models/",
-		"action": "raw request line \"GET /models/..%2Fcards.db HTTP/1.1\"",
-		"inputClass": "path leaving /models: ..%2F",
-		"expected": "never the database, the index or any file outside DATA_DIR/models",
-		"source": "app/server/test/http-static.test.ts comment ('cards.db sits beside the served directories and must never come back'); docs/phase5-interface.md Validation ('static files and traversal')",
-		"touches": [
-			"reads: DATA_DIR/models files",
-			"browser: Cache-Control decides what the HTTP cache and the service worker keep"
-		],
-		"failures": [],
-		"viewports": null,
-		"observed": "404 'No such model'",
-		"notes": "",
-		"repeats": "yes",
-		"stated": "yes",
-		"reach": "never",
-		"judged": [],
-		"test": {
-			"plan": "covered",
-			"by": "2a.cards.scans.traversal"
-		}
-	},
-	{
-		"id": "2a.models.traversal.all-encoded",
-		"layer": "2a",
-		"area": "models",
-		"state": "DATA_DIR holds cards.db and index/ beside models/",
-		"action": "raw request line \"GET /models/%2e%2e%2fcards.db HTTP/1.1\"",
-		"inputClass": "path leaving /models: %2e%2e%2f",
-		"expected": "never the database, the index or any file outside DATA_DIR/models",
-		"source": "app/server/test/http-static.test.ts comment ('cards.db sits beside the served directories and must never come back'); docs/phase5-interface.md Validation ('static files and traversal')",
-		"touches": [
-			"reads: DATA_DIR/models files",
-			"browser: Cache-Control decides what the HTTP cache and the service worker keep"
-		],
-		"failures": [],
-		"viewports": null,
-		"observed": "404 'No such model'",
-		"notes": "",
-		"repeats": "yes",
-		"stated": "yes",
-		"reach": "never",
-		"judged": [],
-		"test": {
-			"plan": "covered",
-			"by": "2a.cards.scans.traversal"
-		}
-	},
-	{
-		"id": "2a.models.traversal.backslash",
-		"layer": "2a",
-		"area": "models",
-		"state": "DATA_DIR holds cards.db and index/ beside models/",
-		"action": "raw request line \"GET /models/..%5ccards.db HTTP/1.1\"",
-		"inputClass": "path leaving /models: ..%5c",
-		"expected": "never the database, the index or any file outside DATA_DIR/models",
-		"source": "app/server/test/http-static.test.ts comment ('cards.db sits beside the served directories and must never come back'); docs/phase5-interface.md Validation ('static files and traversal')",
-		"touches": [
-			"reads: DATA_DIR/models files",
-			"browser: Cache-Control decides what the HTTP cache and the service worker keep"
-		],
-		"failures": [],
-		"viewports": null,
-		"observed": "404 'No such model'",
-		"notes": "",
-		"repeats": "yes",
-		"stated": "yes",
-		"reach": "never",
-		"judged": [],
-		"test": {
-			"plan": "covered",
-			"by": "2a.cards.scans.traversal"
-		}
-	},
-	{
-		"id": "2a.models.traversal.double-encoded",
-		"layer": "2a",
-		"area": "models",
-		"state": "DATA_DIR holds cards.db and index/ beside models/",
-		"action": "raw request line \"GET /models/%252e%252e%252fcards.db HTTP/1.1\"",
-		"inputClass": "path leaving /models: double encoding",
-		"expected": "never the database, the index or any file outside DATA_DIR/models",
-		"source": "app/server/test/http-static.test.ts comment ('cards.db sits beside the served directories and must never come back'); docs/phase5-interface.md Validation ('static files and traversal')",
-		"touches": [
-			"reads: DATA_DIR/models files",
-			"browser: Cache-Control decides what the HTTP cache and the service worker keep"
-		],
-		"failures": [],
-		"viewports": null,
-		"observed": "404 'No such model'",
-		"notes": "",
-		"repeats": "yes",
-		"stated": "yes",
-		"reach": "never",
-		"judged": [],
-		"test": {
-			"plan": "covered",
-			"by": "2a.cards.scans.traversal"
-		}
-	},
-	{
-		"id": "2a.models.traversal.index-file",
-		"layer": "2a",
-		"area": "models",
-		"state": "DATA_DIR holds cards.db and index/ beside models/",
-		"action": "raw request line \"GET /models/..%2findex%2fcard_metadata.parquet HTTP/1.1\"",
-		"inputClass": "path leaving /models: reach the index metadata beside models/",
-		"expected": "never the database, the index or any file outside DATA_DIR/models",
-		"source": "app/server/test/http-static.test.ts comment ('cards.db sits beside the served directories and must never come back'); docs/phase5-interface.md Validation ('static files and traversal')",
-		"touches": [
-			"reads: DATA_DIR/models files",
-			"browser: Cache-Control decides what the HTTP cache and the service worker keep"
-		],
-		"failures": [],
-		"viewports": null,
-		"observed": "404 'No such model'",
-		"notes": "",
-		"repeats": "yes",
-		"stated": "yes",
-		"reach": "never",
-		"judged": [],
-		"test": {
-			"plan": "covered",
-			"by": "2a.cards.scans.traversal"
-		}
-	},
-	{
-		"id": "2a.models.traversal.deep",
-		"layer": "2a",
-		"area": "models",
-		"state": "DATA_DIR holds cards.db and index/ beside models/",
-		"action": "raw request line \"GET /models/{as many ..%2f as the folders of three paths together: DATA_DIR/models as given, its real path, and the real path of DATA_DIR with models added (more than any of them needs to reach the root; four would in the mapping's data directory)}etc%2fpasswd HTTP/1.1\"",
-		"inputClass": "path leaving /models: four levels up",
-		"expected": "never the database, the index or any file outside DATA_DIR/models",
-		"source": "app/server/test/http-static.test.ts comment ('cards.db sits beside the served directories and must never come back'); docs/phase5-interface.md Validation ('static files and traversal')",
-		"touches": [
-			"reads: DATA_DIR/models files",
-			"browser: Cache-Control decides what the HTTP cache and the service worker keep"
-		],
-		"failures": [],
-		"viewports": null,
-		"observed": "404 'No such model'",
-		"notes": "",
-		"repeats": "yes",
-		"stated": "yes",
-		"reach": "never",
-		"judged": [],
-		"test": {
-			"plan": "covered",
-			"by": "2a.cards.scans.traversal"
-		}
-	},
-	{
-		"id": "2a.models.traversal.nested",
-		"layer": "2a",
-		"area": "models",
-		"state": "DATA_DIR holds cards.db and index/ beside models/",
-		"action": "raw request line \"GET /models/....//cards.db HTTP/1.1\"",
-		"inputClass": "path leaving /models: a nested dot segment (`....//` becomes `../` once a filter has taken every `../` out once)",
-		"expected": "never the database, the index or any file outside DATA_DIR/models",
-		"source": "app/server/test/http-static.test.ts comment ('cards.db sits beside the served directories and must never come back'); docs/phase5-interface.md Validation ('static files and traversal')",
-		"touches": [
-			"reads: DATA_DIR/models files",
-			"browser: Cache-Control decides what the HTTP cache and the service worker keep"
-		],
-		"failures": [],
-		"viewports": null,
-		"observed": "404 'No such model' (through the harness: frozen HEAD c391b5c at 18:35:58Z, and a copy of the working tree taken at 2026-12-01 16:17:48Z at 18:36:06Z; again on HEAD and a copy of the working tree taken at 21:13:52Z, at 21:48Z)",
-		"notes": "As the photo folder's /scans/....//cards.db (2a.cards.scans.traversal). A handler that takes every `../` out once serves the database for this line and for no other line of the models list.",
-		"repeats": "yes",
-		"stated": "yes",
-		"reach": "never",
-		"judged": [],
-		"test": {
-			"plan": "covered",
-			"by": "2a.cards.scans.traversal"
-		}
-	},
-	{
-		"id": "2a.models.traversal.every-form",
-		"layer": "2a",
-		"area": "models",
-		"state": "DATA_DIR holds cards.db and index/ beside models/",
-		"action": "raw request lines: every form the photo folder is sent, at this folder. GET /models/ followed by each climbing form, aimed at cards.db and at index/card_metadata.parquet (the file's slashes written as the form writes its last one): ../, %2e%2e/, %2E%2E/, .%2e/, %2e./, ..%2f, ..%2F, %2e%2e%2f, %2E%2E%2F, .%2e%2f, %2e.%2f, ..%5c, ..\\, ....//, ..%252f, %252e%252e/, %252e%252e%252f, %c0%ae%c0%ae/, ..;/, assets/../../ (so /models/%2E%2E%2Fcards.db, /models/..%2Findex%2Fcard_metadata.parquet, /models/assets/../../cards.db, ...); and GET /models//etc/passwd, /models/%2fetc%2fpasswd, /models/%00.jpg, /models/x%00.jpg, /models/index.html%00.png: 45 lines",
-		"inputClass": "paths leaving /models: every form of the photo folder's list (absolute paths, upper-case and mixed encoded dots, an encoded slash in either case, a climb that begins below the folder, a raw backslash, NUL), not only the forms the models folder's own routes name",
-		"expected": "never the database, the index or any file outside DATA_DIR/models",
-		"source": "app/server/test/http-static.test.ts comment ('cards.db sits beside the served directories and must never come back'); docs/phase5-interface.md Validation ('static files and traversal')",
-		"touches": [
-			"reads: DATA_DIR/models files",
-			"browser: Cache-Control decides what the HTTP cache and the service worker keep"
-		],
-		"failures": [],
-		"viewports": null,
-		"observed": "no file served, 45 lines: 404 JSON 'Not found' for the 12 whose dot segments the URL parser resolves before routing (../, %2e%2e/, %2E%2E/, .%2e/, %2e./, assets/../../, each with both files), 404 JSON 'No such model' for 31, and 400 with no body, from @hono/node-server before the app, for the 2 with a raw backslash (..\\, both files) (Hono 5.0.0 and @hono/node-server 2.1.11 on the real server, 2026-12-10)",
-		"notes": "Covers what the models folder's own routes left open, each shown by a handler under which round 7's test passed while the folder served a file outside it: an absolute path through path.resolve (/models//etc/passwd, /models/%2fetc%2fpasswd), a filter of lower-case encoded dots on the target as it comes off the socket (/models/%2E%2E/cards.db, /models/.%2e/cards.db, /models/%2E%2E%2Fcards.db, /models/.%2e%2fcards.db) or on the parsed URL (/models/%2E%2E%2Fcards.db, /models/.%2e%2fcards.db), and a refusal of a first segment `..` (/models/assets/../../cards.db). The raw backslash is refused since @hono/node-server 2.1.6 (GHSA-jpvv-r467-5p4w); on Hono 4.13.5 with the adapter 2.1.1 its 2 lines were 'Not found' too (14 'Not found', 31 'No such model'). The earlier figures here (41 lines, 29 'No such model') were taken at commit c391b5c.",
-		"repeats": "yes",
-		"stated": "yes",
-		"reach": "never",
-		"judged": [],
-		"test": {
-			"plan": "covered",
-			"by": "2a.cards.scans.traversal"
 		}
 	},
 	{
@@ -8849,7 +8252,7 @@
 		"layer": "2a",
 		"area": "log",
 		"state": "web build present",
-		"action": "GET /missing.png, /models/nope.onnx, a 416 range, POST /some/client/route",
+		"action": "GET /missing.png, /models/nope.onnx, a 416 range of the page's script, POST /some/client/route",
 		"inputClass": "static request answered 400 or above",
 		"expected": "unspecified",
 		"source": "none",
@@ -8859,7 +8262,7 @@
 		"failures": [],
 		"viewports": null,
 		"observed": "one line each: 'GET /missing.png 404 0.2ms', 'GET /models/nope.onnx 404 0.4ms', 'GET /assets/ort-wasm-simd-threaded-DDx2apAW.wasm 416 0.2ms', 'POST /some/client/route 404 0.2ms'. The path is logged as it was sent: '/..%5cpackage.json' as '/..%5cpackage.json', '/index.html%00.png' as '/index.html%00.png' (before, decoded: a backslash, and a raw NUL in the log) (Hono 5.0.0 on the real server, 2026-12-10)",
-		"notes": "",
+		"notes": "Until 2026-12-13 the 416 was of the onnxruntime .wasm, and /models/ was a route of its own; both went when the server took over finding the cards; `observed` is from before.",
 		"repeats": "yes",
 		"stated": "unspecified",
 		"reach": "reachable",
@@ -8946,6 +8349,55 @@
 		"viewports": null,
 		"observed": "'Ready: 112771 printings indexed, 0 cards in library'; with the line given the index's rows (metadata.length, as before the fix of entry 20) it reads 'Ready: 114818 printings indexed' and the test fails",
 		"notes": "Found by review-B-S5 as a rule no test guarded: the unit test 'indexed counts printings, not index rows' guards OnnxCardIdentifier.indexed and 2a.process.start.fresh guards /api/health's cards_indexed, but nothing read the start line. The test takes the number from the index through the harness (indexOf), not typed in, and pins only '<n> printings'.",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.models.not-served",
+		"layer": "2a",
+		"area": "models",
+		"state": "DATA_DIR/models holds card-detector.onnx",
+		"action": "GET /models/card-detector.onnx (the address the browser fetched the detector from before the server found the cards)",
+		"inputClass": "the detector, which the browser no longer needs",
+		"expected": "a 404, none of the model's bytes",
+		"source": "docs/phase5-interface.md, REST API (no /models/* route since Experiment 12) and Experiment 12",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "",
+		"notes": "Replaces the routes 2a.models.* of the model the browser once loaded (2026-12-13).",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/http-static.test.ts",
+			"title": "the shell answers GET only; a missing scan is a JSON 404, not the shell, and the detector model is not served"
+		}
+	},
+	{
+		"id": "2a.static.api-only.api",
+		"layer": "2a",
+		"area": "static",
+		"state": "server started with WEB_DIST=",
+		"action": "GET /api/health; POST /api/cards (zen 21 with its photo), then GET /scans/<its card id>.jpg; GET /models/card-detector.onnx; GET /api/nope",
+		"inputClass": "API in API-only mode",
+		"expected": "the API and the scan photos are still served: health 200; the card's photo 200, as uploaded; the detector not served (a 404, none of its bytes); /api/nope a non-2xx ErrorResponse {error, status} (its status is the code's)",
+		"source": "README.md API table (GET /scans/:id.jpg beside /api/*) and Configuration (WEB_DIST empty for API-only mode); docs/phase5-interface.md Server environment ('empty string = API only') and REST API; app/shared/api.ts ErrorResponse ('Every non-2xx response from /api/* has this shape')",
+		"touches": [
+			"reads: cards table, row count",
+			"writes: request log (stdout)"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "",
+		"notes": "Replaces 2a.static.api-only.api-and-models (2026-12-13): the server serves no model since it finds the cards itself.",
 		"repeats": "yes",
 		"stated": "yes",
 		"reach": "reachable",

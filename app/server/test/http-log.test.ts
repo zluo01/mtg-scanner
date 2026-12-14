@@ -39,14 +39,8 @@ test('logs API requests and failures, one line each; successful static requests 
 			['GET', '/api/nope', 404],
 		]);
 
-		// The page, a hashed asset, a model and a scan photo are served without a line.
-		for (const url of [
-			'/',
-			'/some/client/route',
-			'/assets/app-abc123.js',
-			'/models/card-detector.onnx',
-			'/scans/c1.jpg',
-		]) {
+		// The page, a hashed asset, a file of the build and a scan photo are served without a line.
+		for (const url of ['/', '/some/client/route', '/assets/app-abc123.js', '/sw.js', '/scans/c1.jpg']) {
 			assert.equal((await h.app.request(url)).status, 200, url);
 		}
 		assertLines(logged(), []);

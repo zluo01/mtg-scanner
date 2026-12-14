@@ -52,7 +52,7 @@ COPY --from=prod-deps /out/node_modules ./node_modules
 COPY app/server ./server
 COPY app/shared ./shared
 COPY --from=build /app/dist ./dist
-# ORT_DISABLE_TELEMETRY: the server sets it itself (identify.ts); here too, so that it holds
+# ORT_DISABLE_TELEMETRY: the server sets it itself (identify.ts, find.ts); here too, so that it holds
 # whatever is run in this image. GLIBC_TUNABLES: glibc's mmap threshold fixed at its own default, so
 # that what the model's loading frees is given back, about 0.3 GB (docs/phase5-interface.md,
 # Experiment 10); glibc reads it as the process starts, so the server's code cannot set it.

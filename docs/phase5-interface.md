@@ -5,8 +5,10 @@
 ## Objective
 
 Ship the scanner as a product that runs on a laptop or over the LAN from a
-phone: a browser app that detects and rectifies cards on-device, and one
-server process that identifies them, keeps the library, and serves the app.
+phone: a browser app that takes the photos, and one server process that
+finds and identifies the cards in them, keeps the library, and serves the
+app. (The browser detected and rectified the cards on-device until
+Experiment 12 moved that to the server.)
 Prove it end to end, package it as a single container, and keep the moving
 parts to a minimum. Cloud infrastructure is deferred; there is no plan
 document for it yet.
@@ -127,40 +129,46 @@ and Collector Number columns") is refused with the server's message in the
 sheet, and nothing is stored. Imported cards have no scan photo: the
 grid shows the printing's art and the detail hides the photo toggle.
 
-Browser-side pipeline (`app/web/src/lib/`). The photo's whole preparation
-runs in a worker of the app's own, off the page's thread (Experiment 11):
-- `scan-worker.ts` is that worker, a module worker that Vite builds as a
-  file of its own (`assets/scan-worker-*.js`); it loads the detector, and
-  for each photo it is handed it runs `scan-pipeline.ts` and hands back
-  how many cards were found and the JPEG of the one. `scan-client.ts` is
-  the page's side: it starts the worker when the scanner first opens,
-  hands it each photo, and gives the JPEG that comes back its card id and
-  its preview URL. The page's own script no longer holds the detector or
-  onnxruntime-web. A worker has no document to make a `<canvas>` in, so
-  the canvases of `yolo.ts` and `rectify.ts` are `OffscreenCanvas`es, and
-  the JPEG comes from `convertToBlob` (MDN, OffscreenCanvas: "This feature
-  is available in Web Workers").
-- `yolo.ts` loads `/models/card-detector.onnx` with onnxruntime-web (wasm
-  backend; the runtime's wasm + loader are emitted by Vite as hashed
-  assets, so they always match the installed library version).
-- `yolo-decode.ts` decodes the detector output (both the end-to-end
-  `[1, 300, 7]` layout of the trained YOLO26 head and the raw `[1, 6, N]`
-  YOLO11 layout), applies light NMS, and **normalises boxes to portrait**
-  so the card's own frame determines corner order. The first cut ordered
-  corners by smallest `y`, which rotated every counter-clockwise-tilted
-  card by 90 degrees before rectification.
-- `rectify.ts` warps the quad to 488x680 with a DLT homography and bilinear
-  sampling (pure TypeScript; OpenCV.js was never needed and its loader was
-  removed).
-- `scan-pipeline.ts` decodes and shrinks the photo, then chains detect ->
-  rectify -> JPEG. It counts the boxes found and cuts out the card only
-  when there is exactly one: one photo is one card (Phase 6, decision 30),
-  so nothing of a photo with none or several is rectified or encoded.
+Browser-side pipeline (`app/web/src/lib/`). Since Experiment 12 the browser
+does not find the card: it decodes and shrinks each photo, off the page's
+thread, and sends it to the server, which finds the card, straightens it
+and answers with the cut-out (section 2), then identifies the cut-out as
+before.
+- `shrink-worker.ts` is the shrink worker, a worker of the page that holds
+  no model: for each photo it is handed it runs `scan-pipeline.ts` and
+  hands back the JPEG. Vite builds it into the page's own script
+  (`?worker&inline`; its guide, "Web Workers": "If you wish to inline the
+  worker as base64 strings, add the `inline` query"; the installed Vite
+  keeps it as a string in the script and starts it from a `blob:` URL
+  made of it), so a page
+  always has the worker of the build it was loaded from, whatever build
+  the server holds by the time the scanner is opened (Experiment 12, the
+  fourth open point). It is started on first use.
+- `scan-pipeline.ts` decodes the photo with its EXIF orientation applied,
+  shrinks it to 2048 px on its longest side (`createImageBitmap` with
+  `resizeQuality: 'high'`) and encodes it as a JPEG at quality 0.9 in an
+  `OffscreenCanvas` (`convertToBlob`; MDN, OffscreenCanvas: "This feature
+  is available in Web Workers"). The quality was chosen by measurement
+  (Experiment 12, the third open point).
+- `scan-client.ts` is the page's side: it hands each photo to the worker,
+  sends the JPEG to `POST /api/find` (`api.find`), and gives the cut-out
+  that comes back its card id and its preview URL. Of a photo with no card
+  or several, only how many comes back: one photo is one card (Phase 6,
+  decision 30).
 - `scan-queue.ts` holds the scanner's scans in the order taken and their
-  rules: one photo found and cut out at a time, one identify request on its
+  rules: one photo shrunk and found at a time, one identify request on its
   way at a time (the next photo is found meanwhile), a discarded scan's
   answer dropped, and what "Add N" takes. Plain functions over a list with
   the work handed in, unit-tested without a browser.
+
+Until Experiment 12 the page's own worker, then also called the scan
+worker (`scan-worker.ts`, a file of its own in the build), found and
+straightened the card in the browser (Experiment 11): it loaded
+`/models/card-detector.onnx` with onnxruntime-web (`yolo.ts`, the wasm
+backend, on one thread), decoded its output (`yolo-decode.ts`) and warped
+the card to 488x680 (`rectify.ts`) on `OffscreenCanvas`es. The decoding and
+the homography moved to the server with their unit tests; `yolo.ts`,
+onnxruntime-web and the page's scan worker are gone.
 
 Scanner UI, scanning many cards in a row (2026-12-11; it replaces the
 single-photo flow described after it, which is kept below as it was). The
@@ -172,24 +180,27 @@ with `multiple`, for the library and for a desktop; on a desktop one or
 several files can be dropped on the zone. Neither button is ever disabled
 because photos are being worked on, and a drop is always taken. Every photo
 joins a queue in the order it was taken (`lib/scan-queue.ts`, unit-tested):
-the browser finds and straightens one photo at a time, in the scan worker,
-so the page goes on answering meanwhile (Experiment 11), the server
-identifies one cut-out at a time, so a device never has more than one
-identify request on its way, and the browser goes on to the next photo
-while the server identifies the one before (measured below). The server is
-unchanged by it; since Experiment 10 it takes the identify requests of
-every device in turn, in one scan worker. Once there are scans the
+one photo at a time is shrunk in the shrink worker, so the page goes on
+answering meanwhile, and sent to the server, which finds and straightens
+its card (Experiments 11 and 12); the server identifies one cut-out at a
+time, so a device never has more than one find and one identify request on
+its way, and the next photo is found while the one before is identified
+(measured below). The server takes the finds of every device in turn, in
+its find worker, and their identifies in turn, in its scan worker
+(Experiments 10 and 12). Once there are scans the
 first view shows a line with the counts ("5 photos, 2 being identified"), a
 strip of the last five scans (the cut-out card with a mark of its state)
 and the button "Review 5", the owner's "done". The foil switch in the header
-applies to the photos taken while it is on. An HEIC photo and a detector
-that fails to load stay notices under the zone; "No card found", "More than
-one card found" and a failed identify are no longer notices but that scan's
-state. Kept for each scan: the straightened 488x680 JPEG and its object URL,
-the card id, foil, the server's answer and the person's choice; the
-original photo is let go as soon as the card is cut out (kept only while it
-waits, and after a failure in the browser, so that Try again can look
-again), and the working bitmaps once the cut is done.
+applies to the photos taken while it is on. An HEIC photo stays a notice
+under the zone (so did a detector that failed to load, until Experiment 12
+left it no cause); "No card found" and "More than one card found", now
+from the count the server answers, a failed find and a failed identify are
+no longer notices but that scan's state. Kept for each scan: the
+straightened 488x680 JPEG the server cut out and its object URL, the card
+id, foil, the server's answer and the person's choice; the original photo
+is let go as soon as the card is cut out (kept only while it waits, and
+after a failed find, so that Try again can send it again), and the shrunk
+photo once it is sent.
 
 The list ("Review scans") has one row a scan, in the order taken: the
 cut-out, then the printing (art, name, set and number, "Foil") or the state
@@ -207,8 +218,8 @@ Back to the list among them, its row reads "Adding" and cannot be opened,
 and "Add N" does not count it, whatever is closed or opened meanwhile; once
 added it leaves the list, and if it fails it is as it was. A row
 with no card or more than one can only be discarded; a failed scan has
-"Try again" (the same cut-out sent again; when it failed in the browser,
-as when the card detector did not load, the photo worked on again) and Discard; a scan still being
+"Try again" (the same cut-out sent again; when its find failed, as when the
+server was stopped, the photo shrunk and sent again, without a reload) and Discard; a scan still being
 identified can be discarded, and its answer is then dropped when it comes
 (the next identify still waits for it). At the foot: "Scan more" (back to
 taking photos, the list kept), "Discard all" (asks once, as Delete does)
@@ -236,7 +247,8 @@ photo dropped while another was worked on was refused (Phase 6, decision
 Measured on the built app against the real server and index (headless
 Chromium at the phone's size; twenty 12 MP photos chosen at once): Experiment
 9 below, for the times and the page's memory; Experiment 11, for the page
-answering while photos are worked on.
+answering while photos are worked on; Experiment 12, for the same with the
+server finding the card, at four link rates.
 
 Scanner UI before 2026-12-11 (superseded by the above): one action,
 "Choose a photo", backed by a single file input.
@@ -346,16 +358,17 @@ died with a four-second toast. File inputs accept
 from the accept list, iOS transcodes HEIC photos to JPEG on selection
 (library and camera), which is the only dependency-free way to take iPhone
 photos; a HEIC that still arrives gets an explanatory notice. Photos are
-downscaled to 2048 px on the long side before detection so 48 MP shots stay
-within mobile canvas limits. The scan worker has at the LAN address all it
-uses: a module worker, `OffscreenCanvas` with `getImageData` and
-`convertToBlob`, and `createImageBitmap` with a resize (Experiment 11).
-The page there is not cross-origin isolated, so it has no
-`SharedArrayBuffer`, and onnxruntime-web runs the detector on one thread,
-by its own rule (the installed package's `lib/backend-wasm.ts`, lines 43
-and 44: "when crossOriginIsolated is false, SharedArrayBuffer is not
+downscaled to 2048 px on the long side before they are sent, so 48 MP shots
+stay within mobile canvas limits and travel as a JPEG of a few hundred
+kilobytes. The shrink worker has at the LAN address all it uses: a worker
+started from a `blob:` URL, `OffscreenCanvas` with `convertToBlob`, and
+`createImageBitmap` with a resize (Experiment 12). Until then the browser
+ran the detector, and the page there, not cross-origin isolated, has no
+`SharedArrayBuffer`, so onnxruntime-web ran it on one thread, by its own
+rule ("when crossOriginIsolated is false, SharedArrayBuffer is not
 available so WebAssembly threads will not work. In this case, we will set
-numThreads to 1"). A dismissed system picker fires a bubbling
+numThreads to 1", its `lib/backend-wasm.ts`): one reason the server runs
+it now. A dismissed system picker fires a bubbling
 `cancel` event on the input; the sheet only reacts to its own `cancel`
 (Escape), otherwise closing the picker closed the sheet.
 
@@ -460,15 +473,23 @@ unchanged; with the keyboard gone it was back where it was. A pinch sent
 through the DevTools session at the tablet, 1080p and 2K left the sheet
 exactly where it was.
 
-PWA: `manifest.webmanifest` + `sw.js` with three buckets (app shell
-stale-while-revalidate, `/models/*` and wasm cache-first, `/api` and
-`/scans` network-only). The scan worker's own requests (its script, the
-runtime's loader and wasm, the model) go through the service worker like
-the page's, so it needed no change (Experiment 11). A browser registers
-a service worker only at `localhost` or over https, so over plain http
-on the LAN the app can
-still be added to the home screen, but nothing is cached by the worker
-and the app does not open while the server is down.
+PWA: `manifest.webmanifest` + `sw.js` with two buckets (app shell
+stale-while-revalidate; `/api` and `/scans` network-only). The shrink
+worker makes no request of its own: its code is in the page's script. Until
+Experiment 12 a third bucket kept the browser's detector, `/models/*` and
+the runtime's wasm, cache-first (about 25 MB); the service worker's
+`activate` deletes every cache but the app's, so a device that kept them
+gives them back once the new service worker takes over: at 127.0.0.1,
+during the first reload after the update to this build (the new service
+worker activates about 3 s in). The page of the old build then cannot load
+its detector, whose files have gone from the cache and from the server,
+and cannot scan until it is reloaded once more; a page of the old build
+left open at the LAN address fails its first scan the same way. This
+happens once, at the update to this build (Experiment 12). A browser
+registers a service worker only at `localhost` or over https, so over
+plain http on the LAN the app can still be added to the home screen, but
+nothing is cached by the worker and the app does not open while the
+server is down.
 
 Appearance: dark follows the OS by default; Settings offers System / Light /
 Dark. The choice is kept in localStorage and mirrored as `data-theme` on the
@@ -504,7 +525,11 @@ turns it, as it does the framework's (`bodyLimit`'s 413), into the JSON
 | `embedder.ts` | sharp: decode, 384x384 bicubic resize, `/127.5 - 1`; onnxruntime-node runs `siglip2-base.onnx`. Used in the scan worker |
 | `identify.ts` | Starts the scan worker, reads the index once and gives it to the worker, and hands it the scans one at a time, in the order they arrive, each as soon as the scan before it is answered, failed or not (Experiment 10); `bestRows`, the top-k search with the 180-degree rotation retry, which the worker runs; turns the rows found into printings from the metadata; `indexed` is the number of printings (distinct Scryfall ids), not of index rows |
 | `scan-worker.ts` | The scan worker, a worker thread of the same process (Phase 6, decision 38): loads the model, which stays loaded, and takes the index, then works through the scans it is given one at a time, the photo's preparation, the model's passes and the search all on its own thread; answers with the rows found, or with the failure (a refusal keeps its status) |
-| `shutdown.ts` | The whole order of a stop, on SIGINT, SIGTERM or the scan worker stopping by itself (`index.ts` only calls it): no new connection, the requests in flight answered; once they are, or at 3 s, the worker told to end and waited for, so that the scan in its hand is answered and those still waiting are refused; then the connections still open closed, the database closed, and only then the exit (Experiments 7 and 8) |
+| `find.ts` | Finds the card in a photo (Experiment 12): sharp decodes the photo the page shrank, letterboxes it into the detector's 640 square (grey 114 border); onnxruntime-node runs `card-detector.onnx`; with exactly one card, the card is straightened to 488x680 and encoded as a JPEG at quality 90; else only how many. `createDetector` makes the detector's session (one thread per physical core, given; its CPU memory arena off) and refuses a model whose input and output are not the detector's (`images`, `output0`), as the encoder's session does, so that the server does not start on one; `startFindWorker` starts the find worker and hands it the photos, each answered by its number, as `startScanWorker` does for the scans |
+| `find-worker.ts` | The find worker, a second worker thread beside the scan worker (Experiment 12): loads the detector, which stays loaded, and works through the photos it is given one at a time, in the order they arrive, the decoding, the detector's run and the straightening all on its own thread, so a photo is found while another is identified and the server's own thread only hands photos over |
+| `yolo-decode.ts` | Decodes the detector's output (both the end-to-end `[1, 300, 7]` layout of the trained YOLO26 head and the raw `[1, 6, N]` YOLO11 layout), applies light NMS, and **normalises boxes to portrait** so the card's own frame determines corner order (the first cut ordered corners by smallest `y`, which rotated every counter-clockwise-tilted card by 90 degrees). In the browser until Experiment 12 |
+| `rectify.ts` | Warps the card's four corners to 488x680 with a DLT homography and bilinear sampling, on the photo's RGB pixels (pure TypeScript; OpenCV.js was never needed). In the browser, on canvases, until Experiment 12 |
+| `shutdown.ts` | The whole order of a stop, on SIGINT, SIGTERM or the scan worker or the find worker stopping by itself (`index.ts` only calls it): no new connection, the requests in flight answered; once they are, or at 3 s, both workers told to end and waited for, so that the work in their hands is answered and what still waits is refused; then the connections still open closed, the database closed, and only then the exit (Experiments 7 and 8) |
 | `scan.ts` | `identifyScan` (thresholds, candidates; stores nothing) and `addScannedCard` (printing from the catalog, refused when the index does not hold it; hands the card + photo to the library) |
 | `search.ts` | The card search. A "set code + collector number" query (`neo 172`, `NEO/172`, `plst tsp-157`) lists those printings first, every language, so a card can be found without its English name; the closest number comes first (the number exactly as typed, then the numbers that add the fewest characters to it, ties in number order). Then the names of the index by the shared name rule (`shared/fuzzy.ts`, section 3), closest first (the fewest typos, then the whole name, its first words, words in any order, inside a word or run together), ties by name, set and number; at most 50. Each printing is listed once: a set + number hit under the row whose number matched, a name hit under the first row the index holds for its id (its front face and first number: the row `CardCatalog.get` returns and a scan stores); it is found by each face's name and by both joined (`Front // Back`), at the closeness of its closest name |
 | `csv.ts` | RFC 4180 parser; writers for the app's export and for Moxfield's layout (double-faced names joined from both faces by the catalog) |
@@ -512,9 +537,10 @@ turns it, as it does the framework's (`bodyLimit`'s 413), into the JSON
 
 Startup fails fast if any of the four provisioned files is missing, then,
 in parallel, loads the metadata, reads the index (353 MB) into shared
-memory for the scan worker, and starts the worker, which loads the model
-(about 1 s on the dev machine), and serves the SPA from `app/dist`. A
-start that fails while the model loads ends the worker first and exits
+memory for the scan worker, starts the scan worker, which loads the model
+(about 1 s on the dev machine), and the find worker, which loads the
+detector (about 0.3 s), and serves the SPA from `app/dist`. A start that
+fails while a model loads ends the workers that started first and exits
 with code 1. Its log line "Ready: 112771
 printings indexed, 0 cards in library" counts printings, distinct Scryfall
 ids, as `/api/health`'s `cards_indexed` does: the index's 114,818 rows hold
@@ -629,13 +655,13 @@ None. Single-user; no user concept in the data model.
 | Layer | Choice | Rationale |
 |-------|--------|-----------|
 | UI | SolidJS 2.0 (`solid-js`, renderer `@solidjs/web`) + Tailwind v4 | Small runtime, fine-grained reactivity, JSX; no hooks rules; async data, actions and optimistic state built in |
-| Build | Vite 8 + `@solidjs/vite-plugin` | Standard SPA build; emits onnxruntime wasm as assets |
+| Build | Vite 8 + `@solidjs/vite-plugin` | Standard SPA build; builds the shrink worker into the page's script (`?worker&inline`) |
 | Modals | Native `<dialog>` | Focus trapping and the top layer without a component kit; the app adds the scroll lock |
 | Icons | `@lucide/solid` | Only remaining UI dependency |
-| Detection | onnxruntime-web (wasm) | On-device; the model is cached by the service worker where one runs (at `localhost` or over https, not over plain http on the LAN) |
+| Detection | onnxruntime-node, on the server, in the find worker | The page only shrinks the photo; one runtime and one place for both models (Experiment 12). Until then onnxruntime-web (wasm) in the browser, on one thread, its model and wasm downloaded by each device |
 | Server | Hono 5 on `@hono/node-server` 2 | ~14 KB typed router; its typed client (`hono/client`, the same package in `web/`) calls the API; adapters for other hosts exist should a cloud deployment want one |
 | Runtime | Node 26 | Native TypeScript execution, built-in `node:sqlite` and test runner |
-| Inference | onnxruntime-node + sharp | CPU execution provider; libvips bicubic matches PIL |
+| Inference | onnxruntime-node + sharp | CPU execution provider, two sessions (the encoder in the scan worker, the detector in the find worker); libvips bicubic matches PIL; sharp decodes the photos the page sends |
 | Parquet | hyparquet | Pure JS reader, snappy built in |
 | Tooling | pnpm, Biome, `node --test` | `app/` is a pnpm workspace: `web/` and `server/` each list their own runtime dependencies; one install, one hoisted `node_modules`, one lockfile, one `tsconfig.json`, one linter, no framework for the unit tests (Playwright, a development dependency, runs the interface layer of Phase 6's integration tests; their server layer runs under `node --test`) |
 
@@ -653,23 +679,34 @@ on the dev machine) and given to the runtime, which then pins none of its
 threads; where the listing names no core, the runtime's default
 (Experiment 10). This is not a setting. Until 2026-12-12 it was as many
 as the machine has cores, at most 8; the `EMBED_THREADS` variable that
-once overrode that was removed in [Phase 6](phase6-validator.md).
+once overrode that was removed in [Phase 6](phase6-validator.md). The
+detector's run in the find worker is given the same count, and runs with
+its CPU memory arena off, so that the runtime does not keep a run's
+memory for the next (Experiment 12). Neither is a setting.
 
 onnxruntime-node's telemetry is on by default: it uploads to Microsoft and keeps a device id under
 `~/.cache`. The server's code switches it off with `ORT_DISABLE_TELEMETRY=1`, set on the main thread
-before any session (`startScanWorker`, and `createEmbedder` for a session made on a main thread, as
-`make parity` makes one): a worker's setting does not reach the runtime. It is not a setting. The only
-host the app asks outside itself is Scryfall's (`cards.scryfall.io`), for card art, from the browser.
+before any session (`startScanWorker` and `startFindWorker`, and `createEmbedder`
+for a session made on a main thread, as `make parity` makes one): a worker's setting
+does not reach the runtime. It is not a setting. With both models loaded the server opens no connection
+outside the machine (Experiment 12, traced as in the checklist's telemetry entry). The only host the
+app asks outside itself is Scryfall's (`cards.scryfall.io`), for card art, from the browser.
 
-A scan runs in the scan worker, a worker thread of the server's process
-(`scan-worker.ts`, Phase 6, decision 38), which holds the one model,
+A scan runs in two worker threads of the server's process, so that none
+of it holds the server's own thread. The find worker (`find-worker.ts`,
+Experiment 12) holds the detector: it decodes the photo the page sent,
+finds the card and cuts it out. The scan worker (`scan-worker.ts`, Phase 6,
+decision 38) holds the encoder, the one model of the identification,
 loaded for as long as the server runs; the index is read once into shared
-memory and given to it. The server's thread only hands the photo over and
-turns the rows found into printings, so every other request is answered
-while a scan is worked on (Experiment 6). Scans are worked on one at a
-time, in the order they arrive, from every device (Experiment 10). This is
+memory and given to it. Each takes its work one piece at a time, in the
+order it arrives, from every device (Experiment 10), and the two work at
+once, so one photo is found while another is identified. The server's
+thread only hands photos over and turns the rows found into printings, so
+every other request is answered meanwhile (Experiments 6 and 12). This is
 not a setting. (Until 2026-12-12 two scan workers, each with a model of its
-own, worked on two scans at once: Experiment 6, replaced by Experiment 10.)
+own, worked on two scans at once: Experiment 6, replaced by Experiment 10.
+Until 2026-12-13 the browser found the card: Experiment 11, replaced by
+Experiment 12.)
 
 `make start`, `make dev` and the image set
 `GLIBC_TUNABLES=glibc.malloc.mmap_threshold=131072`: glibc's malloc keeps
@@ -680,13 +717,14 @@ server's code cannot set it; a server started another way needs it in its
 environment to get the same memory.
 
 On SIGINT or SIGTERM the server stops taking connections and answers the
-requests in flight. After at most 3 s it tells the worker to end: it
-finishes the scan in its hand, which is answered; a scan still waiting
-gets 503 "The server is stopping". Then it closes the connections still
-open and the database, and exits (`shutdown.ts`). It never exits while the
-worker is in its model's work: that makes onnxruntime-node abort the
-process (Experiment 7). If the scan worker stops by itself, the server
-stops the same way, with exit code 1.
+requests in flight. After at most 3 s it tells both workers to end: the
+scan worker finishes the scan in its hand, which is answered, and the find
+worker the photos it was given (at most one a device); a scan or a photo
+given after that gets 503 "The server is stopping". Then it closes the
+connections still open and the database, and exits (`shutdown.ts`). It
+never exits while a worker is in its model's work: that makes
+onnxruntime-node abort the process (Experiment 7). If either worker stops
+by itself, the server stops the same way, with exit code 1.
 
 ### Data directory
 
@@ -708,6 +746,7 @@ All JSON except where noted. Errors are `{ error, status }`.
 |--------|------|--------------|----------|
 | GET | `/api/health` | | `{ ok, cards_indexed, library_size }`; `cards_indexed` counts printings (distinct Scryfall ids), not index rows |
 | GET | `/api/library` | | `{ cards: CardEntry[] }` newest first, printing attributes attached |
+| POST | `/api/find` | raw `image/jpeg` or `image/png` body (<= 12 MB): the photo, which the page sends shrunk to 2048 px as a JPEG | one card: `200 image/jpeg`, the card cut out and straightened, 488x680; none or several: `FindResponse` `{ found }` (nothing stored); 400 when the image cannot be read |
 | POST | `/api/identify` | raw `image/jpeg` or `image/png` body (<= 12 MB) | `IdentifyResponse` (nothing stored); 400 when the image cannot be read |
 | POST | `/api/cards?card_id=&scryfall_id=&foil=0|1` | the photo as body; `foil` may be left out (not foil) | `201 AddCardResponse`; 400 when `scryfall_id` is missing or not in the index, or `foil` is anything but `0` or `1`, and then nothing is stored |
 | GET | `/api/cards/:id` | | `{ card }` |
@@ -717,8 +756,11 @@ All JSON except where noted. Errors are `{ error, status }`.
 | GET | `/api/export?format=full\|moxfield` | | `text/csv` attachment; `full` (default) is the app's layout, `moxfield` is Moxfield's |
 | POST | `/api/import?mode=set\|add` | Moxfield collection CSV body (<= 8 MB) | `ImportResponse` counts + unmatched names; 400 for an empty file, a file with only its header line, or one that is not a Moxfield collection, and then nothing is stored |
 | GET | `/scans/:id.jpg` | | photo, `private, must-revalidate` |
-| GET | `/models/*` | | ONNX files, 1-day cache |
 | GET | `/*` | | SPA (`/assets/*`, whose names are hashed, immutable; every other file and the shell `no-cache`) |
+
+Until Experiment 12, `GET /models/*` served the detector to the browser
+(ONNX files, 1-day cache). The server keeps its models to itself now: a
+request there is a 404, as for any file the build does not hold.
 
 The server accepts exactly what the app sends and nothing beside it: a
 photo is `image/jpeg` or `image/png`; `foil` is `0`, `1` or left out, and
@@ -762,8 +804,10 @@ same way; both were removed (decision 26 below).
 If the best hit is below **0.90**, the image is embedded again rotated 180
 degrees and the better orientation wins (Experiment 2).
 
-Scanning is two calls. `POST /api/identify` runs the photo through the
-index and returns confidence + candidates; nothing is stored. The review
+Scanning is three calls. `POST /api/find` finds the card in the photo and
+answers with it cut out (or with how many cards it found, when not one);
+`POST /api/identify` runs the cut-out through the index and returns
+confidence + candidates; nothing is stored by either. The review
 works on a local draft (printing, foil) and `POST /api/cards` with the
 photo as body writes the card once the user taps Add. Discarding or closing
 the sheet before that leaves nothing behind, also while the photo is still
@@ -805,9 +849,11 @@ script, which only downloads the CUDA and TensorRT providers, is not run:
 manager), running `server/src/index.ts` as uid 1000, with
 `GLIBC_TUNABLES=glibc.malloc.mmap_threshold=131072` in its environment
 (Server environment, above). Port 3000, volume `/data`. No process
-supervisor: there is one process. 267 MB (2026-12-10;
-317 MB on `node:24-slim` before): Node itself 153 MB, the system libraries
-28 MB, `node_modules` 71 MB, the built interface 15 MB. No published base
+supervisor: there is one process. 252 MB since Experiment 12 (2026-12-13),
+whose built interface is 0.3 MB without the browser's runtime; 267 MB
+before it (2026-12-10; 317 MB on `node:24-slim` before that): Node itself
+153 MB, the system libraries 28 MB, `node_modules` 71 MB, the built
+interface 15 MB. No published base
 that can be held at Node 26 gives a smaller image; Alpine cannot be used,
 since onnxruntime-node has no build for its C library.
 
@@ -1207,15 +1253,15 @@ the same inference session object" (onnxruntime.ai, High level design, Key
 design decisions). onnxruntime-node does not offer that: its `run()` calls
 the native session on the calling thread, inside a `setImmediate`
 (`onnxruntime-node/dist/backend.js`, lines 120 to 131, version 1.31.1),
-so one session's runs are taken one after the other. Two investigators,
-apart, read the code of 21 and 25 projects that use onnxruntime-node: most
+so one session's runs are taken one after the other. Two separate reads of
+the code of projects that use onnxruntime-node (21 and 25 projects): most
 keep one session and take the calls in turn (Transformers.js,
 fastembed-js, Joplin, IMG.LY's background removal); servers that must go on
 answering put that one session in one worker thread (MiniSearch,
 paperless-ai, echogarden's server, ChatLab) or in a child process
 (LiveKit's agents, openclaw, massCode); one runs a pool of workers with a
-session each (PostHog's image sidecar). They also found several photos in
-one run no faster on this CPU, for more memory, and about 1.3 GB of the
+session each (PostHog's image sidecar). Measured beside those reads:
+several photos in one run no faster on this CPU, for more memory, and about 1.3 GB of the
 process in glibc's malloc arenas: loading a model frees large buffers,
 which raises malloc's dynamic mmap threshold, and what is freed under it
 stays with the process. glibc's manual (Memory Allocation Tunables,
@@ -1258,8 +1304,8 @@ option onnxruntime-node takes: `onnxruntime-common`'s
   scan alone and 8 at once), and the arena on and off (everything above),
   each in turn with the others; then the change with and without
   `GLIBC_TUNABLES` (a scan alone, 8 at once, the memory), in turn.
-- Then two reviewers, apart, timed the thread count and the arena again
-  with the worker's thread moved by hand between cores, or held on one
+- Then the thread count and the arena were timed again, in two separate
+  series, with the worker's thread moved by hand between cores, or held on one
   core so that its core could not decide a result; and the change as kept
   was started 8 times afresh, on the host and in the image.
 - The dev machine (Ryzen 9 5900X, 12 cores, 24 logical CPUs), busy with
@@ -1286,8 +1332,8 @@ core are created, and affinitized to that core"). The calling thread here
 is the scan worker's, and the system puts it on whatever core it likes.
 Read from `/proc` every 2 ms while 20 scans ran: in two slow runs (295 and
 296 ms) two of the server's threads were on one physical core in 92% and
-67% of the samples of a pass, in a fast run (238 ms) in 10%. The two
-reviewers moved the worker's thread by hand: a scan takes about 230 ms
+67% of the samples of a pass, in a fast run (238 ms) in 10%. With the
+worker's thread moved by hand, a scan takes about 230 ms
 with it on the first core, left free, and about 302 ms with it on a core a
 pinned thread holds; the speed follows the thread as the system moves it,
 within a run as well as between runs, and is always the slow one while
@@ -1296,7 +1342,7 @@ the server's own thread is busy. Given a count, the runtime pins no thread
 there will be no affinity set to any of the created thread"; and "It is
 normally best to not set thread affinity and let the OS handle thread
 assignment for perf and power reasons"): with the count set to the 12
-physical cores, 4 of 4 and 8 of 8 fresh servers of the reviewers ran at
+physical cores, 4 of 4 and 8 of 8 fresh servers of the two series ran at
 the fast speed. (In the runs above, set to 12, 2 of 8 came out at 288 and
 303 ms, at a load of 6 and 9, not explained; none of the 16 fresh starts
 below did.) The default, 8 and 12 gave every scan the same card with
@@ -1314,7 +1360,7 @@ Its image, 8 fresh containers one after another: the count read there too
 The session's CPU memory arena (`enableCpuMemArena: false`). First timed
 with the worker's thread free to move, three runs each, the arena's runs
 landed on the two speeds above, which decided the comparison: on, 294 to
-358 ms a pass alone; off, 243 to 251. Timed again by the two reviewers
+358 ms a pass alone; off, 243 to 251. Timed again in the two series
 with the worker's thread held on one core, the arena off was slower on
 every measure, by 2.5 to 3%, the ranges never overlapping:
 
@@ -1410,11 +1456,19 @@ beyond the noise) it is not taken.
 
 ### Experiment 11: A photo prepared off the page's thread (2026-12-12)
 
+Superseded in part by Experiment 12 (2026-12-13): the detector, the
+reading of pixels and the straightening moved to the server, and the
+page's worker described here, then called the scan worker, gave way to
+the shrink worker, which only decodes, shrinks and encodes the photo. What
+still holds of it: a photo's work on the page runs in a worker, never on
+the page's thread, and `2b.cards.scans.answers` states it. What follows
+describes the build of 2026-12-12.
+
 #### Hypothesis
 
 The owner tried scanning many cards in a row (Experiment 9) and found the
-whole interface frozen while photos were worked on. Two investigators,
-working apart, proved why. Each photo's preparation ran on the page's own
+whole interface frozen while photos were worked on. Two measurements, made
+apart, showed why. Each photo's preparation ran on the page's own
 thread as one task that never gave the thread back: the shrink of the
 decoded photo, the detector's run (onnxruntime-web's wasm, one synchronous
 call, 75 to 85% of the task), the reading of pixels and the straightening.
@@ -1435,7 +1489,7 @@ is the same.
   real server on scratch data (the real index and models linked), and
   opened in headless Chromium 158 at the phone's size (440x956 at 3x,
   touch) over the LAN address, plain http, as a phone opens it.
-- Investigator A's measuring script: fifteen photos chosen at once (the
+- A measuring script: fifteen photos chosen at once (the
   integration photos in turn, among them one with no card and the binder
   page; the 12 MP phone photos; the 48 MP ones), with the processor
   unslowed and slowed four and six times by DevTools' throttling
@@ -1448,7 +1502,7 @@ is the same.
   app's marks; the identify requests' bodies are hashed (SHA-256) with
   their answers.
 - DevTools' throttling slows the page's thread, not a dedicated worker's
-  (the investigation's probe; here, the change's times to a result at 4x
+  (a probe showed it first; here, the change's times to a result at 4x
   and 6x, which do not grow). After the change the slowed rows show a slow
   phone's page while the worker runs at the desktop's speed, so their
   times to a result are not a slow phone's.
@@ -1531,7 +1585,7 @@ against 1,182, 1,103 against 1,440; last 6.4 against 6.4 s, 8.9 against
   answered by the service worker; after a reload the wasm and the model
   come from its cache without the network, and the worker's script and
   the loader from its cache, refreshed in the background, as the page's
-  own scripts are (investigator B's script).
+  own scripts are.
 - **Memory.** The renderer's resident memory at its peak in a batch (the
   worker is a thread of the renderer) is about the same: unslowed, 639 MiB
   before and 673 after with the scenes, 873 and 849 with 12 MP photos,
@@ -1559,13 +1613,15 @@ before.
 The integration test `2b.cards.scans.answers`
 (`app/integ/web/scans-answers.spec.ts`, at all five viewports) states
 what a person needs in the browser's own measure, with nothing typed in:
-three photos chosen at once, and from the scanner's opening until every
-photo has its result the browser reports no long task of the page's
-thread (the Long Tasks API: "any uninterrupted period where the main UI
-thread is busy for 50ms or longer", MDN). It is investigator B's
-proposal, which failed three times in five on B's own trial build when
-the harness ran its five tests side by side on a loaded machine (long
-tasks of 163 to 176 ms). Here the file was run whole by the harness,
+three photos chosen at once, and from just before they are chosen in the
+open scanner until every photo has its result the browser reports no long
+task of the page's thread (the Long Tasks API: "any uninterrupted period
+where the main UI thread is busy for 50ms or longer", MDN). Its title said
+"from the scanner's opening" until 2026-12-13, which it never watched (it
+starts watching once the scanner is open). Run against an earlier build
+of the worker, which was not kept, the same test failed three
+times in five when the harness ran its five tests side by side on a
+loaded machine (long tasks of 163 to 176 ms). Here the file was run whole by the harness,
 five tests at once on a machine already loaded by other work (load
 average 45 to 60), five times on each tree in turn: on the tree as it was
 every test of every run failed (25 of 25; long tasks of 52 to 2,182 ms),
@@ -1576,11 +1632,11 @@ frame (five whole runs on each tree, at load averages of 50 to 63):
 before, every one of the 25 tests saw the photos hold the page (0.4 to
 2.1 s a photo) and presses wait up to 2.2 s; after, in 25 tests with a
 photo scanned first and 15 without (three runs of the cold form), no long
-task and no long animation frame, presses at most 128 ms. Why B's trial
+task and no long animation frame, presses at most 128 ms. Why the earlier
 build failed was not established (no copy of it was made); this build
 never failed it.
 
-The ways tried and not taken, from the investigation's runs (the same
+The ways tried and not taken, from the runs that looked for the cause (the same
 script, 12 MP batches, longest task on the page unslowed / at 4x / at 6x;
 the tree as it was: 547 / 1,933 / 2,944 ms):
 
@@ -1591,7 +1647,8 @@ the tree as it was: 547 / 1,933 / 2,944 ms):
 | yielding to the page between the steps | the steps as separate tasks | 348 / 1,343 / 1,910 ms | the model's run is one call that cannot be split |
 | wasm threads, WebGPU | the model faster | - | neither exists over plain http at a LAN address: the page is not cross-origin isolated (no `SharedArrayBuffer`, even with the COOP and COEP headers sent) and has no `navigator.gpu` |
 
-Both trials of the worker set Vite's `worker.format` to `'es'`. Without
+The two earlier builds of the worker, made before this one and not kept,
+set Vite's `worker.format` to `'es'`. Without
 it (Vite's default is `'iife'`, its `index.d.ts`: "Output format for
 worker bundle @default 'iife'") the worker is built as one file that
 runs as the module worker it is started as, and a probe of five photos
@@ -1617,28 +1674,438 @@ script does not load. What the slowed rows cannot say is how fast a slow
 phone's worker prepares a photo: DevTools' throttling does not reach the
 worker.
 
+Superseded in part on 2026-12-13 (Experiment 12, decision 38): the
+detector and the straightening left the page's worker for the server, and
+with them the worker's file of its own, its model and its runtime; the
+notice of a worker whose script does not load went with the detector's.
+The photo's decoding and shrinking stay off the page's thread, in the
+shrink worker.
+
+### Experiment 12: The server finds the card (2026-12-13)
+
+#### Hypothesis
+
+The owner asked whether the detector should move to the server, so that
+the server holds the whole pipeline and can do the work for several
+photos at once. Two scratch builds of the move, not kept, were each
+measured against the tree as it was, and both came out in its favour;
+the owner then chose: the server finds the card (the
+detector, the decoding of its output, the straightening, the 488x680 JPEG
+cut-out) and identifies it as before; the page decodes each photo and
+shrinks it to 2048 px, as it did, off its thread, in a small worker with
+no model, and uploads that. Both scratch builds put the detector in a worker
+thread of its own beside the scan worker: onnxruntime-node runs a
+session's `run()` on the thread that calls it, so in the scan worker
+finds and identifies would take turns (fifteen photos 2.5 to 4.6 s
+slower, measured on a scratch build), and on the server's own thread every request would
+wait. Expected: the same states and words in the scanner; the page
+answering as in Experiment 11; a scan no slower over the LAN, and a
+page's first scan much sooner, with no model and wasm to download; the
+same identifications; and no outside connection.
+
+The scratch builds left four points open, settled here: what holds the 140 to
+250 MB the server kept after a batch of finds; the detector's thread
+count, chosen as 2 in one scratch build and 4 in the other on a machine busy with
+other work; whether identification is the same on the route as built
+(the page's shrunk JPEG found on the server, against the cut-out the
+browser made before); and how the page's worker reaches the browser, since
+the worker of Experiment 11, a file of its own with a new name at each
+build fetched when the scanner first opened, left a page unable to scan
+after a new build until a second reload.
+
+#### Setup
+
+- Two trees: the tree as it was when the work began (the browser finds
+  the card), exported from git into a scratch folder with the
+  repository's `node_modules` linked, and the change. Each built by Vite
+  and served by its own server, started as `make start` starts it
+  (`GLIBC_TUNABLES` set), on scratch data (the real index and models
+  linked; an empty library of its own).
+- The dev machine (Ryzen 9 5900X, 12 cores, 24 logical CPUs): load
+  average 0.7 when the work began, nothing running but this work and a
+  video encoder taking about a fifth of one core throughout, except where
+  a build in the IDE the machine's owner keeps open took up to five cores
+  for a while (named below where it fell in a run). Every run that
+  measures a time alone through the measuring lock, with processor
+  priority.
+- Photos: the 5 integration photos; the performance check's phone photos
+  (12 MP, 12 MP turned over, 48 MP, a second card at 12 MP); 120 Scryfall
+  references, each alone in a scene at a random tilt (seeded); the owner's
+  136 real 12 MP phone photos (`training/_data/real_source`, HEIC made
+  JPEG at quality 90 with their orientation applied) with their ground
+  truth; and a 48 MP photo made by enlarging one of them.
+- The shrunk photos: every photo shrunk in Chromium by the calls the page
+  makes (`createImageBitmap` with the photo's orientation, a resize with
+  `resizeQuality: 'high'` to 2048 px, an `OffscreenCanvas`,
+  `convertToBlob` as `image/jpeg`) at qualities 0.8, 0.85, 0.9, 0.95 and
+  1. The built page's find requests for 18 photos of every set were the
+  same bytes as these files at 0.9.
+
+#### Results
+
+**What the server keeps after a batch of finds.** A scratch copy of the
+change with a route that asks each thread for its own figures (after a
+garbage collection, or with libvips' cache dropped, when asked), and
+glibc's own count (`malloc_stats`, and `malloc_trim(0)`, called through
+`gdb`); each server fresh, measured 90 s after "Listening" (at rest: the
+first runs, measured 4 s after it, still held the start's own garbage,
+about 100 MiB), then after 40 finds of real 12 MP photos shrunk at 0.9 and
+40 identifies of their cut-outs, then 90 s later with nothing asked; the
+tree as it was given the same 40 identifies. Resident size, MiB:
+
+| Server | At rest | After 40 finds | After the identifies too | 90 s later | After a GC in every thread | And libvips' cache dropped | And `malloc_trim(0)` |
+| ------ | ------: | -------------: | -----------------------: | ---------: | -------------------------: | -------------------------: | -------------------: |
+| The tree as it was (identifies only) | 929 | - | 1,067 | 1,066 | - | - | - |
+| The change, the detector's memory arena on | 966 | 1,114 | 1,171 | 1,170 | 1,144 | 1,140 | 1,113 |
+| The change, the detector's memory arena off | 964 | 1,054 | 1,081 | 1,080 | 1,064 | 1,059 | 1,037 |
+
+What holds it, by those figures:
+
+- The detector session's CPU memory arena, about 90 MiB after a batch:
+  onnxruntime keeps the largest a run of the detector needed, for the
+  next (1,170 against 1,080 MiB, the arena the only difference; glibc
+  counts 139 MiB fewer allocated with it off). It is the session option
+  `enableCpuMemArena` (`onnxruntime-common`'s `inference-session.d.ts`).
+- Buffers waiting to be collected, the photo's decoded pixels (9 MiB at
+  2048x1536), the detector's input (4.7 MiB), the cut-outs and the
+  requests' bodies: right after 40 finds, 38 to 69 MiB of external memory
+  in the find worker's isolate and up to 56 MiB in the server's own.
+  V8 collects them by itself within a minute at rest: in the first runs,
+  1,275 MiB after 40 finds came down to 1,081 within 60 s (the start's
+  own garbage, about 100 MiB, among it), the find worker's external
+  memory from 69 to 5 MiB and the server's from 56 to 7. This, with the
+  start's garbage, is what the scratch builds' figures, read right after
+  a batch and against a server just started, held besides the arena.
+- Memory glibc keeps free in its heaps, which `malloc_trim(0)` gives back:
+  22 to 27 MiB. libvips' operation cache: 4 MiB.
+- The scan worker's own: the tree as it was keeps 137 MiB more after 40
+  identifies than at rest (929 to 1,066); the change does not alter it.
+
+So the detector's session runs with its arena off (`enableCpuMemArena:
+false`, `find.ts`). In the sitting below, with one thread per core, a find
+alone took 99 and 99 ms with it off against 96 and 95 with it on, fifteen
+photos from one device 6.32 and 6.04 s against 6.10 and 6.09, and the
+server held 1,074 and 1,112 MiB at the end against 1,217 and 1,221. With
+it off, the change holds 35 MiB more than the tree as it was at rest (964
+against 929) and 14 MiB more 90 s after a batch of 40 (1,080 against
+1,066). Experiment 10 kept the encoder's arena on, where turning it off
+cost 2.5 to 3% of every pass for 0 to 90 MiB; here it is the whole of what
+the find worker keeps, and its 3 ms a find are no part of what a person
+waits for: the batch is not the slower.
+
+**The detector's threads.** One sitting through the lock, each
+arrangement a fresh server (the scratch copy, the count given by a
+variable read nowhere else), in turn and then again in the reverse order;
+the encoder's threads as built (12). For each: a find alone (real 12 MP
+photos shrunk at 0.9, 3 untimed then 20, the median), an identify alone
+(their cut-outs, most of them two passes, the median), fifteen photos from
+one device through the page's two lanes (the identifies' own median
+beside), and fifteen from each of two devices at once, with
+`GET /api/health` every 25 ms meanwhile. First pass / second:
+
+| Detector threads | A find alone, ms | An identify alone, ms | Identify in the batch, ms | One device, 15 photos, s | Two devices, 15 each, s | `/api/health` longest, ms | Resident at the end, MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| the runtime's default | 93 / 97 | 439 / 446 | 455 / 454 | 6.29 / 6.28 | 12.66 / 12.53 | 5 / 9 | 1,177 / 1,187 |
+| 12, one per physical core | 96 / 95 | 443 / 449 | 452 / 442 | 6.10 / 6.09 | 12.91 / 12.54 | 23 / 5 | 1,217 / 1,221 |
+| 6 | 92 / 91 | 520 / 450 | 591 / 454 | 8.07 / 6.23 | 16.83 / 12.67 | 6 / 11 | 1,192 / 1,205 |
+| 4 | 110 / 92 | 553 / 451 | 579 / 471 | 7.41 / 6.52 | 13.99 / 12.68 | 4 / 14 | 1,203 / 1,183 |
+| 2 | 106 / 103 | 471 / 452 | 534 / 537 | 7.07 / 7.22 | 14.64 / 12.80 | 8 / 6 | 1,175 / 1,198 |
+| 1 | 128 / 127 | 444 / 451 | 457 / 442 | 6.36 / 6.24 | 12.78 / 12.55 | 8 / 4 | 1,258 / 1,244 |
+| 12, arena off | 99 / 99 | 446 / 446 | 457 / 439 | 6.32 / 6.04 | 12.56 / 12.39 | 7 / 6 | 1,112 / 1,074 |
+| the runtime's default, arena off | 103 / 102 | 444 / 437 | 443 / 443 | 6.13 / 6.04 | 12.30 / 12.53 | 22 / 6 | 1,119 / 1,103 |
+
+The first pass of 6 and 4 threads (and of 2, in part) ran while a build
+of the IDE the machine's owner keeps open, not this work, took up to five
+cores (load average 14, against 9 to 11 for the rest): their second pass
+is the one to read. A find hardly depends on the count from two threads
+up, 91 to 103 ms, and takes 127 with one. Fifteen photos take 6.0 to 6.5 s from one device and 12.3 to 12.9 s
+from two, whatever the count, except with 2 threads: 7.1 and 7.2 s in
+both passes, the identifies beside the finds slower (534 and 537 ms
+against about 450). A sitting of its own afterwards, to see whether the
+runtime's threads waiting for work by spinning (the session's
+`session.intra_op.allow_spinning`, on by default) were the cause, did not
+bring it back: 2 threads took 6.38 and 6.24 s spinning, as by default,
+and 6.07 and 6.18 s not, against 6.42 and 6.40 s, and 6.09 and 6.25 s,
+for 12; the identifies in the batch 440 to 462 ms in all eight runs. Its
+cause is not established, and nothing is changed for it; spinning stays
+as the runtime has it. The server's own thread answered within 23 ms
+throughout. So the fewer threads the scratch builds chose, 2 or 4, are no faster
+here, where nothing else holds the processor. The count is set as the
+encoder's is: one per physical core read from `/proc/cpuinfo`
+(`coreThreads`, 12 here), given, so that the runtime pins none of its
+threads (Experiment 10); as fast as the runtime's default (a find 95 and
+96 against 93 and 97 ms; fifteen photos 6.10 and 6.09 against 6.29 and
+6.28 s), and one rule for both sessions.
+
+**The comparison: the cut-outs and the identifications.** Every photo
+cut out both ways: in Chromium by the page's worker of the tree as it was
+(its built file, served by that tree's server), and by the changed
+server's `POST /api/find` from the photo shrunk at each quality; both
+cut-outs identified by the changed server's `POST /api/identify` (the
+identification is the same code in both trees).
+
+| Quality of the shrunk photo | Sent: median of the real photos / largest of all, KiB | Found the same | Same card (of 264 cut out both ways) | Same confidence | References: same card (of 120) | Right card: before -> after (of 263 with a truth) |
+| ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| 0.8 | 528 / 631 | 266 of 266 | 250 | 264 | 115 | 194 -> 189 |
+| 0.85 | 619 / 740 | 266 | 252 | 264 | 116 | 194 -> 194 |
+| 0.9 | 774 / 922 | 266 | 257 | 264 | 120 | 194 -> 198 |
+| 0.95 | 1,093 / 1,292 | 266 | 257 | 264 | 120 | 194 -> 194 |
+| 1 | 2,517 / 2,895 | 266 | 255 | 264 | 120 | 194 -> 194 |
+
+At 0.9, every photo has as many cards found as before (none, one or
+several), and every identification has the same confidence. The same
+card in 257 of 264: all 3 integration scenes, all 5 phone photos and all
+120 references; 129 of the 136 real photos. Of the 7 that change, 4
+become the photo's own printing where they were not (klr 9, pneo 271s,
+zen 229, prm 82816), 2 change from one wrong printing to another, and 1
+loses its own printing (mkc 265 for a 2x2 reprint of the same art, 0.9054
+against 0.9063); the count of right cards also gains a reference whose
+printing, the same both ways, the index lists under two numbers (ana 36).
+The score of the same card moves by a median of -0.0019, at most 0.018.
+0.9 is the lowest quality at which every reference is the same card as
+before; the real photos change by about as many at every quality (7 to 9
+of 136, mostly the same ones), so it is not the JPEG that changes them
+(below); 0.95 and 1 change no more and send 1.4 and 3.3 times the bytes.
+A photo of pure noise at the
+largest size the shrink leaves (2048x2048) is 3.3 MiB at 0.9, so the
+12 MiB limit on an upload stays as it is.
+
+How the cut-outs differ: against the browser's, the server's differ by a
+median of 4.5 levels of 255 a pixel on the references (PSNR 29.8 dB) and
+16.0 on the real photos (18.3 dB), at every quality alike, so not by the
+JPEG. The cause is the drawing of the photo into the detector's 640
+square: sharp's default kernel (lanczos3, as built) averages a wide
+window of the photo into each pixel, where the browser's canvas
+(`drawImage` at its default smoothing) comes out as a 2x2 bilinear sample
+does, so on the busy real photos the detector's box lands a few pixels
+apart. Shown
+by drawing the square on the server the other ways, the real photos (136)
+and the references (120), against the browser's cut-outs:
+
+| Drawing of the square | Real: mean difference, PSNR | Real: same card, right card (today 79) | References: mean difference, PSNR | References: same card, right card (today 108) |
+| --- | --- | --- | --- | --- |
+| sharp lanczos3 (as built) | 16.0, 18.3 dB | 129, 82 | 4.5, 29.8 dB | 120, 109 |
+| sharp cubic | 16.7, 18.0 dB | 125, 79 | 4.4, 29.7 dB | 119, 109 |
+| sharp linear | 18.6, 17.2 dB | 126, 82 | 5.6, 27.5 dB | 119, 109 |
+| sharp nearest | 12.0, 20.8 dB | 130, 79 | 4.2, 30.8 dB | 118, 108 |
+| a 2x2 sample of each pixel, as the canvas draws it | 5.0, 28.6 dB | 130, 78 | 2.8, 34.9 dB | 118, 106 |
+
+Sampled as the canvas samples, the cut-outs come within 5 levels of the
+browser's; the identifications are not the better for it (78 and 106
+right against 82 and 109), so sharp's default stays. Every confidence was
+the same in every row.
+
+**How the page's worker reaches the browser.** Vite's guide ("Web
+Workers") offers the worker as a file of its own (`new Worker(new
+URL(...))` or `?worker`) or inlined into the page's script
+(`?worker&inline`); the installed Vite 8.4.2 builds an inlined worker as a
+string of the page's script and starts it from a `blob:` URL made of it
+(`dist/node/chunks/node.js`, lines 27500 to 27535). A worker started when
+the app loads would still be a file of its own, which a page left open
+across a new build, or one the service worker answers from an older
+build, asks for by its old name once it has to start it again. Inlined,
+the worker comes with the page's script, whichever build that is. The
+reproduction of the fault, run on both trees: a page open on one build, the
+server restarted on a second build in which one string of the code the
+worker runs is changed (an error message of the photo's preparation), then
+the scanner opened for the first time and a photo chosen:
+
+| Setting | The tree as it was | The change |
+| ------- | ------------------ | ---------- |
+| At the LAN address (no service worker), the page left open across the new build | "The card detector did not load: The scanner did not start"; the photo "Scan failed", and Try again too; three requests for the old worker file, each a 404; scans again only once the page is reloaded | Inferno Titan; the worker started from a `blob:` URL; nothing asked of the server but the find and the identify |
+| At 127.0.0.1 (the service worker), the page reloaded after the new build, the old page served from its cache | The same failure: the old worker file a 404 through the service worker; scans again only at a second reload | Inferno Titan, as above |
+| At 127.0.0.1, a photo scanned on the old build first | Inferno Titan (the old worker file was in the service worker's cache) | Inferno Titan |
+
+The update to this build, from the build before it, is the one time a
+page is still left unable to scan: a page of the build before, left open
+or reloaded once, asks for the browser's detector and runtime, which this
+build no longer serves or keeps, and one more reload settles it (PWA,
+above).
+
+A worker whose script is refused (only possible in development, where
+Vite serves the worker as a module of its own) makes that photo's scan
+fail ("Scan failed", "The scanner did not start"), and Try again works
+once the script is let through, without a reload.
+
+**A scan from end to end.** One sitting through the lock, both trees in
+turn at each rate, the order turned round from one rate to the next: the
+built app at the phone's size (headless Chromium, 440x956, touch, no
+service worker) at the LAN address, served by its own tree's server,
+started as `make start` starts it on scratch data and left 60 s at rest
+first; DevTools' network throttling, up and down alike, at 300, 100 and
+30 Mbit/s (2 ms latency) and none. The owner's real 12 MP photos (HEIC
+made JPEG at quality 90) and the 48 MP one. Times are the app's own
+marks, `scan:chosen` to `scan:shown`. For each: the first scan of a
+fresh page (nothing cached, the scanner just opened); on a warm page, one
+12 MP photo three times (the median) and the 48 MP photo twice; fifteen
+12 MP photos chosen at once while the foil switch is tapped every 0.7 s
+through the DevTools session (the page's long tasks; each tap's longest
+event by Event Timing, 8 ms where none reached its 16 ms threshold); the
+server's resident memory at rest, its peak every 100 ms during the
+fifteen, and 60 s after.
+
+| Link | Tree | First scan of a fresh page, s | One 12 MP photo, s (median of 3) | The 48 MP photo, s (two runs) | Fifteen 12 MP photos: first / last result, s | Long tasks of the page | Taps during the fifteen: median / longest, ms (taps) | Server, MiB: at rest / peak / 60 s after |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
+| none | as it was | 1.28 | 0.84 | 1.01, 0.99 | 0.91 / 7.31 | 0 | 32 / 48 (10) | 932 / 1,077 / 1,029 |
+| none | the change | 0.80 | 0.73 | 0.88, 0.84 | 0.81 / 6.93 | 0 | 32 / 80 (10) | 961 / 1,192 / 1,065 |
+| 300 Mbit/s | as it was | 1.98 | 1.00 | 1.13, 1.09 | 0.91 / 7.31 | 0 | 32 / 48 (10) | 932 / 1,083 / 1,027 |
+| 300 Mbit/s | the change | 0.80 | 0.76 | 0.89, 0.86 | 0.89 / 7.06 | 0 | 32 / 48 (10) | 964 / 1,198 / 1,062 |
+| 100 Mbit/s | as it was | 3.63 | 1.06 | 1.54, 1.17 | 1.11 / 8.66 | 0 | 32 / 64 (12) | 929 / 1,079 / 1,026 |
+| 100 Mbit/s | the change | 0.87 | 0.79 | 0.99, 0.93 | 0.85 / 7.58 | 0 | 32 / 96 (11) | 963 / 1,187 / 1,063 |
+| 30 Mbit/s | as it was | 7.90 | 0.84 | 0.99, 0.96 | 1.01 / 7.33 | 0 | 32 / 32 (10) | 929 / 1,078 / 1,026 |
+| 30 Mbit/s | the change | 1.02 | 0.96 | 1.16, 1.11 | 1.08 / 8.78 | 0 | 32 / 48 (12) | 964 / 1,196 / 1,065 |
+
+Every run's fifteen rows were fifteen results, none failed. The run of the
+tree as it was at 100 Mbit/s fell while the IDE of the machine's owner
+started (load average 1.9 to 4.3). The first run, of the tree as it was
+unthrottled, began at 10.5, as the sitting before it ended, and ended at
+1.9; the rest ran between 1.2 and 2.5.
+
+- **The first scan of a page** no longer waits for the detector and the
+  runtime's wasm (10.0 and 14.8 MB): 0.80 to 1.02 s at every rate, against
+  1.28 s unthrottled and 7.90 s at 30 Mbit/s.
+- **A photo on a warm page**, split into its stages by the app's marks and
+  Resource Timing (a sitting of its own: the same three photos on four
+  pages a tree, unthrottled and at 300 Mbit/s in turn). The page's own
+  work before the first request went from 332 to 362 ms (the detector's
+  run in the page's worker) to 120 to 125 ms (the shrink); the find
+  request takes 111 to 122 ms unthrottled and 136 to 139 at 300 Mbit/s
+  (94 to 119 of it the server's); the identify is the same call as before.
+  So by its stages a single photo comes about 0.1 s sooner on a fast link
+  (0.11 to 0.27 s in the sitting), and 0.12 s later at 30 Mbit/s, where
+  the shrunk photo's upload (about 770 KiB) takes about 0.2 s. The tree as
+  it was took longer to identify in some runs (the server's part 475 to
+  596 ms for a photo that took 451 to 456 on the change), which is why
+  its one-photo times do not follow the rate. Its server alone identifies
+  as fast (456 against 461 ms, the same cut-out, the two servers asked in
+  turn); the browser's threads were near idle during an identify in both
+  trees (16 to 43 ms on a processor in all, read from `/proc` every 5 ms);
+  an identify while one other thread is busy throughout takes a quarter
+  longer (567 against 461 ms), and one after a pause no longer (452
+  against 444). What was busy in those runs was not established.
+- **Fifteen photos** come 0.38 s sooner unthrottled and 0.25 s sooner at
+  300 Mbit/s (1.08 s at 100, where the tree as it was ran beside the IDE's
+  start), and 1.45 s later at 30 Mbit/s, where the link carries each
+  photo at about 770 KiB rather than its cut-out of about 110 KiB.
+- **The page answers** as before: no long task in any run, the taps
+  answered in 32 ms at the median, the longest 48 to 96 ms (32 to 64
+  before).
+- **The server** holds 29 to 35 MiB more at rest, 108 to 118 more at the
+  peak of fifteen photos, and 35 to 39 more 60 s after.
+
+**The container.** Each tree's image built by `make docker-build`, run as
+`make docker-run` runs it but on scratch data (the real index and models
+mounted read-only into an empty data folder), one after the other through
+the lock: `docker stats` 60 s after it listens; one scan (the change: the
+find of the shrunk m11 146 photo, 200 `image/jpeg`, then the identify of
+its cut-out, Inferno Titan m11 146 at 0.9820, CONFIDENT; the tree as it
+was, whose page finds the card, the identify of a cut-out), the card added
+(201) and its photo read back byte for byte; 40 scans of real 12 MP photos
+one after another; `docker stats` at once and 60 s later; `docker stop`.
+
+| Image | Size | At rest | After 40 scans | 60 s later | `docker stop` |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| The tree as it was | 267 MB | 842 MiB | 1,021 MiB | 970 MiB | 0.40 s |
+| The change | 252 MB | 872 MiB | 1,116 MiB | 969 MiB | 0.34 s |
+
+The image is 15 MB smaller: the built interface no longer holds the
+runtime's wasm. The container holds 30 MiB more at rest, 95 MiB more right
+after the batch, and the same 60 s later.
+
+**No outside connection.** The server as `make start` starts it, with an
+empty scratch `HOME`, traced with `strace -f` (connect, sendto, sendmsg,
+and the threads started) through a find, an identify, an add, 20 s with
+nothing asked, and SIGTERM: 54 threads followed, the find worker's and the
+scan worker's among them; no `connect` at all, no lookup, nothing written
+under `HOME`. The same with the switch taken out of a scratch copy's code,
+as a check that the trace sees it: two lookups through the system's
+resolver, a connection to 4.150.223.104 port 443, and the runtime's
+device id under `HOME/.cache/Microsoft/DeveloperTools/.onnxruntime`.
+
+**What a person sees.** The development build through a whole session on
+each tree (Vite's dev server in front of the real server, the phone's
+size, the LAN address): the same states and words (the HEIC notice, photos
+by "Take a photo" and "Choose photos", one without a card, the binder
+page, an identify refused and tried again, a review and Add, "Add N", a
+scan discarded while worked on, a close and a reopen); a find refused,
+then Try again once let through; no warning or error of the app or of
+SolidJS, only the browser's own line for each request the session
+refused. The change logs one pair of Vite's debug lines a page ("[vite]
+connecting..." and "[vite] connected."), where the tree as it was logged
+two (its worker loaded a copy of Vite's client, Experiment 11). With the
+built app, a file that is not a photo fails as before ("Scan failed", "The
+source image could not be decoded."), and a server stopped and started
+again on its port fails the find and then, at Try again, finds and
+identifies the card without a reload. "The card detector did not load"
+has no cause left and is gone.
+
+#### Verdict
+
+Adopted (decision 38): the server finds the card, and the page only
+shrinks the photo.
+
+- A page's first scan no longer waits for the detector and the runtime:
+  0.80 to 1.02 s at every rate, against 1.28 s unthrottled and 7.90 s at
+  30 Mbit/s. A photo on a warm page comes about 0.1 s sooner on a fast
+  link and 0.12 s later at 30 Mbit/s; fifteen come 0.25 to 0.38 s sooner
+  from 300 Mbit/s up and 1.45 s later at 30 Mbit/s, where the link carries
+  the shrunk photo (about 770 KiB) rather than the cut-out (about 110
+  KiB). The page answers as before: no long task, taps answered in 32 ms
+  at the median.
+- Every photo has as many cards found as before and every identification
+  the same confidence; the same card for every integration, phone and
+  reference photo (128) and for 129 of the 136 real ones, 198 right
+  against 194 of the 263 with a truth. The cut-outs differ from the
+  browser's by the drawing of the detector's square (sharp's lanczos3
+  against the canvas's bilinear sample), not by the JPEG; drawn as the
+  canvas draws it they come within 5 levels and are identified no better,
+  so sharp's default stays. The photo is sent at quality 0.9, the lowest
+  at which every reference is the same card.
+- What the server kept after a batch of finds was the detector's CPU
+  memory arena (about 90 MiB; now off), buffers V8 collects within a
+  minute, and glibc's free heap. It now holds about 35 MiB more than
+  before at rest, 14 to 39 MiB more a minute after a batch, and 108 to
+  118 MiB more at the peak of fifteen photos; the container 30 MiB more at
+  rest and the same 60 s after 40 scans.
+- The detector has one thread per physical core, given, as the encoder
+  has; fewer were no faster here.
+- From this build on, a new build no longer leaves a page unable to scan:
+  the shrink worker is part of the page's script. The update to this build
+  itself does, once, until one more reload.
+- With both models loaded the server opens no connection outside the
+  machine. The image is 252 MB, 15 MB smaller.
+
+Not established: how long a real phone takes to shrink a 12 or 48 MP
+photo (every run used the desktop's Chromium, and DevTools' processor
+throttling does not reach a worker, Experiment 11); what slowed the identifies of
+the tree as it was in some end-to-end runs; and why 2 detector threads
+made a batch slower in the threads sitting and not in the one after it.
+
 ## Validation
 
 1. **Functional**: scan a card from the phone camera -> correct match in the library.
 2. **Multi-card**: binder page -> every card reviewed through the batch flow. (Superseded in Phase 6, decision 30: one photo is one card, and a photo in which more than one card is found is not taken; the scanner says "More than one card found. Scan one card per photo." and nothing is sent or stored.)
 3. **Edit flow**: correct a wrong match via candidates or search.
 4. **Cross-device**: iPhone Safari, Android Chrome, desktop Chrome.
-5. **PWA**: added to the home screen; at `localhost` or over https, the app shell and the detector model cached by the service worker (over plain http on the LAN no worker registers, so nothing is cached by one).
+5. **PWA**: added to the home screen; at `localhost` or over https, the app shell cached by the service worker, and until Experiment 12 the detector model too (over plain http on the LAN no worker registers, so nothing is cached by one).
 6. **Parity**: Node embeddings vs Python-built index (Experiment 1).
 7. **Container**: `docker run` with mounted `/data` serves the app and scans.
 8. **Fail-fast**: server exits with a clear message if a required file is missing.
 9. **Moxfield round trip**: import the real collection export, re-import, export, compare (Experiment 5).
 10. **Folding**: on the review library (1,650 rows written before the rule) startup folded 31 rows into 1,619; a scan of an owned printing raised its count with the review reading "It's now ×7"; "Wrong card" moved that one copy to the other printing and left the review open with foil still editable; Discard took the copy back out, leaving every count as before. (This was the scan-first review, since superseded: a scan now stores nothing until Add, the review says how many copies are held and what Add makes it, and Discard has nothing to take back.)
 
-Automated: `make check` runs typecheck, Biome, 199 server tests (store,
+Automated: `make check` runs typecheck, Biome, 225 server tests (store,
 FAISS format, the one-row-per-printing library service, identify/add, the
 scans worked on one at a time in the order they arrive, the scan worker on
-a model and an index made by the test, catalog enrichment, both searches
+a model and an index made by the test, the find with the detector stood
+in for, the find worker on a detector made by the test, a worker's
+errors brought back to the server's thread, detector
+decoding/orientation, homography, no card cut out of a photo of several,
+catalog enrichment, both searches
 and the name rule, HTTP routes incl. validation, body limits, static files and traversal, the
 request log, the client's requests against the routes, CSV parse/write,
-Moxfield import, image preprocessing, the count of cores, configuration) and 95 web tests
-(detector decoding/orientation, homography, the photo's downscale, no card
-cut out of a photo of several, the scanner's queue, UUID fallback, library filters/sort/URL
+Moxfield import, image preprocessing, the count of cores, configuration) and 80 web tests
+(the photo's downscale, the scanner's queue, UUID fallback, library filters/sort/URL
 state, the library store, the API client, theme, notices, the sheet's fit, owned-printing lookup), and
 compares their coverage with the baseline. The defects these tests found, and what was done about each,
 are recorded in [Phase 6](phase6-validator.md). `make parity` runs
@@ -1694,10 +2161,11 @@ Experiment 1.
 - [x] A reload opens the page at its top: `history.scrollRestoration` set to `manual` in `index.tsx` before the first render (Phase 6, decision 21) -- verified in headless Chromium: without the line the reloaded page came back at the old scroll position in 19 of 80 runs at 2K and 4K, with it in none of 80; sorting with the page scrolled, the view kept in the address and a return to the tab unchanged at all five viewports
 - [x] One photo is one card (Phase 6, decision 30; still so, but since 2026-12-11 "More than one card found" is that scan's state in the list, not a notice, and the single "Choose a photo" became two buttons): the scanner keeps its single "Choose a photo" action (picker offers camera on phones, drag-and-drop on desktop), preview and foil toggle, and its pick step reads "One card per photo"; a photo in which more than one card is found is not taken ("More than one card found. Scan one card per photo.", kept until dismissed, the scanner back at its pick step; nothing of the photo cut out, sent or stored); the review of a page (`BatchReview`, "Card 1 of 3", Skip, Try again, the end summary, "Scan more") removed -- verified by a unit test (`lib/scan-pipeline.ts`: nothing of a photo of several cards is cut out), by the integration test `2b.cards.scanner.choose.several`, which passed at all five viewports and failed at the phone under each of four breaks (the page's first card reviewed; its cards sent to be identified and the answers dropped; the notice gone by itself after three seconds; the notice faded to opacity 0 and left in the page, which the scanner's other notice tests now fail under too), and in headless Chromium against the real server at 430x932 and 1280x900 in both themes: the notice under the photo, no identify request in the server's log, nothing stored, and a photo of one card chosen next reviewed and added
 - [~] A dropped photo is taken only when "Choose a photo" could be pressed (Phase 6, decision 31): while a photo is worked on, the drop zone is not highlighted and answers a drag that it does not take it, so no drop arrives and nothing is sent, shown or noted -- Superseded on 2026-12-11 by scanning many cards in a row: a drop is always taken and joins the queue. Verified then by the integration tests `2b.cards.scanner.drag.over`, `2b.cards.scanner.drop` and `2b.cards.scanner.drop.while-working`, which drive a real drag of the file through the DevTools session and passed at 1080p, 2K and 4K; at 1080p, `drop.while-working` failed under the app as it was before the decision, under the zone taking the drag while a photo is worked on (the drop's own check kept), and under a notice shown for such a drag, the other two passing each time; with the dragover's condition turned round, `drag.over` and `drop` failed (no drop taken at the pick step) and `drop.while-working` too (the zone taking the drag mid-work); and in headless Chromium at 1280x900 against the real server, with real drops of a file sent through the DevTools session: at the pick step the zone is highlighted and the photo taken; while a photo is worked on the zone is not highlighted, and the photo shown, the address and the one identify request stay as they were until the first photo's review; on a review, which has no drop zone, a drop changes nothing
-- [x] A change or a delete of a card that is gone (Phase 6, decision 29): the server's 404, told by `ApiError.status` (`isNotFound`, `lib/api.ts`) and never by its words, gives the ordinary notice "<name> was already removed." with the card's own name, takes the card off the screen at once (`library.remove`: the tile goes, the toolbar's count follows, the detail closes) and asks for the library to be loaded again the quiet way a return loads it (`reload`, `lib/library.ts`); every other failure is as it was -- in the last round, verified by the integration test `2b.library.return.gone-during-load` (One fewer copy answered 404 while a return's load is held: the notice, the tile gone, the detail closed and "3 cards" before the load is let through and after), which passed at all five viewports and failed at the phone and 1080p under the app as it was before the round (no removal); by `2b.cards.detail.count-plus.fail.real-404`, added beside the minus route, which alone failed at the phone and 1080p with the rule left out for One more copy; by the five routes' shared test now also asserting the notice drawn in the theme's ink colour and not the error colour (all ten tests at the phone and 1080p failed with the notice made an error notice) and the toolbar reading "1 card" (those ten and `gone-during-load` failed with the count left as it was); `detail-b-gone` and `library-return-race` passed whole, 50 tests; `detail-b-refused` and `library-return-detail` passed at the phone and 1080p; and in the real app at 1920x1080 with 1,700 cards over a 20 Mbit/s link (reviewer B's proxy and script), one click that focuses the window and presses One fewer copy left the detail open in 5 of 5 trials before the round and closed it in 10 of 10 after, the 404 read before the return's load every time. In the first round, verified by a unit test (a 404 with or without the server's error is "not found"; a 500 or a 400 whose words say "not found", and a request nothing answered, are not); by the integration tests `2b.cards.detail.count.fail.real-404`, `foil.fail.real-404`, `printing.fail.real-404` and `delete.fail.real-404`, which passed at all five viewports and each failed at 1080p under the server's message shown in place of the name, under it shown beside the name, and under no load of the library, with the printing test alone failing under the name of the printing picked, while the four `fail.500` tests failed under the rule applied to every failure; and in headless Chromium against the real server at 430x932 and 1280x900 in both themes, the card deleted by a request of another device and each of the five actions (one copy more, one fewer, the foil switch, another printing picked, delete) tried from its detail still open: the 404, the one notice by the card's name, one load of the library, the tile gone, "1 card" in the toolbar and the detail closed; a 500 still showed "Internal server error" and kept the card and its detail
+- [x] A change or a delete of a card that is gone (Phase 6, decision 29): the server's 404, told by `ApiError.status` (`isNotFound`, `lib/api.ts`) and never by its words, gives the ordinary notice "<name> was already removed." with the card's own name, takes the card off the screen at once (`library.remove`: the tile goes, the toolbar's count follows, the detail closes) and asks for the library to be loaded again the quiet way a return loads it (`reload`, `lib/library.ts`); every other failure is as it was -- in the last round, verified by the integration test `2b.library.return.gone-during-load` (One fewer copy answered 404 while a return's load is held: the notice, the tile gone, the detail closed and "3 cards" before the load is let through and after), which passed at all five viewports and failed at the phone and 1080p under the app as it was before the round (no removal); by `2b.cards.detail.count-plus.fail.real-404`, added beside the minus route, which alone failed at the phone and 1080p with the rule left out for One more copy; by the five routes' shared test now also asserting the notice drawn in the theme's ink colour and not the error colour (all ten tests at the phone and 1080p failed with the notice made an error notice) and the toolbar reading "1 card" (those ten and `gone-during-load` failed with the count left as it was); `detail-b-gone` and `library-return-race` passed whole, 50 tests; `detail-b-refused` and `library-return-detail` passed at the phone and 1080p; and in the real app at 1920x1080 with 1,700 cards over a 20 Mbit/s link (a throttling proxy and a script), one click that focuses the window and presses One fewer copy left the detail open in 5 of 5 runs before the round and closed it in 10 of 10 after, the 404 read before the return's load every time. In the first round, verified by a unit test (a 404 with or without the server's error is "not found"; a 500 or a 400 whose words say "not found", and a request nothing answered, are not); by the integration tests `2b.cards.detail.count.fail.real-404`, `foil.fail.real-404`, `printing.fail.real-404` and `delete.fail.real-404`, which passed at all five viewports and each failed at 1080p under the server's message shown in place of the name, under it shown beside the name, and under no load of the library, with the printing test alone failing under the name of the printing picked, while the four `fail.500` tests failed under the rule applied to every failure; and in headless Chromium against the real server at 430x932 and 1280x900 in both themes, the card deleted by a request of another device and each of the five actions (one copy more, one fewer, the foil switch, another printing picked, delete) tried from its detail still open: the 404, the one notice by the card's name, one load of the library, the tile gone, "1 card" in the toolbar and the detail closed; a 500 still showed "Internal server error" and kept the card and its detail
 - [x] User Timing marks for the performance check (Phase 6, decision 37): eleven one-line marks and the end marks' helper `lib/marks.ts`, which sets a mark after the frame that shows the result -- verified by the check reading every flow's measure, by a slowdown put into a scan and the card search's debounce taken out showing in their measures, by Chromium's traces (no end mark before the frame that paints the result), by a unit test (`web/test/marks.test.ts`), and by the integration tests of the marked flows (764 pass)
 - [x] Frontend cleanup, nothing seen or done differently: what nothing used removed (image kinds left from the removed viewfinder, the detector's unread box fields and options, styles Tailwind's preflight already sets, unused props, types, exports, guards and a build setting); `capitalize`, the list-facet type, the dark palette and `Dialog`'s fit written once; the review's confidence derived, not kept; casts replaced by types -- verified with `make check` (286 tests), `make integ` on everything (2,257 tests), `make ui` (22 screens against the references) and the eleven timing marks in place
-- [x] A photo prepared off the page's thread (decision 37, Experiment 11), after the owner found the interface frozen while photos were worked on: the photo's whole preparation (decoding and shrinking, the detector's input and run, the straightening, the JPEG) in a module worker of the app's own (`lib/scan-worker.ts`, the page's side `lib/scan-client.ts`), the detector loaded there, the canvases `OffscreenCanvas`es; the page keeps the queue and the interface; no change to the server, the service worker or Vite's settings -- verified by Experiment 11 (investigator A's script on both builds at the phone's size over the LAN address, unslowed and slowed four and six times: no long task of a photo's work left on the page, presses answered as at rest, the times to a result unchanged, the 120 cut-outs the same bytes with the same answers); by the performance check's new item `scanner-press`, run on both through the check's own session (while 12 MP photos are worked on, the foil switch p50 336 ms before and 48 after, 24 at rest); by the new integration test `2b.cards.scans.answers` (no long task while three photos are worked on), which failed at every viewport in each of five whole runs of its file on the tree as it was and passed at every viewport in each of five on the change, five tests at once on a machine at load 45 to 60; by the development build through a whole session on both trees (the same states and notices; no warning or error; Vite's own debug lines once more per page in development, from the worker); at 127.0.0.1 the worker's script, the runtime's loader and wasm and the model served by the service worker after a reload; by pictures of a batch in progress at 430x932 and 1920x1080 in both themes; `make check` (294 tests, the coverage baseline moved up where the change left fewer lines uncovered); `make integ` on everything (layer 2a 240 tests, layer 2b 2,110, all passed, the new test among them; the tests that hold or refuse the detector's model by routing its request, and `2b.sw.scanner-models`, pass with the worker making that request); the route check; and `make ui` (14 screens match; the 9 that scanning many cards in a row altered differ, the same 9 by the same pixels on the tree as it was, two of them with no reference, which the run was kept from saving)
+- [~] A photo prepared off the page's thread (decision 37, Experiment 11), after the owner found the interface frozen while photos were worked on: the photo's whole preparation (decoding and shrinking, the detector's input and run, the straightening, the JPEG) in a module worker of the app's own (`lib/scan-worker.ts`, the page's side `lib/scan-client.ts`), the detector loaded there, the canvases `OffscreenCanvas`es; the page keeps the queue and the interface; no change to the server, the service worker or Vite's settings -- Superseded in part on 2026-12-13 by the server finding the card (decision 38, the line below): the page's worker only shrinks the photo, and the detector and the straightening are the server's. Verified then by Experiment 11 (the measuring script on both builds at the phone's size over the LAN address, unslowed and slowed four and six times: no long task of a photo's work left on the page, presses answered as at rest, the times to a result unchanged, the 120 cut-outs the same bytes with the same answers); by the performance check's new item `scanner-press`, run on both through the check's own session (while 12 MP photos are worked on, the foil switch p50 336 ms before and 48 after, 24 at rest); by the new integration test `2b.cards.scans.answers` (no long task while three photos are worked on), which failed at every viewport in each of five whole runs of its file on the tree as it was and passed at every viewport in each of five on the change, five tests at once on a machine at load 45 to 60; by the development build through a whole session on both trees (the same states and notices; no warning or error; Vite's own debug lines once more per page in development, from the worker); at 127.0.0.1 the worker's script, the runtime's loader and wasm and the model served by the service worker after a reload; by pictures of a batch in progress at 430x932 and 1920x1080 in both themes; `make check` (294 tests, the coverage baseline moved up where the change left fewer lines uncovered); `make integ` on everything (layer 2a 240 tests, layer 2b 2,110, all passed, the new test among them; the tests that hold or refuse the detector's model by routing its request, and `2b.sw.scanner-models`, pass with the worker making that request); the route check; and `make ui` (14 screens match; the 9 that scanning many cards in a row altered differ, the same 9 by the same pixels on the tree as it was, two of them with no reference, which the run was kept from saving)
+- [x] The server finds the card (decision 38, Experiment 12): the page decodes and shrinks each photo to 2048 px and encodes it as a JPEG at quality 0.9 in the shrink worker (`lib/shrink-worker.ts`, built into the page's script with `?worker&inline`, no model), uploads it to `POST /api/find` and keeps the cut-out that comes back (`lib/scan-client.ts`, `api.find`); onnxruntime-web, `yolo.ts`, the page's worker file, the detector's notice and the service worker's model bucket removed; the queue, the states, the notices and Try again as before -- verified by Experiment 12 (the page's long tasks, presses and times to a result against the tree as it was at four link rates; the comparison of the cut-outs and identifications over 266 photos; the reproduction of a page left unable to scan by a new build, before and after, at the LAN address and at 127.0.0.1); by `2b.cards.scans.answers`, which still fails at every viewport on a variant whose page holds its thread 100 ms a photo (long tasks of 103 to 107 ms) and passes on the change; by the development build through a whole session on both trees; by pictures of a batch in progress, the list and the notices at 440x956 and 1920x1080 in both themes; `make check` (305 tests, 225 server and 80 web; the coverage baseline accepted for the server's four new files, none with a line uncovered, and for `shrinkPhoto`'s 11 lines, which run only in a browser and are reached by layer 2b; the browser's `yolo.ts` and `rectify.ts`, with 126 lines uncovered, are gone); `make integ` on everything (layer 2a 239 tests, layer 2b 2,110, all passed; a first whole run failed 71 tests of five files whose record of the requests that could store something counted the find, which stores nothing as the identify stores nothing, and they passed once it was left out with the identify); after a review, `2a.cards.find.meanwhile` dropped, `2a.cards.identify.meanwhile` given a file of 10 MiB (it failed in 3 of 3 runs on a copy whose server identifies on its own thread, where with the page's script it had passed), and the three files changed then (`cards-identify-meanwhile.test.ts`, `scanner-choose.spec.ts`, `scanner-identify-fail.spec.ts`) each passed in 3 of 3 runs; the route check (1,221 routes, 2,348 tests naming 708); `make ui` (14 screens match; the 9 of the scanner that scanning many cards in a row altered differ, two of them with no reference, which the run was kept from saving); `make parity` (mean cosine 0.99948, 98 of 100 first, as before); the server refusing to start on a detector it cannot load, or on the encoder in its place; the image (252 MB) through a scan on scratch data; a trace of the server with both models (no outside connection)
 - [x] Scanning many cards in a row (decision 35): "Take a photo" and "Choose photos", a drop always taken, every photo queued in order (`lib/scan-queue.ts`), one identify request at a time per device with the next photo found meanwhile, the count line, the strip of the last five, "Review N", the list (a row a scan, each state in words, Try again, Discard, "Discard all" asked once, "Scan more", "Add N" with its progress, its stop at a failure and its one notice), the review views opened from a row with "Back to the list", the person's choice and an Add on its way kept with the scan, a close that only hides the scanner, and the count on the scan button; two timing marks added (`scan-add-all:pressed`, `scan-add-all:shown`) -- verified by the queue's unit tests (`web/test/scan-queue.test.ts`, 10: the order, one find and one identify at a time, a discard of a scan in work, Try again, what "Add N" takes, an Add on its way not sent twice) and `make check` (294 tests); by `make integ` on everything (layer 2a 240 passed, layer 2b 2,095 passed) with the scanner's and the review's tests restated, one helper (`scanToReview`) in place of the copies of "a photo, then its review", and 18 new routes (photos in a row, several in one pick and in one drop, every state of a row, Review while identifying, a correction kept, "Add N" and its fold and its failure, Try again, Discard of one and of all, close and reopen, the count on the scan button, two devices, foil per photo, an Add kept through a close and a reopen, Back held while adding); the route check; `make ui` (the 7 screens this change alters differ, the 14 others match); in headless Chromium against the real server on scratch data, built and in development, at 440x956 and 1920x1080 in both themes, a whole session: photos in a row, one without a card, a best guess corrected, "Add N", a close and a reopen (Experiment 9 for a session of twenty)
 
 
@@ -1717,6 +2185,7 @@ Experiment 1.
 - [~] One scan at a time, in the order they arrive (Phase 6, decision 33) -- Superseded by Phase 6, decision 38 (the line below)
 - [~] A scan does not hold the server (Phase 6, decision 38): two scan workers do a scan's work off the server's thread; a stop waits for them at its limit, then closes the connections, the database and the process -- verified by Experiments 6 to 8 and tests -- Superseded in part on 2026-12-12: one scan worker with one model, not two (the line below); a scan still does not hold the server, and the stop is as it was
 - [x] One model in one worker (decision 36, Experiment 10): one scan worker with one session, one thread per physical core read from `/proc/cpuinfo` and given so that the runtime pins none, the scans of every device taken in turn; `GLIBC_TUNABLES=glibc.malloc.mmap_threshold=131072` in `make start`, `make dev` and the image -- verified by Experiment 10 (the server as it stood and the change in turn: every answer the same card and score, alone and up to 16 at once; half the memory; 8 fresh servers and 8 fresh containers at one speed, no thread pinned; the image built by `make docker-build` and run on scratch data: health, the page, a photo identified, a card added and read back with its photo, the stop); by the unit tests of the turn, each failing under a break of it (the scans let in at once; a failed scan holding the next), and of the counting of cores; `make check` (294 tests); `make parity` (mean cosine 0.99948, minimum 0.99764, 98 of 100, as before); integration layer 2a (240 tests) and the 45 files of 2b that scan (633 tests), with 10 routes of the maps restated, and the route check; and `make start`, `make dev` and `make dev-server` on scratch data, each server holding the setting in its environment
+- [x] The find on the server (decision 38, Experiment 12): `POST /api/find` (a JPEG or PNG under the 12 MiB limit; the cut-out's JPEG for one card, `FindResponse` `{ found }` for none or several; 400 for bytes that are not an image), the find worker (`find-worker.ts`, started by `startFindWorker` in `find.ts`) with the detector beside the scan worker, its start and stop beside the scan worker's in `index.ts` and `shutdown.ts`, the detector's decoding (`yolo-decode.ts`) and the homography (`rectify.ts`) moved from the interface with their unit tests, `GET /models/*` and `modelsDir` removed, the telemetry switch set before the detector's session too; the detector's session given one thread per physical core (`coreThreads`) and its CPU memory arena off, both by the measurements of Experiment 12 -- verified by unit tests (the find with the detector stood in for: the letterbox, the box taken back into the photo, the cut-out the right way up, none or several not cut out, bytes that are not a photo refused; the find worker on a detector made by the test: nothing of a find on the main thread, photos at once each answered, the close, no telemetry, a detector it cannot load or another model in its place; the route; the client; the stop with both workers); integration routes `2a.cards.find.scenes` and `2a.static.api-only.api`, and `2a.cards.identify.meanwhile` given a file of 10 MiB to download in place of the detector model the server no longer serves (the page's script, about 190 KB, which it downloaded first, was too small for the order to show: the test passed on a server that identifies on its own thread; a find held the thread too briefly for any order to show, so no such test is kept for it); `strace -f` of the server through a find, an identify and an add (no connection out, nothing under `HOME`; with the switch taken out, the runtime's lookups and connection seen); the image built and run on scratch data
 - [~] Ranked name search (exact > prefix > word start > substring) -- Superseded in Phase 6: it matched a name's accents and punctuation exactly and listed a printing once per face or number; replaced by the fuzzy name search below
 - [x] RFC 4180 CSV export (now with set name, rarity, colours, mana value)
 - [x] Fuzzy name search shared with the library search (`shared/fuzzy.ts`), each printing listed once and found by every face (Phase 6, decisions 14 and 15) -- unit-tested; the 95 card-search cases of the search's design pass on the real index; seen in headless Chromium at the phone, the tablet and 1080p in both themes
@@ -1727,7 +2196,7 @@ Experiment 1.
 - [x] Moxfield import (`POST /api/import`, one transaction, `set`/`add` modes, language-aware printing lookup, renumbered printings) and export (`?format=moxfield`); `has_photo` from the image store -- verified on the real 1,613-row collection (Experiment 5)
 - [~] Unidentified cards: placeholder rows for NO_MATCH scans and for import rows the index does not know -- Removed in Phase 6 (decision 26 below)
 - [x] Every card has a printing: `POST /api/cards` refuses a missing `scryfall_id`, `PUT` refuses a cleared one, an import skips rows the index does not know, and two triggers in `schema.sql` refuse such a row in the database, new or old -- verified on the real server, on a copy of the 1,726-card library written before the rule, and in headless Chromium at 430x932 and 1280x900 in both themes
-- [x] 199 tests with `node --test` (65 at the end of this phase, the rest added in Phase 6); `check-parity.ts`
+- [x] 225 tests with `node --test` (65 at the end of this phase, the rest added in Phase 6 and since); `check-parity.ts`
 - [x] Backend cleanup, nothing the server does changed: the added card's answer built once, code nothing used removed, casts replaced by types, a printing's public fields and the required files listed once -- verified by `make check` (283 tests) and `make integ` on everything (2,257 tests)
 - [x] Frontend moved to SolidJS 2 (`solid-js` 2.0.5, `@solidjs/web`, `@solidjs/vite-plugin`, `@lucide/solid`), the framework's own in place of what the app did by hand: `class` arrays, the card search as an async memo with `Loading` and `Errored`, changes as actions with an optimistic value, the library's first load in an async store -- verified by `make check` (282 tests), `make ui`, `make integ` (2,257 tests) and `make perf` against the commit (Phase 6, "the frontend moved to SolidJS 2")
 - [x] Hono 5 (`hono` ^5.0.0, `@hono/node-server` ^2.1.11), the framework's own in place of what the server did by hand: refusals are Hono's `HTTPException` (the app's `HttpError` removed), a photo is read with `c.req.bytes()` and the handlers' helpers take Hono's `Context`, the API is one chained group whose four queries `hono/validator` checks, and the interface calls it through Hono's typed client (`hc<AppType>`; `hono` is a dependency of `web` too, and the built script grew from 250,806 to 255,552 bytes, 85,371 to 87,229 gzipped) -- verified by `make check` (282 tests), the same 107, 492 and 44 requests answered alike before and after each step but the first, a wrong path, query key and method in `api.ts` each failing the type check, `make integ` (2,257 tests), `make ui` (22 screens against the references) and the library seen in headless Chromium at 430x932 and 1280x900 in both themes
@@ -1746,12 +2215,14 @@ Experiment 1.
 
 ## Conclusion
 
-The Phase 5 deliverable is one Node process that serves a SolidJS PWA and
-identifies cards in a worker thread of its own (since Phase 6, decision 38;
-two until Experiment 10),
-packaged as a 267 MB container with a single
-mounted data directory. The browser detects and rectifies; the server
-embeds, searches, and persists.
+The Phase 5 deliverable is one Node process that serves a SolidJS PWA,
+finds cards in one worker thread of its own and identifies them in
+another (identification since Phase 6, decision 38, with two workers
+until Experiment 10; finding since Experiment 12),
+packaged as a 252 MB container with a single
+mounted data directory. The browser takes and shrinks the photos; the
+server finds, straightens, embeds, searches, and persists. (Until
+Experiment 12 the browser detected and rectified.)
 
 Decisions (numbered from the first cut; 18+ are the finalisation):
 1-17. As in the first cut: image toggle persisted locally; entries not
@@ -1896,6 +2367,31 @@ unidentified badge; fail-fast startup; single container; one exposed port.
     detector is loaded in the worker too. The cut-outs are the same
     bytes as before, so the identifications are the same. No new
     dependency, and no change to the server or the service worker.
+    (Superseded in part on 2026-12-13 by decision 38: the detector and
+    the straightening moved to the server; the page's worker only
+    shrinks the photo, and it is built into the page's script.)
+38. **The server finds the card** (2026-12-13, the owner's decision;
+    Experiment 12). The page decodes each photo with its orientation
+    applied, shrinks it to 2048 px on its longest side and encodes it as
+    a JPEG at quality 0.9, off its thread, in the shrink worker, a worker
+    that holds no model and that Vite builds into the page's own script;
+    it uploads the JPEG (`POST /api/find`). The server finds the card in
+    it in the find worker, a worker thread of its own beside the scan
+    worker, so that one photo is found while another is identified,
+    straightens it and answers with the 488x680 cut-out, which the page
+    keeps, shows in the strip and the list, sends to be identified and,
+    on Add, to be stored, all as before; of a photo with no card or
+    several it answers how many. Nothing is stored before Add, and the
+    server keeps nothing between requests. The queue keeps its shape: one
+    photo shrunk and found at a time, one identified at a time, the two
+    overlapping. The browser downloads no model and no runtime, and the
+    service worker keeps none: onnxruntime-web, `yolo.ts`, the page's
+    worker file of its own and `GET /models/*` are gone, and the decoding
+    of the detector's output and the homography live on the server. The
+    three workers each have a name: the shrink worker (the page's), the
+    find worker and the scan worker (the server's). This replaces the
+    detector and the straightening of decision 37; the photo's work stays
+    off the page's thread. No new dependency.
 
 Carried forward to a cloud deployment, when one is planned: the same Hono
 app in a managed container; the data directory maps to object storage

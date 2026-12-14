@@ -11,6 +11,7 @@
 import { Worker } from 'node:worker_threads';
 import { HTTPException } from 'hono/http-exception';
 import type { Embedder } from './embedder.ts';
+import { fromWorkerFailure, type WorkerFailure } from './errors.ts';
 import { type FlatIndex, type Hit, readFlatIndex } from './faiss.ts';
 import type { CardMetadata } from './metadata.ts';
 
@@ -103,10 +104,7 @@ export type ScanWorkerOrder =
 	| { end: true };
 
 /** A message from the scan worker: it has loaded the model, or the answer to the scan it was given. */
-export type ScanWorkerReply =
-	| { loaded: true }
-	| { hits: Hit[] }
-	| { failed: { message: string; stack?: string; status?: HTTPException['status'] } };
+export type ScanWorkerReply = { loaded: true } | { hits: Hit[] } | { failed: WorkerFailure };
 
 export interface ScanWorker {
 	/** Gives the worker a scan, one at a time: `OnnxCardIdentifier` gives each its turn. */
@@ -158,11 +156,7 @@ export async function startScanWorker(
 			const scan = inHand!;
 			inHand = null;
 			if ('hits' in reply) return scan.answered(reply.hits);
-			// An error does not cross between threads as its own class: a refusal is made a refusal again.
-			const { message, stack, status } = reply.failed;
-			const err = status === undefined ? new Error(message) : new HTTPException(status, { message });
-			if (stack !== undefined) err.stack = stack;
-			scan.failed(err);
+			scan.failed(fromWorkerFailure(reply.failed));
 		});
 		// An exception the worker did not catch, such as a model it cannot load; 'exit' follows.
 		worker.on('error', (err) => {

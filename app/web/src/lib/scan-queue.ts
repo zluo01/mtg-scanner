@@ -1,10 +1,10 @@
 /**
  * The scans waiting in the scanner, and their rules (Phase 5, the scanner). Every photo taken joins the
- * list in the order it was taken and is worked on in that order: the browser finds and straightens its
- * card (`cut`), then the server identifies it (`identify`). One photo is worked on in the browser at a time
- * and one identify request is on its way at a time, so a device never asks the server for more than one
- * scan at once; the browser goes on to the next photo while the server identifies the one before. Nothing
- * here stores anything: a scan is stored only by its Add.
+ * list in the order it was taken and is worked on in that order: the photo is shrunk and the server finds
+ * and straightens its card (`cut`), then the server identifies the cut-out (`identify`). One photo is
+ * shrunk and found at a time and one identify request is on its way at a time, so a device never has more
+ * than one of each on its way; the next photo is found while the one before is identified. Nothing here
+ * stores anything: a scan is stored only by its Add.
  *
  * Plain functions over an immutable list, with the work handed in, so that the rules are tested without a
  * browser (`web/test/scan-queue.test.ts`).

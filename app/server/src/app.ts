@@ -3,7 +3,6 @@
  *
  *   /api/*     JSON API (see shared/api.ts for the contract)
  *   /scans/*   user scan photos from DATA_DIR/scans
- *   /models/*  browser-side ONNX models from DATA_DIR/models
  *   /*         the built frontend (single-page app)
  *
  * Business logic stays in the modules this file wires together, so it can be
@@ -21,6 +20,7 @@ import type {
 	DeleteResponse,
 	ErrorResponse,
 	ExportFormat,
+	FindResponse,
 	HealthResponse,
 	IdentifyResponse,
 	ImportMode,
@@ -32,6 +32,7 @@ import type {
 import { libraryToCsv, libraryToMoxfieldCsv } from './csv.ts';
 import type { CardStore, StoredCard } from './db.ts';
 import { badRequest, notFound } from './errors.ts';
+import type { CardFinder } from './find.ts';
 import type { CardIdentifier } from './identify.ts';
 import { assertCardId } from './ids.ts';
 import type { ImageStore } from './images.ts';
@@ -45,11 +46,11 @@ export interface AppDeps {
 	cards: CardStore;
 	images: ImageStore;
 	identifier: CardIdentifier;
+	/** Finds the card in a photo and cuts it out (the find worker). */
+	finder: CardFinder;
 	search: NameSearch;
 	/** Index metadata; supplies the printing attributes attached to every card response. */
 	catalog: CardCatalog;
-	/** Directory for `/models/*` (browser-side ONNX files). */
-	modelsDir: string;
 	/** Built frontend directory, or `null` to run API-only. */
 	webDist: string | null;
 	/** Request logger; defaults to console. Pass `null` to silence. */
@@ -114,7 +115,7 @@ export function parseUpdateRequest(body: Record<string, unknown>): UpdateCardReq
 	return out;
 }
 
-/** The raw image body of a scan request (JPEG or PNG, non-empty). */
+/** The raw image body of a find, identify or add request (JPEG or PNG, non-empty). */
 async function readImage(c: Context): Promise<Uint8Array> {
 	const type = (c.req.header('content-type') ?? '').split(';')[0]?.trim().toLowerCase() ?? '';
 	if (!IMAGE_TYPES.has(type)) throw badRequest('Body must be image/jpeg or image/png');
@@ -135,7 +136,7 @@ function cacheControl(value: (path: string) => string): MiddlewareHandler {
 }
 
 export function createApp(deps: AppDeps) {
-	const { cards, images, identifier, search, catalog } = deps;
+	const { cards, images, identifier, finder, search, catalog } = deps;
 	const library = new Library(cards, images);
 	const log = deps.log === undefined ? (line: string) => console.log(line) : deps.log;
 
@@ -164,12 +165,20 @@ export function createApp(deps: AppDeps) {
 			const body: LibraryResponse = { cards: cards.list().map(enrich) };
 			return c.json(body);
 		})
-		// Step one of a scan: what does the index make of the photo? Stores nothing.
+		// Step one of a scan: the card found in the photo the page has shrunk, and cut out. One card: the cut-out's
+		// JPEG; none or several: how many. Stores nothing.
+		.post('/find', bodyLimit({ maxSize: MAX_SCAN_BYTES }), async (c) => {
+			const { found, jpeg } = await finder.find(await readImage(c));
+			if (jpeg) return c.body(jpeg as Uint8Array<ArrayBuffer>, 200, { 'Content-Type': 'image/jpeg' });
+			const body: FindResponse = { found };
+			return c.json(body);
+		})
+		// Step two: what does the index make of the cut-out? Stores nothing.
 		.post('/identify', bodyLimit({ maxSize: MAX_SCAN_BYTES }), async (c) => {
 			const body: IdentifyResponse = await identifyScan(identifier, await readImage(c));
 			return c.json(body);
 		})
-		// Step two: the user has confirmed the printing and foil; store the card with its photo.
+		// Step three: the user has confirmed the printing and foil; store the card with its photo.
 		.post(
 			'/cards',
 			bodyLimit({ maxSize: MAX_SCAN_BYTES }),
@@ -310,15 +319,6 @@ export function createApp(deps: AppDeps) {
 	);
 	app.get('/scans/*', () => {
 		throw notFound('No such scan');
-	});
-
-	app.use(
-		'/models/*',
-		cacheControl(() => 'public, max-age=86400'),
-		serveStatic({ root: deps.modelsDir, rewriteRequestPath: (p) => p.replace(/^\/models/, '') }),
-	);
-	app.get('/models/*', () => {
-		throw notFound('No such model');
 	});
 
 	if (deps.webDist) {

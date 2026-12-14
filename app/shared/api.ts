@@ -74,6 +74,17 @@ export interface ScanCandidate extends ScryfallCard {
 }
 
 /**
+ * `POST /api/find` with the photo the page has shrunk (a JPEG/PNG body): the
+ * card found in it. When it holds exactly one card, the answer is the card
+ * cut out and straightened, a 488x680 JPEG (`image/jpeg`), which the client
+ * then sends to `/api/identify`; otherwise it is this, with how many cards
+ * were found (none, or several). Nothing is stored.
+ */
+export interface FindResponse {
+	found: number;
+}
+
+/**
  * `POST /api/identify` with a JPEG/PNG body: what the index makes of the
  * photo. Nothing is stored; the client reviews this and then adds the card.
  */

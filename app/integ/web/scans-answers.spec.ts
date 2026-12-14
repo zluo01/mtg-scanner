@@ -1,9 +1,10 @@
 import { snapshot } from '../harness/server.ts';
 import { ALL_VIEWPORTS, choosePhotos, expect, openScanner, scansDone, test } from '../harness/web.ts';
 
-// Choosing photos exists at every viewport.
+// Choosing photos exists at every viewport. What the test watches starts once the scanner is open, just before
+// the photos are chosen: the opening of the scanner itself is not watched.
 for (const vp of ALL_VIEWPORTS) {
-	test(`2b.cards.scans.answers at ${vp}: while photos are worked on the page still answers: from the scanner's opening until every photo has its result, the browser reports no long task of the page's thread (its own measure: the thread busy for 50 ms or longer); nothing stored`, async ({
+	test(`2b.cards.scans.answers at ${vp}: while photos are worked on the page still answers: from just before three photos are chosen in the open scanner until every photo has its result, the browser reports no long task of the page's thread (its own measure: the thread busy for 50 ms or longer); nothing stored`, async ({
 		server,
 		open,
 	}) => {

@@ -1,4 +1,7 @@
-/** Request body limits: 12 MiB for a scan photo, 64 KiB for a JSON update, 8 MiB for an import file. */
+/**
+ * Request body limits: 12 MiB for a scan photo (found, identified or added), 64 KiB for a JSON update, 8 MiB
+ * for an import file.
+ */
 import assert from 'node:assert/strict';
 import { readdir } from 'node:fs/promises';
 import { test } from 'node:test';
@@ -25,6 +28,8 @@ test('a scan photo may be 12 MiB; one byte more is a 413 and nothing is stored',
 		const atLimit = new Uint8Array(SCAN_LIMIT);
 		const tooBig = new Uint8Array(SCAN_LIMIT + 1);
 
+		assert.equal((await h.find(atLimit)).status, 200);
+		await assertTooLarge(await h.find(tooBig), 'find, streamed body');
 		assert.equal((await h.identify(atLimit)).status, 200);
 		await assertTooLarge(await h.identify(tooBig), 'identify, streamed body');
 		// The same body with its length declared up front, as a browser sends it.

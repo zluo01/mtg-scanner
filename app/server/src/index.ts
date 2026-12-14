@@ -1,7 +1,8 @@
 /**
  * Entry point. Validates the data directory, loads the metadata and the
- * index once, starts the scan worker with the model, then serves the API
- * and the built frontend from a single Node process.
+ * index once, starts the scan worker with the model and the find worker with
+ * the detector, then serves the API and the built frontend from a single Node
+ * process.
  */
 import { existsSync, mkdirSync } from 'node:fs';
 import type { Server } from 'node:http';
@@ -10,6 +11,7 @@ import { serve } from '@hono/node-server';
 import { createApp } from './app.ts';
 import { loadConfig } from './config.ts';
 import { CardStore } from './db.ts';
+import { startFindWorker } from './find.ts';
 import { OnnxCardIdentifier, startScanWorker } from './identify.ts';
 import { ImageStore } from './images.ts';
 import { Library } from './library.ts';
@@ -59,27 +61,35 @@ async function main(): Promise<void> {
 		log(`Folded ${folded} duplicate rows and enforced one row per printing + foil`);
 	}
 
-	const starting = timed('Loaded visual index, and SigLIP2 model in the scan worker', () =>
+	// Either worker stopping by itself leaves the server unable to scan: it stops, as it would not have started
+	// (exit 1).
+	const stopped = (why: Error) => shutdown(why.message, 1);
+	const scanning = timed('Loaded visual index, and SigLIP2 model in the scan worker', () =>
 		startScanWorker(
 			{
 				indexPath: config.indexPath,
 				modelPath: config.embedModelPath,
 				rotateRetryBelow: ROTATION_RETRY_THRESHOLD,
 			},
-			// The server cannot work as it should without it: it stops, as it would not have started (exit 1).
-			{ stopped: (why) => shutdown(why.message, 1) },
+			{ stopped },
 		),
 	);
-	const [metadata, worker] = await Promise.all([
+	const finding = timed('Loaded the card detector in the find worker', () =>
+		startFindWorker(config.detectorModelPath, { stopped }),
+	);
+	const [metadata, worker, finder] = await Promise.all([
 		timed('Loaded card metadata', () => loadCardMetadata(config.metadataPath)),
-		starting,
+		scanning,
+		finding,
 	]).catch(async (err) => {
-		// A start that fails ends the scan worker before the process exits, once its model has loaded: the
-		// process ending while a model loads takes it down (see shutdown.ts).
-		await starting.then(
-			(started) => started.close(),
-			() => {},
-		);
+		// A start that fails ends the workers that started before the process exits, once their models have
+		// loaded: the process ending while a model loads takes it down (see shutdown.ts).
+		const close = (started: Promise<{ close(): Promise<void> }>) =>
+			started.then(
+				(w) => w.close(),
+				() => {},
+			);
+		await Promise.all([close(scanning), close(finding)]);
 		throw err;
 	});
 	const identifier = new OnnxCardIdentifier(worker.scan, worker.ntotal, metadata);
@@ -91,9 +101,9 @@ async function main(): Promise<void> {
 		cards,
 		images,
 		identifier,
+		finder,
 		search,
 		catalog,
-		modelsDir: config.modelsDir,
 		webDist: config.webDist,
 	});
 	const server = serve({ fetch: app.fetch, hostname: config.host, port: config.port }, (info) => {
@@ -104,7 +114,7 @@ async function main(): Promise<void> {
 	// kind; it is given none.
 	function shutdown(reason: string, code: number): void {
 		log(`${reason}, shutting down`);
-		void shutDown({ server: server as Server, worker, cards }, code);
+		void shutDown({ server: server as Server, workers: [worker, finder], cards }, code);
 	}
 	process.once('SIGINT', () => shutdown('SIGINT received', 0));
 	process.once('SIGTERM', () => shutdown('SIGTERM received', 0));

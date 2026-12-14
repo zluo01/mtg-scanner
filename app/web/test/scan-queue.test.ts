@@ -159,7 +159,7 @@ test('a photo that could not be worked on keeps it, and Try again looks for its 
 	const h = harness();
 	const a = photo('a');
 	h.queue.take(a, false);
-	h.cuts[0]!.done.reject(new Error('The card detector did not load'));
+	h.cuts[0]!.done.reject(new Error('Network error. Is the server running?'));
 	await turn();
 	assert.equal(h.shown()[0]!.stage, 'failed');
 	h.queue.retry(h.shown()[0]!.key);

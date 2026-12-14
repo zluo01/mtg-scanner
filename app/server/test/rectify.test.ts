@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyHomography, computeHomography, invert3, type Quad } from '../src/lib/rectify.ts';
+import { applyHomography, computeHomography, invert3, type Quad } from '../src/rectify.ts';
 
 const close = (a: number, b: number, eps = 1e-6) => Math.abs(a - b) < eps;
 

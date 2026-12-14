@@ -97,7 +97,7 @@ async function job(alone: boolean): Promise<{ bytes: number; times: Times }> {
 	});
 	const dialog = page.locator('dialog[open]');
 	await page.getByRole('button', { name: 'Scan a card' }).first().tap({ timeout: 0 });
-	await time('scan, single card, detector cold', async () => {
+	await time('scan, single card, first of the page', async () => {
 		await dialog
 			.locator('input[type=file][multiple]')
 			.setInputFiles(photo('single-m11-146.jpg'), { timeout: 0 });

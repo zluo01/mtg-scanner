@@ -24,13 +24,17 @@ async function matchFound(page: Page, file: string, foil = false): Promise<Locat
 
 /**
  * Add pressed, with the page's clock in the test's hands from just before; the server's reply, and every
- * request the page sends from then on that could store something (any but a GET and the identify).
+ * request the page sends from then on that could store something (any but a GET, the find and the identify).
  */
 async function add(page: Page, scanner: Locator) {
 	const sent: string[] = [];
 	page.on('request', (r) => {
 		const { pathname } = new URL(r.url());
-		if (pathname.startsWith('/api/') && r.method() !== 'GET' && pathname !== '/api/identify')
+		if (
+			pathname.startsWith('/api/') &&
+			r.method() !== 'GET' &&
+			!['/api/find', '/api/identify'].includes(pathname)
+		)
 			sent.push(`${r.method()} ${pathname}`);
 	});
 	await page.clock.install();

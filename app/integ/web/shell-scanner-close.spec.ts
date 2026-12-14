@@ -40,12 +40,12 @@ for (const vp of MOUSE_VIEWPORTS) {
 		const working = (scanner: Locator) =>
 			expect(scanner.getByText('1 photo, 1 being identified', { exact: true }), 'still worked on');
 
-		// While its card is found: the detector is still on its way, so the photo waits on it.
-		const detector = await hold(page, '**/models/card-detector.onnx');
+		// While its card is found: the find request is held on its way to the server, so the photo waits on it.
+		const find = await hold(page, '**/api/find');
 		const identify = await hold(page, '**/api/identify');
 		let scanner = await openScanner(page);
-		await detector.waiting;
 		await choosePhotos(scanner, 'single-m11-146.jpg');
+		await find.waiting;
 		await working(scanner).toBeVisible();
 		await page.keyboard.press('Escape');
 		await expect(scanner).toBeHidden();
@@ -53,7 +53,7 @@ for (const vp of MOUSE_VIEWPORTS) {
 		await working(scanner).toBeVisible();
 
 		// While its card is identified: the answer is held, and comes while the scanner is hidden.
-		detector.release();
+		find.release();
 		await identify.waiting;
 		await page.keyboard.press('Escape');
 		await expect(scanner).toBeHidden();

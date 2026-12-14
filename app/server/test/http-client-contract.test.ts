@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { type TestContext, test } from 'node:test';
 import { ApiError, api } from '../../web/src/lib/api.ts';
-import { FAKE_JPEG } from './helpers.ts';
+import { CUT_OUT, FAKE_JPEG, fixedFinder } from './helpers.ts';
 import { harness } from './http-harness.ts';
 
 const JPEG = new Blob([FAKE_JPEG], { type: 'image/jpeg' });
@@ -10,16 +10,20 @@ const BOLT = '11111111-1111-4111-8111-111111111111';
 const OTHER = '22222222-2222-4222-8222-222222222222';
 
 /** A fresh app that answers the client's `fetch` until the test ends. */
-async function served(t: TestContext) {
-	const h = await harness();
+async function served(t: TestContext, ...overrides: Parameters<typeof harness>) {
+	const h = await harness(...overrides);
 	t.mock.method(globalThis, 'fetch', async (path: string, init?: RequestInit) => h.app.request(path, init));
 	t.after(h.cleanup);
 	return h;
 }
 
-test('client scan: identify, then add; the printing and foil arrive as sent', async (t) => {
+test('client scan: find, identify, then add; the cut-out comes back as its JPEG, and the printing and foil arrive as sent', async (t) => {
 	await served(t);
-	const found = await api.identify(JPEG);
+	const cut = await api.find(JPEG);
+	assert.equal(cut.found, 1);
+	assert.deepEqual(new Uint8Array(await cut.jpeg!.arrayBuffer()), CUT_OUT);
+	assert.equal(cut.jpeg!.type, 'image/jpeg');
+	const found = await api.identify(cut.jpeg!);
 	assert.equal(found.candidates[0]?.scryfall_id, 'sf-bolt');
 
 	const added = await api.addScan(BOLT, JPEG, { scryfall_id: 'sf-bolt', foil: true });
@@ -34,6 +38,11 @@ test('client scan: identify, then add; the printing and foil arrive as sent', as
 
 	const ids = (await api.library()).cards.map((c) => c.card_id).sort();
 	assert.deepEqual(ids, [BOLT, OTHER]);
+});
+
+test('client find: a photo with no card, or several, comes back as how many, with no cut-out', async (t) => {
+	await served(t, { finder: fixedFinder({ found: 3, jpeg: null }) });
+	assert.deepEqual(await api.find(JPEG), { found: 3, jpeg: null });
 });
 
 test('client update: stored, and a refusal carries the server status and message', async (t) => {

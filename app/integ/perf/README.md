@@ -45,10 +45,12 @@ which may be a RAM disk: there SQLite's sync costs nothing (a card change 0 ms, 
 one call of a fixed number of requests on two connections, for at most two devices at once, with no
 warm-up. An error, a timeout or an answer that is not 2xx fails the run. The server takes the two
 connections' scans in turn, in its one scan worker (Phase 5, Experiment 10), so an identify's time holds
-its wait for the other connection's scan; the saved baseline is of two workers, a scan each.
+its wait for the other connection's scan; the saved baseline is of two workers, a scan each. It takes the
+finds in turn too, in its find worker (Phase 5, Experiment 12); the saved baseline has no find item.
 
 | Item                            | Request                                                                                                                                                                                  | Requests in the call |
 | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------: |
+| find                            | `POST /api/find` with the 12 MP photo shrunk to 2048 px as the page sends it (a JPEG at the page's quality, made by sharp for the check)                                                 |                  100 |
 | identify, one pass / two passes | `POST /api/identify` with the 488x680 card the browser sends (the index's image of m11 146); turned over for two passes                                                                  |             100 each |
 | load-library                    | `GET /api/library`                                                                                                                                                                       |                1,000 |
 | add-card                        | `POST /api/cards` with a photo (143 kB): each request a new card id and a printing the library does not hold (`setupRequest`; one row per printing, so a held one would only add a copy) |                1,000 |
@@ -57,7 +59,7 @@ its wait for the other connection's scan; the saved baseline is of two workers, 
 | card-search                     | `GET /api/search?q=` of `Lightning Bolt`, `lightnig bolt`, `m11 146`, `zzqqxx`                                                                                                           |           1,000 each |
 | import-collection               | `POST /api/import?mode=set` of 1 row (its card added by the first request); of 3,500 rows into the library that holds them                                                               |           1,000; 100 |
 | export-collection               | `GET /api/export?format=moxfield`                                                                                                                                                        |                1,000 |
-| serve-file                      | `GET` of the shell; of the detector model (10 MB); of the onnxruntime wasm (14 MB)                                                                                                       |      1,000; 100; 100 |
+| serve-file                      | `GET` of the shell                                                                                                                                                                       |                1,000 |
 
 The library is 3,500 cards again after each item.
 
@@ -75,8 +77,10 @@ by the browser itself (Phase 6, decision 37; `measures.ts`, which loads web-vita
   is the question (`scanner-press`), the taps are sent through the
   DevTools session at a steady pace, one every 0.7 s whatever the page is doing, each stamped with the
   time it was sent (`taps`, `measures.ts`).
-- **A flow that waits for the server or the detector**: the User Timing measure between two marks the
-  app sets, one where the person acts and one after the frame that shows the result.
+- **A flow that waits for the server**: the User Timing measure between two marks the app sets, one where
+  the person acts and one after the frame that shows the result. A scan's holds the photo's shrinking in
+  the page, its upload, the find and the identify on the server (Phase 5, Experiment 12); until then it
+  held the detector's run in the browser instead of the find and the upload.
 
 **The marks.** A start mark is `performance.mark`; an end mark is `markPainted` (`lib/marks.ts`),
 `requestAnimationFrame` then `setTimeout(..., 0)`, set after the frame that shows the result is painted.

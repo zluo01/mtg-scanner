@@ -13,11 +13,11 @@ and optional `references/`; load the one that matches the task:
 
 ## What this is
 
-A personal Magic: The Gathering card scanner. Detection runs in the phone's
-browser, identification and the library run in one Node process, and the
-reference index is built offline in Python. Read `README.md` first, then
-`docs/overview.md`; the phase documents under `docs/` record every design
-decision and experiment and are kept current.
+A personal Magic: The Gathering card scanner. The phone's browser takes and
+shrinks the photos; finding the card, identifying it and the library run in
+one Node process, and the reference index is built offline in Python. Read
+`README.md` first, then `docs/overview.md`; the phase documents under
+`docs/` record every design decision and experiment and are kept current.
 
 ## Layout
 

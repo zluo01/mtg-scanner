@@ -43,24 +43,3 @@ test('2a.static.asset-css: the hashed stylesheet is served immutable', async (t)
 
 	assert.ok(directives.includes('immutable'), `${target}: Cache-Control ${directives}`);
 });
-
-test('2a.static.asset-mjs: the onnxruntime loader (.mjs) is served immutable', async (t) => {
-	const server = await startServer(t);
-	const target = asset(/^ort-wasm-.+\.mjs$/);
-
-	const directives = served(await raw(server, `GET ${target} HTTP/1.1`), target);
-
-	assert.ok(directives.includes('immutable'), `${target}: Cache-Control ${directives}`);
-});
-
-test('2a.static.asset-wasm: the onnxruntime wasm is served as application/wasm, immutable', async (t) => {
-	const server = await startServer(t);
-	const target = asset(/^ort-wasm-.+\.wasm$/);
-
-	const reply = await raw(server, `GET ${target} HTTP/1.1`);
-
-	const directives = served(reply, target);
-	assert.equal(reply.headers['content-type'], 'application/wasm');
-	// Open decision 8: the build's .wasm, under /assets/, is still immutable.
-	assert.ok(directives.includes('immutable'), `${target}: Cache-Control ${directives}`);
-});

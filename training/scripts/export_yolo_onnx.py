@@ -1,19 +1,19 @@
-"""Export the trained YOLO OBB card detector to ONNX for the browser.
+"""Export the trained YOLO OBB card detector to ONNX for the app server.
 
 This script takes the ``best.pt`` produced by ``train_card_detector.py`` and
-produces a portable ONNX file that ``onnxruntime-web`` can load in-browser.
+produces a portable ONNX file that ``onnxruntime-node`` loads in the server.
 The exported graph accepts a single float32 ``[1, 3, 640, 640]`` image tensor.
 For the YOLO26 (end-to-end) checkpoint the output is ``[1, 300, 7]`` rows of
 ``[cx, cy, w, h, conf, class, angle]``; older YOLO11 checkpoints export
-``[1, 6, N]`` raw anchors. ``web/src/lib/yolo-decode.ts`` handles both.
+``[1, 6, N]`` raw anchors. ``app/server/src/yolo-decode.ts`` handles both.
 
 Usage::
 
     conda run -n learning python training/scripts/export_yolo_onnx.py
     conda run -n learning python training/scripts/export_yolo_onnx.py --output <DATA_DIR>/models/card-detector.onnx
 
-The app server serves the file from ``<DATA_DIR>/models/card-detector.onnx``
-at ``/models/card-detector.onnx``; the service worker caches it on first use.
+The app server loads the file from ``<DATA_DIR>/models/card-detector.onnx``
+into its find worker, which finds the card in each photo the page uploads.
 """
 
 from __future__ import annotations

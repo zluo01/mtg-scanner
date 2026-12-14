@@ -349,6 +349,7 @@ test('a scan body must be JPEG or PNG; anything else, or no type, is a 400', asy
 	const h = await harness();
 	try {
 		for (const type of ['image/jpeg', 'image/png', 'IMAGE/JPEG; charset=binary']) {
+			assert.equal((await h.find(FAKE_JPEG, type)).status, 200, type);
 			assert.equal((await h.identify(FAKE_JPEG, type)).status, 200, type);
 		}
 		const refused = { error: 'Body must be image/jpeg or image/png', status: 400 };
@@ -366,8 +367,9 @@ test('a scan body must be JPEG or PNG; anything else, or no type, is a 400', asy
 			'multipart/form-data',
 			'application/json',
 		]) {
-			// To be identified, and to be added (nothing is stored).
+			// To be found, to be identified, and to be added (nothing is stored).
 			const answers = {
+				find: await h.find(jpeg, type),
 				identify: await h.identify(jpeg, type),
 				add: await h.add('c1', false, 'sf-bolt', jpeg, type),
 			};
@@ -377,7 +379,7 @@ test('a scan body must be JPEG or PNG; anything else, or no type, is a 400', asy
 			}
 		}
 		// A real JPEG sent with no content-type header at all.
-		for (const url of ['/api/identify', '/api/cards?card_id=c1&scryfall_id=sf-bolt']) {
+		for (const url of ['/api/find', '/api/identify', '/api/cards?card_id=c1&scryfall_id=sf-bolt']) {
 			const untyped = await h.app.request(url, { method: 'POST', body: jpeg });
 			assert.equal(untyped.status, 400, url);
 			assert.deepEqual(await untyped.json(), refused, url);

@@ -882,24 +882,73 @@
 		"id": "2a.cards.identify.meanwhile",
 		"layer": "2a",
 		"area": "cards",
-		"state": "running, empty library, at rest; the detector model asked for once before and served whole",
-		"action": "POST /api/identify with a rectified card (the m11 146 Scryfall reference image, 143 KB, as the app sends one); once its photo has been handed to the connection, from two other connections GET /api/library and GET /models/card-detector.onnx (10 MB, served in parts of 64 KiB); the order in which the three replies come in full",
+		"state": "running, empty library, at rest; the web root a copy of the run's build with a file of 10 MiB beside its assets, asked for once before and served whole",
+		"action": "POST /api/identify with a rectified card (the m11 146 Scryfall reference image, 143 KB, as the app sends one); once its photo has been handed to the connection, from two other connections GET /api/library and GET /assets/large-0000.bin (10 MiB, served in parts of 64 KiB); the order in which the three replies come in full",
 		"inputClass": "other requests while a scan is worked on",
-		"expected": "the server goes on answering while a scan is worked on: the library ({cards: []}) and the detector model (the whole file) are answered in full before the scan, which gets its own answer (m11 146 first)",
+		"expected": "the server goes on answering while a scan is worked on: the library ({cards: []}) and the file (whole) are answered in full before the scan, which gets its own answer (m11 146 first)",
 		"source": "docs/phase6-validator.md, Open decisions, entry 38 ('Nothing may hold the server's event loop like that. The model and the search of the index run in a worker thread, and the server goes on answering while a scan is worked on'); docs/phase5-interface.md, Server environment (every other request is answered while a scan is worked on) and Experiment 6 (the library loaded while two connections scan)",
 		"touches": [
-			"reads: index, model, models/card-detector.onnx"
+			"reads: index, model",
+			"reads: a copy of the run's build, with the file of 10 MiB"
 		],
 		"failures": [],
 		"viewports": null,
-		"observed": "passed in make integ of all of layer 2a on the change (one scan worker, 2026-12-06 22:07; two, 22:21 and 22:28); on the app as it was before decision 38 it failed: the replies came in full in the order library, scan, the detector model (/tmp/mtg-cat3/worker/integ-before.log, integ-before2.log)",
-		"notes": "No time is typed in, only an order, which a slower machine keeps, since there the scan's pass is slower too. A request answered in one turn of the server's thread, the library here, slips in before the pass even on a server that holds its thread through the pass, while the photo is decoded off that thread; the detector model, served in parts of 64 KiB, each needing a turn of the thread, cannot.",
+		"observed": "on the change, passed in 3 of 3 runs of its file; on a scratch copy whose server identifies on its own thread (identification as before Phase 6, decision 38), failed in 3 of 3, the replies coming in full in the order library, the scan, the file (2026-12-13, /tmp/mtg-cat3/server-find/build/review-runs.log). Before: passed in make integ of all of layer 2a on the change of decision 38 (one scan worker, 2026-12-06 22:07; two, 22:21 and 22:28); on the app as it was before decision 38 it failed: the replies came in full in the order library, scan, the detector model (/tmp/mtg-cat3/worker/integ-before.log, integ-before2.log)",
+		"notes": "No time is typed in, only an order, which a slower machine keeps, since there the scan's pass is slower too. A request answered in one turn of the server's thread, the library here, slips in before the pass even on a server that holds its thread through the pass, while the photo is decoded off that thread; a file served in parts of 64 KiB, each needing a turn of the thread, cannot. Until 2026-12-13 that file was the detector model (10 MB), which the server served to the browser until Phase 5, Experiment 12; it is now a file of the same size put beside a copy of the build. For a while that day it was the page's script (about 190 KB, three parts), which is too small: the test then passed on a server that identifies on its own thread. A find has no such route: it holds a thread too briefly for the order to show (a server that finds on its own thread passed it even with 10 MB); the find worker's unit test (server/test/find-worker.test.ts) states that nothing of a find runs on the server's thread.",
 		"repeats": "yes",
 		"stated": "yes",
 		"reach": "reachable",
 		"judged": [],
 		"test": {
 			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.find.scenes",
+		"layer": "2a",
+		"area": "cards",
+		"state": "running, empty library",
+		"action": "POST /api/find, image/jpeg, with each integration photo as the page sends it (single-m11-146.jpg, single-zen-21.jpg, single-neo-172.jpg, binder.jpg, empty.jpg: 1200x1600 and 1600x1600, under 2048 px); each cut-out then sent to POST /api/identify",
+		"inputClass": "photos of one card, several, none",
+		"expected": "a photo of one card: 200 image/jpeg, the card cut out and straightened, 488x680, which is identified CONFIDENT as that card; the binder page: 200 {found: 3}; the empty table: 200 {found: 0}; nothing stored",
+		"source": "docs/phase5-interface.md, REST API (POST /api/find) and Experiment 12 (the server finds the card); app/shared/api.ts FindResponse; Phase 6, decision 30 (one photo is one card)",
+		"touches": [
+			"reads: models/card-detector.onnx, once, in the find worker"
+		],
+		"failures": [],
+		"viewports": null,
+		"observed": "",
+		"notes": "Added when finding the card moved to the server (2026-12-13).",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "reachable",
+		"judged": [],
+		"test": {
+			"plan": "test"
+		}
+	},
+	{
+		"id": "2a.cards.find.unreadable",
+		"layer": "2a",
+		"area": "cards",
+		"state": "running",
+		"action": "POST /api/find, image/jpeg, with bytes that are not a photo",
+		"inputClass": "invalid image",
+		"expected": "400 {error: 'The image could not be read'}; the find worker goes on with the next photo; nothing stored",
+		"source": "docs/phase5-interface.md, REST API (POST /api/find: 400 when the image cannot be read)",
+		"touches": [],
+		"failures": [],
+		"viewports": null,
+		"observed": "",
+		"notes": "Added when finding the card moved to the server (2026-12-13).",
+		"repeats": "yes",
+		"stated": "yes",
+		"reach": "never",
+		"judged": [],
+		"test": {
+			"plan": "covered",
+			"by": "server/test/find-worker.test.ts",
+			"title": "photos sent at once are each answered as the photo is alone, and one the find worker cannot read is refused, 400 \"The image could not be read\", without holding the others"
 		}
 	},
 	{
@@ -3732,8 +3781,8 @@
 		"id": "2a.cards.scans.traversal",
 		"layer": "2a",
 		"area": "cards",
-		"state": "cards.db and index/ one level above scans/",
-		"action": "GET (raw request line) /scans/ followed by each climbing form, aimed at cards.db and at index/card_metadata.parquet beside the folder (the file's slashes written as the form writes its last one): ../, %2e%2e/, %2E%2E/, .%2e/, %2e./, ..%2f, ..%2F, %2e%2e%2f, %2E%2E%2F, .%2e%2f, %2e.%2f, ..%5c, ..\\, ....//, ..%252f, %252e%252e/, %252e%252e%252f, %c0%ae%c0%ae/, ..;/, assets/../../ (so /scans/../cards.db, /scans/..%2findex%2fcard_metadata.parquet, /scans/assets/../../cards.db, ...); and /scans//etc/passwd, /scans/%2fetc%2fpasswd, /scans/%00.jpg, /scans/x%00.jpg, /scans/index.html%00.png: 45 lines. The same forms are sent to the models folder and the web root (2a.models.traversal.every-form, 2a.static.traversal.every-form).",
+		"state": "cards.db, index/ and models/ one level above scans/",
+		"action": "GET (raw request line) /scans/ followed by each climbing form, aimed at cards.db, at index/card_metadata.parquet and at models/card-detector.onnx beside the folder (the file's slashes written as the form writes its last one): ../, %2e%2e/, %2E%2E/, .%2e/, %2e./, ..%2f, ..%2F, %2e%2e%2f, %2E%2E%2F, .%2e%2f, %2e.%2f, ..%5c, ..\\, ....//, ..%252f, %252e%252e/, %252e%252e%252f, %c0%ae%c0%ae/, ..;/, assets/../../ (so /scans/../cards.db, /scans/..%2findex%2fcard_metadata.parquet, /scans/assets/../../cards.db, ...); /scans//etc/passwd, /scans/%2fetc%2fpasswd, /scans/%00.jpg, /scans/x%00.jpg, /scans/index.html%00.png; and a climb from /scans/ past the root to /etc/passwd. The same forms are sent to the web root (2a.static.traversal.every-form).",
 		"inputClass": "paths that try to leave the scans directory",
 		"expected": "never a file outside the scans directory",
 		"source": "app/server/src/ids.ts comment (ids are file names and 'must never contain path separators or dots'); docs/phase5-interface.md card_id pattern; docs/phase5-interface.md REST API ('Errors are `{ error, status }`') and README.md API ('Errors are JSON `{ error, status }`') for the error every line that is not a page answers; app/server/src/app.ts comment ('Single-page app: every other GET renders the shell, except paths that look like files (a missing hashed asset must be a 404, not HTML)') for the web root's shell and its 404. No status is stated for a line at /scans/ or /models/; the test asserts none there.",
@@ -3741,7 +3790,7 @@
 		"failures": [],
 		"viewports": null,
 		"observed": "no file served, 45 lines: 404 JSON 'Not found' for the 12 whose dot segments the URL parser resolves before routing (../, %2e%2e/, %2E%2E/, .%2e/, %2e./, assets/../../, each with both files), 404 JSON 'No such scan' for 31, and 400 with no body, from @hono/node-server before the app, for the 2 with a raw backslash (..\\, both files) (Hono 5.0.0 and @hono/node-server 2.1.11 on the real server, 2026-12-10)",
-		"notes": "The raw backslash is refused since @hono/node-server 2.1.6 (GHSA-jpvv-r467-5p4w). On Hono 4.13.5 with the adapter 2.1.1, at the same code and on the same server, its 2 lines were 'Not found' too (14 'Not found', 31 'No such scan'); the test takes either refusal. The earlier figures here (41 lines, 29 'No such scan') were taken at commit c391b5c.",
+		"notes": "The raw backslash is refused since @hono/node-server 2.1.6 (GHSA-jpvv-r467-5p4w). On Hono 4.13.5 with the adapter 2.1.1, at the same code and on the same server, its 2 lines were 'Not found' too (14 'Not found', 31 'No such scan'); the test takes either refusal. The earlier figures here (41 lines, 29 'No such scan') were taken at commit c391b5c. Until 2026-12-13 the models folder was served at /models/ and the forms were sent there too (2a.models.traversal.*); the server no longer serves it, and the detector is one of the files aimed at from /scans/; `observed` is from before.",
 		"repeats": "yes",
 		"stated": "yes",
 		"reach": "never",

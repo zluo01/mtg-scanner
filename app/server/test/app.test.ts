@@ -14,10 +14,11 @@ import type {
 	SearchResponse,
 } from '../../shared/api.ts';
 import { CardStore } from '../src/db.ts';
+import { badRequest } from '../src/errors.ts';
 import { OnnxCardIdentifier } from '../src/identify.ts';
 import { ImageStore } from '../src/images.ts';
 import { CardCatalog } from '../src/metadata.ts';
-import { FAKE_JPEG, fixedIdentifier, meta, oldDatabase, tempDir } from './helpers.ts';
+import { CUT_OUT, FAKE_JPEG, fixedFinder, fixedIdentifier, meta, oldDatabase, tempDir } from './helpers.ts';
 import { harness } from './http-harness.ts';
 
 /**
@@ -138,6 +139,47 @@ test("POST /api/identify answers the five best hits, best first, each with its p
 				similarity,
 			})),
 		});
+		assert.equal(h.cards.count(), 0);
+		assert.deepEqual(await readdir(h.images.dir), []);
+	} finally {
+		await h.cleanup();
+	}
+});
+
+test('POST /api/find answers the card cut out, as its JPEG, when one card is found, and how many when none or several are; the photo reaches the finder as sent; nothing is stored', async () => {
+	const finder = fixedFinder({ found: 1, jpeg: CUT_OUT });
+	const h = await harness({ finder });
+	try {
+		const one = await h.find(FAKE_JPEG, 'image/jpeg');
+		assert.equal(one.status, 200);
+		assert.equal(one.headers.get('content-type'), 'image/jpeg');
+		assert.deepEqual(new Uint8Array(await one.arrayBuffer()), CUT_OUT);
+		assert.deepEqual(finder.photos, [FAKE_JPEG]);
+		for (const found of [0, 3]) {
+			const res = await harness({ finder: fixedFinder({ found, jpeg: null }) });
+			try {
+				const answer = await res.find();
+				assert.equal(answer.status, 200, `${found}`);
+				assert.deepEqual(await answer.json(), { found }, `${found}`);
+			} finally {
+				await res.cleanup();
+			}
+		}
+		// A photo the finder cannot read: its refusal, as every refusal is answered.
+		const refusing = await harness({
+			finder: {
+				find: async () => {
+					throw badRequest('The image could not be read');
+				},
+			},
+		});
+		try {
+			const refused = await refusing.find();
+			assert.equal(refused.status, 400);
+			assert.deepEqual(await refused.json(), { error: 'The image could not be read', status: 400 });
+		} finally {
+			await refusing.cleanup();
+		}
 		assert.equal(h.cards.count(), 0);
 		assert.deepEqual(await readdir(h.images.dir), []);
 	} finally {
@@ -893,14 +935,9 @@ test('has_photo follows the scan photo', async () => {
 	}
 });
 
-test('static routes: models, the single-page shell, hashed assets kept for good, and a 404 for a missing file', async () => {
+test('static routes: the single-page shell, hashed assets kept for good, and a 404 for a missing file', async () => {
 	const h = await harness();
 	try {
-		const model = await h.app.request('/models/card-detector.onnx');
-		assert.equal(model.status, 200);
-		assert.equal(await model.text(), 'onnx-bytes');
-		assert.equal((await h.app.request('/models/nope.onnx')).status, 404);
-
 		const shell = await h.app.request('/');
 		assert.equal(shell.status, 200);
 		assert.match(await shell.text(), /shell/);

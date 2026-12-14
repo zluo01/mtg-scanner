@@ -7,7 +7,7 @@
  *   input to the next frame painted, the measurement Interaction to Next Paint is built on, read from a
  *   `PerformanceObserver` of `event` entries, an interaction's value being its longest entry, as
  *   web-vitals takes it;
- * - a flow whose result comes later (it waits for the server or the detector): a User Timing measure
+ * - a flow whose result comes later (it waits for the server): a User Timing measure
  *   between two `performance.mark`s the app sets itself, the one where the person's action is taken and
  *   the one where its result is shown.
  *
