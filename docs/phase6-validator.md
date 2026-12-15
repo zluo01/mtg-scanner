@@ -151,13 +151,32 @@ session's running total when the reading was taken.
 | Every dependency at its latest version (read on 10 December at 03:14) | `claude-fable-5-2` | 7,420 | 24,001,283 | 1,613,438,881 | 3,829,145 | 859.93 |
 | No telemetry, Node 26, a smaller container (read on 10 December at 05:39) | `claude-fable-5-2` | 7,528 | 24,121,637 | 1,636,848,135 | 3,894,948 | 869.17 |
 | Many cards scanned in a row; the card found on the server (read on 13 December at 19:47) | `claude-fable-5-2` | 7,946 | 27,811,375 | 1,730,422,362 | 4,121,102 | 955.97 |
+| Limits on the container; the index refreshed; personal details erased and the project audited for them (read on 14 December at 18:12) | `claude-fable-5-2` | 8,394 | 29,301,967 | 1,805,641,015 | 4,347,681 | 1,003.93 |
 
 Cost everywhere in this document is the list-price equivalent, not an
 invoice. Rates per million tokens for Fable 5.2: input $8, cache write
 $10 (5-minute, used by the agents) or $16 (1-hour, used by the main
 session), cache read $0.20, output $40. For Opus 5.5: input $4, cache
 write $5 (5-minute), cache read $0.20, output $20. The cost of the whole
-effort is the last row above plus the agents' totals of each category.
+effort is the last row above plus the agents' totals of each category:
+
+| Part | Cost (USD) |
+|------|------------|
+| 1. Unit tests | 609.94 |
+| 2. Integration tests | 4,813.81 |
+| 3. Performance guardrail | 1,448.90 |
+| 4. UI consistency guardrail | 310.52 |
+| Frontend cleanup | 56.29 |
+| Backend cleanup | 43.80 |
+| SolidJS 2 | 283.30 |
+| Hono 5 | 161.40 |
+| Dependencies | 38.61 |
+| Telemetry, Node 26, container | 67.55 |
+| Many cards in a row, and the card found on the server | 591.71 |
+| Limits, the index, personal details | 10.49 |
+| All agents | 8,436.32 |
+| The main session, at its last reading | 1,003.93 |
+| The whole effort (read on 14 December at 18:12) | 9,440.25 |
 
 ### Category 1: local function unit tests
 
@@ -974,6 +993,38 @@ not a measure.
 | All four changes | All stages | The 20 agents above, together | 20 on `claude-opus-5-5` | 10,632 | 20,791,802 | 2,048,368,187 | 3,903,322 | 591.71 |
 
 Read on 13 December at 19:47.
+
+### The four categories used: limits, a refreshed index, no personal details
+
+2026-12-13 and 14. Work of the main session, with agents only to read
+documentation and to audit.
+
+- **Limits on the container** (Phase 5, decision 39, Experiment 13): 4
+  CPUs and 2 GiB in the Compose file, and the server's threads within the
+  CPU limit. `make check` passes, 306 tests; the container measured
+  before and after.
+- **The index refreshed** (Phase 1, Validation): 114,818 to 114,829
+  rows. `make parity` and the whole of `make integ` pass on it (238 and
+  2,110 tests).
+- **Personal details.** The owner found their home directory's path in
+  the repository. It and the machine's LAN address had come in with the
+  first commit of Phase 6, in a file the measuring script writes and in
+  the route maps' notes; both were taken out there and the commits after
+  it replayed, before any of them was pushed. Two auditors, apart, then
+  went through every file of every commit, the built interface, the
+  container image and the data bundle: the repository, its history and
+  the image hold none; the data bundle did, in the detector model's
+  description (written by the exporting library) and in the archive's
+  owner fields, both now gone (Phase 5, checklist, Packaging).
+
+| Category | Stage | Agent | Model | Input tokens | Cache write tokens | Cache read tokens | Output tokens | Cost (USD) |
+|----------|-------|-------|-------|--------------|--------------------|-------------------|---------------|------------|
+| Limits, the index, personal details | Scan | Five pages of documentation read (Hono's client, Compose's limits, onnxruntime's threads, Biome's Solid rules and plugins), priced at the Opus rate | `claude-haiku-5-5` | 36 | 268,566 | 414,107 | 19,964 | 1.82 |
+| Limits, the index, personal details | Review, group A | Every file, commit and shipped artefact searched for personal details | `claude-opus-5-5` | 226 | 192,942 | 12,267,852 | 60,976 | 4.64 |
+| Limits, the index, personal details | Review, group B | Every file, commit and shipped artefact searched for personal details | `claude-opus-5-5` | 168 | 192,525 | 9,565,647 | 57,456 | 4.03 |
+| Limits, the index, personal details | All stages | The 7 agents above, together | 5 on `claude-haiku-5-5`, 2 on `claude-opus-5-5` | 430 | 654,033 | 22,247,606 | 138,396 | 10.49 |
+
+Read on 14 December at 18:12.
 
 ## Components
 

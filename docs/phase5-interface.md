@@ -644,7 +644,11 @@ from something in between, such as a proxy or a network's sign-in page.
 `export_siglip2_onnx.py` (vision tower + L2 normalise, input `pixel_values`
 `[N,3,384,384]`, output `output_embedding` `[N,768]`) and
 `export_yolo_onnx.py` (detector, input `images` `[1,3,640,640]`). Both
-default to the repository's `data/models/`.
+default to the repository's `data/models/`. The detector's export takes
+the dataset's path out of the model's description: Ultralytics writes
+"trained on" and the absolute path its trainer was given into the ONNX
+metadata, which would carry the trainer's home directory to everyone
+given the data bundle.
 
 ### 5. Authentication
 
@@ -2287,7 +2291,7 @@ Experiment 1.
 - [x] `app/` as a pnpm workspace (web/ and server/ own their runtime deps; one hoisted node_modules, one lockfile, one tsconfig, Biome), Makefile (`install`, `dev`, `start`, `check`, `parity`, `docker-*`)
 - [x] Dockerfile (single process, node:24-slim, GPU providers stripped) + compose; container verified with real data
 - [~] Export scripts and the server defaulted to `~/.config/mtg-scanner` -- Superseded: a settings directory is the wrong home for 700 MB of data; everything now defaults to the repository's gitignored `data/`, where the data actually lived
-- [x] Data bundle: `make bundle` packs the four provisioned files into one `.tar.gz` (about 540 MB; the encoder weights do not compress) and `make unbundle` restores it into `DATA_DIR`, so a second machine skips the training pipeline; shared as a download, not in git
+- [x] Data bundle: `make bundle` packs the four provisioned files into one `.tar.gz` (about 540 MB; the encoder weights do not compress) and `make unbundle` restores it into `DATA_DIR`, so a second machine skips the training pipeline; shared as a download, not in git. Since 2026-12-14 the archive names no owner (`--owner=0 --group=0 --numeric-owner`; plain `tar` wrote the packer's user name into every entry), and the detector model in it no longer carries the path of the dataset it was trained on (`strip_dataset_path` in `export_yolo_onnx.py`; the graph and weights unchanged)
 - [x] Image export: `make docker-export` builds the image and saves it as `bundle/mtg-scanner-image-<date>.tgz` (`docker save`, gzipped, 85 MB); the archive holds the image just built, tagged `mtg-scanner:local`, and `docker load -i` loads it (2026-12-13)
 - [x] Limits in the Compose file (decision 39, Experiment 13): 4 CPUs and 2 GiB with no swap on top; the server's threads follow the CPU limit of its control group (`cpuLimit`, `readCpuMax`, `sessionThreads` in `embedder.ts`, with a unit test), so a scan under the limit takes 0.76 s, not 1.4 s
 - [x] Delete the untracked `backend/` directory (Rust axum server, 25 GB `target/`) -- removed

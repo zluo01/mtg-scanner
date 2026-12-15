@@ -129,7 +129,7 @@ compose-down:
 bundle: check-data
 	@mkdir -p $(BUNDLE_DIR)
 	@name="mtg-scanner-data-$$(date -u +%Y%m%d)"; \
-	tar -C "$(DATA_DIR)" -czf "$(BUNDLE_DIR)/$$name.tar.gz" $(REQUIRED); \
+	tar -C "$(DATA_DIR)" --owner=0 --group=0 --numeric-owner -czf "$(BUNDLE_DIR)/$$name.tar.gz" $(REQUIRED); \
 	ls -lh "$(BUNDLE_DIR)/$$name.tar.gz"
 
 unbundle:

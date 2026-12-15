@@ -24,6 +24,7 @@ import sys
 import time
 from pathlib import Path
 
+import onnx
 from ultralytics import YOLO
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -42,6 +43,21 @@ DEFAULT_WEIGHTS = (
     config.CARD_DETECTION_MODEL_PATH / "card_detector" / "weights" / "best.pt"
 )
 DEFAULT_OUTPUT = Path(__file__).resolve().parents[2] / "data" / "models" / "card-detector.onnx"
+
+
+def strip_dataset_path(path: Path) -> None:
+    """Drop the dataset's path from the exported model's description.
+
+    Ultralytics writes "... model trained on <data.yaml as the trainer was given
+    it>" into the ONNX metadata, and the trainer is given an absolute path: the
+    file would carry the home directory of whoever trained it to everyone who
+    gets the data bundle. The graph and the weights are left as they are.
+    """
+    model = onnx.load(str(path))
+    for prop in model.metadata_props:
+        if prop.key == "description":
+            prop.value = prop.value.split(" trained on ")[0].strip()
+    onnx.save(model, str(path))
 
 
 def export(weights: Path, output: Path, imgsz: int, opset: int, simplify: bool) -> None:
@@ -75,6 +91,7 @@ def export(weights: Path, output: Path, imgsz: int, opset: int, simplify: bool) 
     )
     elapsed = time.perf_counter() - t0
     exported_path = Path(exported_path)
+    strip_dataset_path(exported_path)
 
     output.parent.mkdir(parents=True, exist_ok=True)
     if exported_path.resolve() != output.resolve():
