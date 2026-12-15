@@ -543,9 +543,9 @@ memory for the scan worker, starts the scan worker, which loads the model
 (about 1 s on the dev machine), and the find worker, which loads the
 detector (about 0.3 s), and serves the SPA from `app/dist`. A start that
 fails while a model loads ends the workers that started first and exits
-with code 1. Its log line "Ready: 112771
+with code 1. Its log line "Ready: 112782
 printings indexed, 0 cards in library" counts printings, distinct Scryfall
-ids, as `/api/health`'s `cards_indexed` does: the index's 114,818 rows hold
+ids, as `/api/health`'s `cards_indexed` does: the index's 114,829 rows hold
 several rows for some printings: one per face of a two-faced card, one per
 number of a renumbered printing, and for 89 printings the same name and
 number twice (Phase 6, decision 20).

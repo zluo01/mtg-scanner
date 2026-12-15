@@ -152,7 +152,7 @@ mtg-scanner/                             -- Monorepo root
         cards.parquet                    -- Master card metadata (with image_status column)
       embeddings/
         siglip2-base-p16-384/            -- Recommended model index
-          card_index.faiss               -- FAISS vector index (353 MB, 768-dim, 114,818 vectors)
+          card_index.faiss               -- FAISS vector index (353 MB, 768-dim, 114,829 vectors)
           card_metadata.parquet          -- Snapshot of indexed cards (~12 MB)
       card_detection/
         backgrounds/                     -- Optional real background images

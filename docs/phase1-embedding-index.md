@@ -102,6 +102,15 @@ Refresh on 2026-09-02 (incremental, SigLIP2 Base p16-384 index):
 5. Server: loads the new files unchanged (`/api/health` reports 111,759), library rows come back with colours and mana values
 6. Parity re-run against the new index (`make parity`, 100 samples): mean cosine 0.99933, min 0.99772, top-1 self-match 99/100 (the miss is a Secret Lair Forest among near-identical basics)
 
+Refresh on 2026-12-14 (incremental; the installed index was of 2026-11-24, 114,818 vectors, a refresh not recorded here):
+1. Bulk export: 124,399 card faces from 120,287 cards across 1,070 sets, newest release 2027-05-14; 11 faces more than the database held
+2. Images: 2,069 downloads (the 11 new faces and 2,058 that were placeholders or missing), 0 failures; 2,057 still placeholders and deleted, 122,342 valid faces
+3. Index: 11 new embeddings appended on the GPU; 114,818 -> 114,829 vectors, 353 MB. The first 114,818 file names and vectors are unchanged
+4. Metadata: rewritten for all 114,829 rows; 839 indexed rows are no longer valid in the database and keep their previous metadata; 72 rows have no colours, mana value or release date (printings that left Scryfall); against the installed snapshot 2 names and 861 release dates changed
+5. The new rows: Idolized (SLD 7192 to 7194), Hazezon, Shaper of Sand (SLD 7211), Persist (SLD 7210), Endless Sands (SLD 7213), Loxodon Warhammer (SLD 919), Satya, Aetherflux Genius (M3C 150), Sol Ring (SLP 59 and PW26 25), Bloom Tender (PF27 2); the last row finds itself at 1.0007
+6. Server: loads the new files unchanged on scratch data (`/api/health` reports 112,782 printings, the distinct Scryfall ids of the 114,829 rows)
+7. Parity re-run against the new index (`make parity`, 100 samples): mean cosine 0.99940, min 0.99573, top-1 self-match 99/100 (the miss is Blue Elemental Blast of the International Collectors' Edition, found as its Collectors' Edition twin)
+
 ## Checklist
 
 - [x] Build Scryfall data pipeline (bulk download, parse, save)
